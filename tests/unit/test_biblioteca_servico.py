@@ -12,6 +12,7 @@ MODULOS = ("FreeCAD", "FreeCADGui", "Part", "Draft", "Spreadsheet", "Sketcher")
 RECARREGAR = ("freecad.Circuits.services.biblioteca", "freecad.Circuits.services.pavimentos",
               "freecad.Circuits.services.documento")
 PASTA = os.path.join(ROOT, "freecad", "Circuits", "Componentes", "Eletrica")
+ARQUIVOS = [os.path.join(r, f) for r, _, fs in os.walk(PASTA) for f in fs if f.endswith(".FCStd")]
 
 
 class Objeto(types.SimpleNamespace):
@@ -65,13 +66,50 @@ class TestBibliotecaNoDocumento(unittest.TestCase):
         itens = self.s.listar_itens(PASTA)
         self.assertTrue(any(i["exemplo"] for i in itens))
         arquivos = [i for i in itens if not i["exemplo"]]
-        self.assertEqual(len(arquivos), len([f for f in os.listdir(PASTA) if f.endswith(".FCStd")]))
+        self.assertEqual(len(arquivos), len(ARQUIVOS))
         self.assertTrue(all(os.path.exists(i["caminho"]) for i in arquivos))
+        tomada = next(i for i in arquivos if os.path.basename(i["caminho"]) == "Tomada.FCStd")
+        self.assertEqual((tomada["pasta"], tomada["categoria"]), ("Tomadas", "Tomadas"))
+        self.assertIn("Tomadas/Tomada.FCStd", self.s.listar_modelos())
 
-    def test_miniatura_do_fcstd(self):
-        com_imagem = [self.s.miniatura(os.path.join(PASTA, f)) for f in os.listdir(PASTA) if f.endswith(".FCStd")]
-        self.assertTrue(any(dados and dados.startswith(b"\x89PNG") for dados in com_imagem))
+    def test_miniatura_prefere_a_previa_png(self):
+        tomada = os.path.join(PASTA, "Tomadas", "Tomada.FCStd")
+        self.assertEqual(self.s.previa(tomada), os.path.join(PASTA, "Tomadas", "Tomada.png"))
+        with open(self.s.previa(tomada), "rb") as arquivo:
+            self.assertEqual(self.s.miniatura(tomada), arquivo.read())
+        self.assertTrue(self.s.miniatura_do_fcstd(tomada).startswith(b"\x89PNG"))
         self.assertIsNone(self.s.miniatura(os.path.join(PASTA, "nao_existe.FCStd")))
+        com_previa = [f for f in ARQUIVOS if self.s.previa(f)]
+        self.assertGreater(len(com_previa), len(ARQUIVOS) - 5)  # as que não têm forma ficam com a miniatura
+
+    def test_reparar_links_pelo_nome_do_arquivo(self):
+        antigo = os.path.join(PASTA, "Tomada.FCStd")  # antes das pastas por categoria
+        quebrado = Objeto(Name="Tomada_Pad", Label="Pad001", TypeId="App::Link", LinkedObject=None)  # rótulo trocado
+        parte = Objeto(Name="Comp", Label="Tomada", TypeId="App::Part", Group=[quebrado],
+                       componente_biblioteca=antigo)
+        exemplo = Objeto(Name="Ex", Label="Motor", TypeId="App::Part", Group=[], componente_biblioteca="exemplo:motor_3cv")
+        doc = Documento()
+        doc.Objects += [parte, exemplo]
+        alvo = Objeto(Name="Pad", Label="Pad")
+        origem = types.SimpleNamespace(Objects=[Objeto(Name="Body", Label="Body"), Objeto(Name="Pad001", Label="Pad001"),
+                                                alvo])
+        app = sys.modules["FreeCAD"]
+        app.listDocuments.return_value = {}
+        app.openDocument.return_value = origem
+        self.assertEqual(self.s.componentes_quebrados(doc), [parte])
+        religados, faltando = self.s.reparar_links(doc, [PASTA])
+        self.assertEqual((religados, faltando), (["Tomada"], []))
+        self.assertIs(quebrado.LinkedObject, alvo)
+        self.assertEqual(parte.componente_biblioteca, os.path.join(PASTA, "Tomadas", "Tomada.FCStd"))
+        self.assertEqual(self.s.componentes_quebrados(doc), [])
+        # pelo nome interno gravado no link novo
+        quebrado.LinkedObject, quebrado.objeto_biblioteca = None, "Body"
+        parte.componente_biblioteca = antigo
+        self.s.reparar_links(doc, [PASTA])
+        self.assertEqual(quebrado.LinkedObject.Name, "Body")
+        # arquivo que não existe em pasta nenhuma
+        parte.componente_biblioteca = os.path.join(PASTA, "Sumiu.FCStd")
+        self.assertEqual(self.s.reparar_links(doc, [PASTA]), ([], ["Sumiu.FCStd"]))
 
     def test_exemplo_vira_pasta_no_equipamentos_do_pavimento(self):
         doc, pav = Documento(), Objeto(Label="Térreo")
@@ -92,14 +130,14 @@ class TestBibliotecaNoDocumento(unittest.TestCase):
         def mesclar(caminho):
             doc.Objects += [grupo, filho]
         doc.mergeProject = mesclar
-        parte = self.s.inserir(doc, os.path.join(PASTA, "Tomada.FCStd"), self.s.COPIA, pav)
+        parte = self.s.inserir(doc, os.path.join(PASTA, "Tomadas", "Tomada.FCStd"), self.s.COPIA, pav)
         self.assertEqual(parte.Label, "Tomada")
         self.assertEqual(parte.Group, [grupo])  # o filho continua dentro do grupo
         self.assertEqual(self.equipamentos.Group, [parte])
 
     def test_link_exige_projeto_salvo(self):
         with self.assertRaisesRegex(RuntimeError, "salve o projeto"):
-            self.s.inserir(Documento(), os.path.join(PASTA, "Tomada.FCStd"), self.s.LINK, Objeto(Label="T"))
+            self.s.inserir(Documento(), os.path.join(PASTA, "Tomadas", "Tomada.FCStd"), self.s.LINK, Objeto(Label="T"))
 
 
 if __name__ == "__main__":

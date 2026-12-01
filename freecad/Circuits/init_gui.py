@@ -389,6 +389,14 @@ class CircuitsWorkbench(gui.Workbench):
         except Exception as erro:
             app.Console.PrintWarning(f"Circuits: carimbo paramétrico desligado: {erro}\n")
 
+        # Links da biblioteca: religa os componentes cujo arquivo mudou de pasta, ao abrir o projeto.
+        try:
+            from .UI import observador_biblioteca
+
+            observador_biblioteca.instalar()
+        except Exception as erro:
+            app.Console.PrintWarning(f"Circuits: reparo dos links da biblioteca desligado: {erro}\n")
+
         # Snap especial de ligação: a linha do Draft prende no ponto da caixa dos símbolos.
         try:
             from .UI import snap_conexao

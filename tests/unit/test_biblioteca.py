@@ -23,11 +23,60 @@ class TestBiblioteca(unittest.TestCase):
             ["Interruptores", "Tomadas", "Iluminação", "Quadros e proteção", "Quadros e proteção", "Caixas",
              "Equipamentos", "Outros"])
 
-    def test_todos_os_arquivos_da_biblioteca_tem_categoria_conhecida(self):
-        for arquivo in os.listdir(PASTA):
-            if arquivo.endswith(".FCStd"):
-                with self.subTest(arquivo=arquivo):
-                    self.assertIn(b.categoria(arquivo), b.CATEGORIAS)
+    def test_todos_os_arquivos_da_biblioteca_numa_pasta_de_categoria(self):
+        arquivos = [(raiz, f) for raiz, _, fs in os.walk(PASTA) for f in fs if f.endswith(".FCStd")]
+        self.assertGreater(len(arquivos), 20)
+        for raiz, arquivo in arquivos:
+            with self.subTest(arquivo=arquivo):
+                pasta = os.path.relpath(raiz, PASTA)
+                self.assertIn(b.categoria_da_pasta(pasta), b.CATEGORIAS)  # nenhum solto na raiz
+                self.assertEqual(b.item_do_arquivo(os.path.join(raiz, arquivo), arquivo, pasta)["categoria"],
+                                 b.categoria_da_pasta(pasta))
+
+    def test_categoria_pela_pasta(self):
+        self.assertEqual(b.categoria_da_pasta("Iluminação/Spots"), "Iluminação")
+        self.assertEqual(b.categoria_da_pasta("quadros e protecao"), "Quadros e proteção")  # sem acento
+        self.assertIsNone(b.categoria_da_pasta("Minhas peças"))
+        self.assertIsNone(b.categoria_da_pasta("."))
+        self.assertEqual(b.pasta_relativa("Tomadas\\Altas"), "Tomadas/Altas")
+        # a pasta manda: a caixa de passagem de iluminação fica em Caixas
+        item = b.item_do_arquivo("/x/Caixas/caixa_de_passagem_iluminacao.FCStd", "caixa_de_passagem_iluminacao.FCStd",
+                                 "Caixas")
+        self.assertEqual(item["categoria"], "Caixas")
+        # fora das pastas de categoria, pelo nome
+        self.assertEqual(b.item_do_arquivo("/x/Tomada.FCStd", "Tomada.FCStd", "Minhas")["categoria"], "Tomadas")
+
+    def test_arvore_das_pastas_com_as_subpastas(self):
+        itens = [b.item_do_arquivo("/a", "Tomada.FCStd", "Tomadas"),
+                 b.item_do_arquivo("/b", "Tomada_alta.FCStd", "Tomadas/Altas"),
+                 b.item_do_arquivo("/c", "Disjuntor.FCStd", "Quadros e proteção"),
+                 b.item_do_arquivo("/d", "X.FCStd", "Minhas peças")]
+        self.assertEqual(b.arvore(itens), [("Tomadas", 0, 2), ("Tomadas/Altas", 1, 1), ("Quadros e proteção", 0, 1),
+                                           ("Minhas peças", 0, 1)])
+        self.assertEqual([i["caminho"] for i in b.filtrar(itens, pasta="Tomadas")], ["/a", "/b"])
+        self.assertEqual([i["caminho"] for i in b.filtrar(itens, pasta="Tomadas/Altas")], ["/b"])
+        # os exemplos ficam na pasta da categoria deles
+        exemplos = b.itens_dos_exemplos()
+        self.assertTrue(all(e["pasta"] == e["categoria"] for e in exemplos))
+        self.assertIn("Equipamentos", [c for c, _, _ in b.arvore(exemplos)])
+
+    def test_clarear_fundo_escuro_liso_e_em_degrade(self):
+        largura, altura = 8, 6
+        dados = bytearray()
+        for y in range(altura):
+            fundo = 30 + 10 * y  # degradê vertical escuro, como a vista do FreeCAD
+            for x in range(largura):
+                dados += bytes((200, 0, 0, 255)) if 3 <= x <= 4 and 2 <= y <= 3 else bytes((fundo, fundo, fundo + 20, 255))
+        self.assertTrue(b.fundo_escuro(dados, largura, altura))
+        claro = b.clarear_fundo(dados, largura, altura)
+        pixel = lambda x, y: tuple(claro[4 * (y * largura + x):4 * (y * largura + x) + 3])
+        self.assertEqual(pixel(0, 0), (255, 255, 255))
+        self.assertEqual(pixel(7, 5), (255, 255, 255))
+        self.assertEqual(pixel(3, 2), (200, 0, 0))  # o desenho fica
+        # fundo claro: nada muda
+        branco = bytes((250, 250, 250, 255)) * (largura * altura)
+        self.assertFalse(b.fundo_escuro(branco, largura, altura))
+        self.assertEqual(bytes(b.clarear_fundo(branco, largura, altura)), branco)
 
     def test_busca_por_palavras_e_categoria(self):
         itens = b.itens_dos_exemplos() + [b.item_do_arquivo("/x/Tomada.FCStd", "Tomada.FCStd")]

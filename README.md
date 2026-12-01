@@ -542,8 +542,9 @@ Os formulários mostram poucas perguntas, com listas de opções prontas; o rest
 
 **Biblioteca ▾ > Equipamento** (ou **Componente**) abre a biblioteca:
 
-- À esquerda, as categorias (Tomadas, Interruptores, Iluminação, Quadros e proteção, Caixas, Equipamentos, Outros), com quantos itens cada uma tem. Em cima, a busca (por palavras, no nome e na descrição).
-- No meio, os componentes com miniatura e nome legível ("Tomada alta 1 módulo 110 V"). Dois cliques inserem.
+- À esquerda, a **árvore das pastas da biblioteca**, que são as próprias categorias: *Tomadas*, *Interruptores*, *Iluminação*, *Quadros e proteção*, *Caixas*, *Equipamentos* e *Outros*, com as subpastas que você criar dentro delas e quantos itens cada uma tem. **Abrir pasta** abre no explorador a pasta escolhida. Em cima, a busca (por palavras, no nome e na descrição).
+- No meio, os componentes com prévia e nome legível ("Tomada alta 1 módulo 110 V"). Dois cliques inserem.
+- A lista, a árvore e a prévia têm fundo claro próprio, legível também no tema escuro do FreeCAD. A prévia de cada arquivo é a imagem `<nome>.png` ao lado dele (vista isométrica, ou de cima no símbolo 2D, fundo branco); sem ela, a miniatura gravada no arquivo, com o fundo escuro da vista trocado por branco.
 - À direita, a prévia maior, os detalhes e o modo: **Link** (acompanha a biblioteca; o projeto precisa estar salvo, senão a bancada oferece cópia) ou **Cópia** (independente).
 - **Exemplos da bancada**, desenhados sem arquivo, com medidas típicas e potência: quadros de embutir e de sobrepor, caixas 4×2, 4×4 e octogonal, plafon, luminária tubular, arandela, ar-condicionado split, chuveiro, motor de 3 cv, motobomba, gerador diesel e transformador.
 
@@ -617,7 +618,7 @@ python -B -m unittest discover -s tests/unit -t .
 
 O [AGENTS.md](AGENTS.md) explica as camadas, como criar um comando, um símbolo ou um cálculo novo, e como rodar a regressão no FreeCAD real.
 
-Os modelos da biblioteca ficam em `freecad/Circuits/Componentes/Eletrica/`. Não renomeie essa pasta: os projetos guardam links para os arquivos dela.
+Os modelos da biblioteca ficam em `freecad/Circuits/Componentes/Eletrica/`, numa pasta por categoria (`Tomadas/`, `Interruptores/`, `Iluminação/`, `Quadros e proteção/`, `Caixas/`, `Equipamentos/`, `Outros/`); a categoria de um arquivo é a da pasta dele. Para acrescentar um componente, ponha o `.FCStd` na pasta da categoria (ou use **Biblioteca ▾ > Criar modelo**, que pergunta a pasta) e gere a prévia com `freecad tools/gerar_previas_biblioteca.py`. Não renomeie a pasta `Componentes`. Se um arquivo mudar de pasta, os projetos que o usam como link são religados sozinhos ao abrir (pelo nome do arquivo); salve o projeto depois.
 
 ## Licença e autor
 

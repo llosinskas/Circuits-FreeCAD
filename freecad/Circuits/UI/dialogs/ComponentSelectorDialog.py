@@ -1,8 +1,13 @@
-"""Biblioteca de componentes: categorias, busca, miniaturas, detalhes e o modo de inserção.
+"""Biblioteca de componentes: árvore de pastas, busca, prévias, detalhes e o modo de inserção.
 
 Mostra os exemplos paramétricos da bancada e os arquivos .FCStd da pasta (e das
-subpastas). Devolve o caminho escolhido (``exemplo:<chave>`` nos exemplos) e o
-modo (link ou cópia) por ``get_selected_component`` e ``get_modo``.
+subpastas). À esquerda, a árvore das pastas da biblioteca, que são as categorias
+(``Componentes/Eletrica/Tomadas``...; ``core.biblioteca.arvore``); os exemplos aparecem
+na pasta da categoria deles. A lista e a prévia têm fundo claro próprio (``ESTILO``),
+legível também no tema escuro do FreeCAD; a prévia de um arquivo é o PNG ao lado dele
+ou a miniatura do .FCStd, com o fundo escuro da vista trocado por branco
+(``core.biblioteca.clarear_fundo``). Devolve o caminho escolhido (``exemplo:<chave>``
+nos exemplos) e o modo (link ou cópia) por ``get_selected_component`` e ``get_modo``.
 """
 import os
 from typing import Optional
@@ -21,7 +26,19 @@ ICONE_DA_CATEGORIA = {
     "Quadros e proteção": "quadro_novo.svg", "Caixas": "conectar_caixas.svg", "Equipamentos": "equipamentos.svg",
     "Outros": "Componentes.svg",
 }
-TAMANHO_PREVIA = 220
+TAMANHO_PREVIA = 260
+PASTA = QtCore.Qt.UserRole + 1
+ESTILO = """
+QListWidget#lista_biblioteca { background: #FFFFFF; color: #202124; border: 1px solid #DADCE0; border-radius: 6px; }
+QListWidget#lista_biblioteca::item { border-radius: 6px; padding: 4px; }
+QListWidget#lista_biblioteca::item:hover { background: #F1F3F4; }
+QListWidget#lista_biblioteca::item:selected { background: #D2E3FC; color: #174EA6; }
+QLabel#previa_biblioteca { background: #FFFFFF; border: 1px solid #DADCE0; border-radius: 8px; }
+QTreeWidget#pastas_biblioteca { background: #FFFFFF; color: #202124; border: 1px solid #DADCE0; border-radius: 6px; }
+QTreeWidget#pastas_biblioteca::item { padding: 3px; }
+QTreeWidget#pastas_biblioteca::item:selected { background: #D2E3FC; color: #174EA6; }
+QTreeWidget#pastas_biblioteca QHeaderView::section { background: #F1F3F4; color: #202124; border: none; padding: 4px; }
+"""
 CAMINHO = QtCore.Qt.UserRole
 PREFS_GRUPO = "User parameter:BaseApp/Preferences/Mod/Circuits"
 ORIGENS = [
@@ -56,6 +73,7 @@ class ComponentSelectorDialog(QtWidgets.QDialog):
         self._itens = biblioteca.listar_itens(components_path, com_exemplos)
         self._por_caminho = {item["caminho"]: item for item in self._itens}
         self._icones = {}
+        self._imagens = {}
         self._recentes, self._modo_salvo = self._carregar_preferencias()
         self.setWindowTitle(title)
         self.resize(1120, 700)
@@ -126,14 +144,17 @@ class ComponentSelectorDialog(QtWidgets.QDialog):
         btn_pasta = QtWidgets.QPushButton("Abrir pasta")
         btn_pasta.setToolTip("Abrir a pasta da biblioteca no explorador de arquivos")
         btn_pasta.clicked.connect(lambda: QtGui.QDesktopServices.openUrl(
-            QtCore.QUrl.fromLocalFile(self.components_path)))
+            QtCore.QUrl.fromLocalFile(self._pasta_no_disco())))
         barra.addWidget(btn_pasta)
         layout.addLayout(barra)
 
         divisao = QtWidgets.QSplitter(QtCore.Qt.Horizontal)
-        self.categorias = QtWidgets.QListWidget()
-        self.categorias.setMaximumWidth(210)
-        self.categorias.currentRowChanged.connect(lambda *_: self._filtrar())
+        self.categorias = QtWidgets.QTreeWidget()
+        self.categorias.setObjectName("pastas_biblioteca")
+        self.categorias.setHeaderLabel("Pastas da biblioteca")
+        self.categorias.setMaximumWidth(260)
+        self.categorias.setMinimumWidth(190)
+        self.categorias.currentItemChanged.connect(lambda *_: self._filtrar())
         divisao.addWidget(self.categorias)
 
         centro = QtWidgets.QWidget()
@@ -143,6 +164,7 @@ class ComponentSelectorDialog(QtWidgets.QDialog):
         centro_layout.addWidget(self.contador)
 
         self.lista = QtWidgets.QListWidget()
+        self.lista.setObjectName("lista_biblioteca")
         self.lista.setResizeMode(QtWidgets.QListView.Adjust)
         self.lista.setMovement(QtWidgets.QListView.Static)
         self.lista.setWordWrap(True)
@@ -155,9 +177,9 @@ class ComponentSelectorDialog(QtWidgets.QDialog):
         painel = QtWidgets.QWidget()
         detalhes = QtWidgets.QVBoxLayout(painel)
         self.previa = QtWidgets.QLabel()
+        self.previa.setObjectName("previa_biblioteca")
         self.previa.setAlignment(QtCore.Qt.AlignCenter)
-        self.previa.setMinimumSize(TAMANHO_PREVIA, TAMANHO_PREVIA)
-        self.previa.setFrameShape(QtWidgets.QFrame.StyledPanel)
+        self.previa.setMinimumSize(TAMANHO_PREVIA + 16, TAMANHO_PREVIA + 16)
         detalhes.addWidget(self.previa)
         self.titulo = QtWidgets.QLabel()
         self.titulo.setWordWrap(True)
@@ -204,7 +226,21 @@ class ComponentSelectorDialog(QtWidgets.QDialog):
         botoes.rejected.connect(self.reject)
         layout.addWidget(botoes)
 
+        self.setStyleSheet(ESTILO)
         self._aplicar_estilo_lista()
+
+    def _pasta_escolhida(self):
+        atual = self.categorias.currentItem()
+        return atual.data(0, PASTA) if atual else None
+
+    def _pasta_no_disco(self):
+        """Pasta da biblioteca escolhida na árvore (a raiz, se for Todos ou uma pasta só de exemplos)."""
+        pasta = self._pasta_escolhida()
+        if pasta:
+            caminho = os.path.join(self.components_path, *pasta.split("/"))
+            if os.path.isdir(caminho):
+                return caminho
+        return self.components_path
 
     def _aplicar_estilo_lista(self):
         px = int(self.tamanho_icone.currentData() or 96)
@@ -228,23 +264,34 @@ class ComponentSelectorDialog(QtWidgets.QDialog):
         self._itens = biblioteca.listar_itens(self.components_path, self.com_exemplos)
         self._por_caminho = {item["caminho"]: item for item in self._itens}
         self._icones.clear()
+        self._imagens.clear()
         self._preencher_categorias()
         self._filtrar()
 
     def _preencher_categorias(self):
+        """Árvore das pastas da biblioteca (``core.biblioteca.arvore``), com a quantidade de cada uma."""
+        anterior = self._pasta_escolhida() if self.categorias.topLevelItemCount() else None
         self.categorias.blockSignals(True)
         self.categorias.clear()
-        contagem = {c: 0 for c in regras.CATEGORIAS}
-        for item in self._itens:
-            contagem[item["categoria"]] = contagem.get(item["categoria"], 0) + 1
-        self.categorias.addItem(f"{TODOS} ({len(self._itens)})")
-        self.categorias.item(0).setData(CAMINHO, None)
-        for nome in regras.CATEGORIAS:
-            if contagem.get(nome):
-                linha = QtWidgets.QListWidgetItem(self._icone_da_categoria(nome), f"{nome} ({contagem[nome]})")
-                linha.setData(CAMINHO, nome)
-                self.categorias.addItem(linha)
-        self.categorias.setCurrentRow(0)
+        raiz = QtWidgets.QTreeWidgetItem([f"{TODOS} ({len(self._itens)})"])
+        raiz.setData(0, PASTA, None)
+        raiz.setIcon(0, self._icone_da_categoria("Outros"))
+        self.categorias.addTopLevelItem(raiz)
+        nos, escolhido = {"": raiz}, raiz
+        for caminho, _, quantidade in regras.arvore(self._itens):
+            pai_caminho, _, nome = caminho.rpartition("/")
+            no = QtWidgets.QTreeWidgetItem([f"{nome} ({quantidade})"])
+            no.setData(0, PASTA, caminho)
+            categoria = regras.categoria_da_pasta(caminho)
+            no.setIcon(0, self._icone_da_categoria(categoria) if categoria and "/" not in caminho
+                       else self.style().standardIcon(QtWidgets.QStyle.SP_DirIcon))
+            no.setToolTip(0, caminho)
+            nos.get(pai_caminho, raiz).addChild(no)
+            nos[caminho] = no
+            if caminho == anterior:
+                escolhido = no
+        raiz.setExpanded(True)
+        self.categorias.setCurrentItem(escolhido)
         self.categorias.blockSignals(False)
 
     # --- ícones e miniaturas ------------------------------------------------------------
@@ -326,33 +373,52 @@ class ComponentSelectorDialog(QtWidgets.QDialog):
             if previa is not None:
                 return previa
         else:
-            dados = biblioteca.miniatura(item["caminho"])
-            if dados:
-                imagem = QtGui.QPixmap()
-                if imagem.loadFromData(dados):
-                    return imagem.scaled(tamanho, tamanho, QtCore.Qt.KeepAspectRatio, QtCore.Qt.SmoothTransformation)
+            imagem = self._imagem_do_arquivo(item["caminho"])
+            if imagem is not None:
+                return QtGui.QPixmap.fromImage(imagem).scaled(tamanho, tamanho, QtCore.Qt.KeepAspectRatio,
+                                                              QtCore.Qt.SmoothTransformation)
         return self._icone_da_categoria(item["categoria"]).pixmap(tamanho, tamanho)
+
+    def _imagem_do_arquivo(self, caminho):
+        """Prévia do arquivo (QImage): o PNG ao lado dele ou a miniatura do .FCStd com o fundo clareado."""
+        if caminho in self._imagens:
+            return self._imagens[caminho]
+        imagem = None
+        dados = biblioteca.miniatura(caminho)
+        if dados:
+            imagem = QtGui.QImage()
+            if not imagem.loadFromData(dados):
+                imagem = None
+            elif not biblioteca.previa(caminho):
+                imagem = _clarear(imagem)
+        self._imagens[caminho] = imagem
+        return imagem
 
     def _icone(self, item):
         if item["caminho"] not in self._icones:
             px = int(self.tamanho_icone.currentData() or 96)
-            self._icones[item["caminho"]] = QtGui.QIcon(self._pixmap(item, px))
+            imagem = self._pixmap(item, px)
+            icone = QtGui.QIcon()
+            for modo in (QtGui.QIcon.Normal, QtGui.QIcon.Selected, QtGui.QIcon.Active):  # sem o tom azul da seleção
+                icone.addPixmap(imagem, modo)
+            self._icones[item["caminho"]] = icone
         return self._icones[item["caminho"]]
 
     # --- lista e detalhes -----------------------------------------------------------------
 
     def _filtrar(self, *_):
-        atual = self.categorias.currentItem()
-        escolhida = atual.data(CAMINHO) if atual else None
+        pasta = self._pasta_escolhida()
         origem = self.filtro_origem.currentData()
         self.lista.clear()
-        filtrados = regras.filtrar(self._itens, self.busca.text(), escolhida, origem=origem, recentes=self._recentes)
+        filtrados = regras.filtrar(self._itens, self.busca.text(), origem=origem, recentes=self._recentes,
+                                   pasta=pasta)
         for item in filtrados:
             linha = QtWidgets.QListWidgetItem(self._icone(item), item["nome"])
             linha.setData(CAMINHO, item["caminho"])
             linha.setToolTip(item["descricao"])
             self.lista.addItem(linha)
-        self.contador.setText(f"{len(filtrados)} componente(s) exibido(s)")
+        onde = f" em {pasta}" if pasta else ""
+        self.contador.setText(f"{len(filtrados)} componente(s){onde}")
         if self.lista.count():
             self.lista.setCurrentRow(0)
         else:
@@ -380,12 +446,13 @@ class ComponentSelectorDialog(QtWidgets.QDialog):
             ]
             if dados.get("potencia_va"):
                 extras.append(f"Potência: {dados['potencia_va']:.0f} VA")
-            self.info.setText(f"{item['categoria']} · exemplo paramétrico\n\n" + "\n".join(extras))
+            self.info.setText(f"{item['categoria']} · exemplo paramétrico (desenhado pela bancada)\n\n"
+                              + "\n".join(extras))
         else:
             tamanho = os.path.getsize(item["caminho"]) / 1024 if os.path.exists(item["caminho"]) else 0
-            pasta = os.path.relpath(os.path.dirname(item["caminho"]), self.components_path)
-            self.info.setText(f"{item['categoria']}\n\nArquivo: {os.path.basename(item['caminho'])}"
-                              f"{'' if pasta == '.' else f' (em {pasta})'}\n{tamanho:.0f} kB")
+            pasta = item.get("pasta") or "raiz da biblioteca"
+            self.info.setText(f"{item['categoria']}\n\nPasta: {pasta}\nArquivo: {os.path.basename(item['caminho'])}"
+                              f"\n{tamanho:.0f} kB")
         self.caixa_modo.setEnabled(not item["exemplo"])
 
     def accept(self):
@@ -405,3 +472,23 @@ class ComponentSelectorDialog(QtWidgets.QDialog):
     def get_repetir(self) -> bool:
         """True quando o usuário pediu inserção em sequência até ESC."""
         return self.repetir.isChecked()
+
+
+def _clarear(imagem):
+    """A miniatura com o fundo escuro da vista do FreeCAD trocado por branco (``core.biblioteca``)."""
+    try:
+        rgba = imagem.convertToFormat(QtGui.QImage.Format_RGBA8888)
+        largura, altura = rgba.width(), rgba.height()
+        bits = rgba.constBits()
+        try:
+            dados = bytes(bits)
+        except TypeError:  # PySide2: ponteiro sem tamanho
+            bits.setsize(rgba.sizeInBytes() if hasattr(rgba, "sizeInBytes") else rgba.byteCount())
+            dados = bytes(bits)
+        dados = dados[:largura * altura * 4]
+        if not regras.fundo_escuro(dados, largura, altura):
+            return imagem
+        claro = bytes(regras.clarear_fundo(dados, largura, altura))
+        return QtGui.QImage(claro, largura, altura, largura * 4, QtGui.QImage.Format_RGBA8888).copy()
+    except Exception:
+        return imagem

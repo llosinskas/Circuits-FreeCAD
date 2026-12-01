@@ -499,13 +499,17 @@ def scenario_extras(doc):
     commands = module("commands.new_project")
     original = biblioteca.ELECTRIC_LIBRARY_PATH
     temp_library = tempfile.mkdtemp(prefix="circuits_smoke_")
-    shutil.copy(os.path.join(original, "Lampada.FCStd"), temp_library)
+    os.makedirs(os.path.join(temp_library, "Iluminação"))
+    shutil.copy(os.path.join(original, "Iluminação", "Lampada.FCStd"), os.path.join(temp_library, "Iluminação"))
     biblioteca.ELECTRIC_LIBRARY_PATH = commands.ELECTRIC_LIBRARY_PATH = temp_library
     QtWidgets.QInputDialog.getText = staticmethod(lambda *a, **k: ("ModeloTeste", True))
-    QtWidgets.QInputDialog.getItem = staticmethod(lambda *a, **k: ("Lampada.FCStd", True))
+    # Criar modelo pergunta a pasta (categoria); Importar modelo, o arquivo (caminho relativo)
+    QtWidgets.QInputDialog.getItem = staticmethod(
+        lambda *a, **k: ("Iluminação" if "Pasta" in str(a[2]) else "Iluminação/Lampada.FCStd", True))
     try:
         attempt("criar_modelo", lambda: commands.CreateModel().Activated())
-        attempt("modelo_salvo", lambda: str(os.path.exists(os.path.join(temp_library, "ModeloTeste.FCStd"))))
+        attempt("modelo_salvo", lambda: str(os.path.exists(os.path.join(temp_library, "Iluminação",
+                                                                         "ModeloTeste.FCStd"))))
         App.setActiveDocument(doc.Name)
         App.ActiveDocument = doc
         attempt("listar_elementos", lambda: commands.listElements().Activated())

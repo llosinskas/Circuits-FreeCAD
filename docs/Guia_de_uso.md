@@ -45,6 +45,8 @@ O [README](../README.md) descreve cada ferramenta em detalhe. Aqui o foco é a o
 
 > **Dica:** salve o projeto (`.FCStd`) logo no começo. Algumas funções, como o link para os componentes da biblioteca, precisam do arquivo salvo.
 
+> **Biblioteca:** **Biblioteca ▾ > Equipamento** mostra à esquerda as pastas da biblioteca, uma por categoria (Tomadas, Interruptores, Iluminação, Quadros e proteção, Caixas, Equipamentos, Outros). Para acrescentar os seus componentes, ponha o `.FCStd` na pasta da categoria (**Abrir pasta**) ou use **Criar modelo**. Projetos antigos que usam componentes como link são religados sozinhos ao abrir, porque os arquivos agora ficam nas pastas das categorias; salve o projeto depois.
+
 ## 2. Criar o projeto e os pavimentos
 
 1. **Projeto ▾ > Novo projeto.** Abre o formulário do projeto, em quatro abas:

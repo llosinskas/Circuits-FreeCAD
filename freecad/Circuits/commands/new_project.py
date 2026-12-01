@@ -6,6 +6,7 @@ import FreeCADGui as Gui
 
 from freecad.Circuits import ELECTRIC_LIBRARY_PATH
 from freecad.Circuits.commands._base import avisar, concluido, documento_ou_aviso, padronizar, recursos
+from freecad.Circuits.core import biblioteca as regras_biblioteca
 from freecad.Circuits.qt import QtWidgets
 from freecad.Circuits.services import biblioteca, novo_projeto, parametros, planilhas
 from freecad.Circuits.UI.dialogs.novo_projeto_dialog import NovoProjetoDialog
@@ -90,15 +91,22 @@ class ParametrosProjeto:
 class CreateModel:
     def Activated(self):
         os.makedirs(ELECTRIC_LIBRARY_PATH, exist_ok=True)
-        nome, ok = QtWidgets.QInputDialog.getText(None, "Salvar desenho", "Digite o nome do arquivo:")
-        if ok and nome.strip():
-            biblioteca.criar_modelo(nome.strip())
+        nome, ok = QtWidgets.QInputDialog.getText(None, "Criar modelo", "Nome do arquivo do componente:")
+        if not ok or not nome.strip():
+            return
+        pastas = list(regras_biblioteca.CATEGORIAS)
+        sugerida = pastas.index(regras_biblioteca.pasta_de_destino(nome))
+        pasta, ok = QtWidgets.QInputDialog.getItem(None, "Criar modelo", "Pasta da biblioteca (categoria):",
+                                                   pastas, sugerida, False)
+        if ok:
+            biblioteca.criar_modelo(nome.strip(), pasta)
 
     def GetResources(self):
         return recursos(
             "add_model.svg",
             "Criar modelo",
-            "Cria um novo modelo de componente (.FCStd) na biblioteca",
+            "Cria um novo modelo de componente (.FCStd) na biblioteca, na pasta da categoria escolhida "
+            "(Tomadas, Interruptores, Iluminação...)",
         )
 
 

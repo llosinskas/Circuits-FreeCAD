@@ -1,8 +1,13 @@
-"""Biblioteca de componentes: nomes, categorias, busca e os exemplos paramétricos, sem FreeCAD.
+"""Biblioteca de componentes: nomes, categorias, pastas, busca e os exemplos paramétricos, sem FreeCAD.
 
 Os arquivos .FCStd de ``Componentes/`` ganham um nome legível
-(``Tomada_Alta_1modulo_110v`` → "Tomada alta 1 módulo 110 V") e uma categoria
-pelas palavras do nome. Os **exemplos** são equipamentos desenhados pela própria
+(``Tomada_Alta_1modulo_110v`` → "Tomada alta 1 módulo 110 V") e uma categoria.
+A biblioteca é organizada em **pastas iguais às categorias** da interface
+(``Componentes/Eletrica/Tomadas``, ``Interruptores``, ``Iluminação``, ``Quadros e proteção``,
+``Caixas``, ``Equipamentos``, ``Outros``), com subpastas livres dentro delas: a categoria
+de um arquivo é a da primeira pasta dele (``categoria_da_pasta``) ou, fora delas, a das
+palavras do nome (``categoria``). O diálogo mostra a árvore dessas pastas (``arvore``).
+Os **exemplos** são equipamentos desenhados pela própria
 bancada, sem arquivo: cada um é uma lista de primitivas em mm, com a origem no
 ponto de inserção, no piso (Z = 0) ou na altura de montagem (``altura_mm``):
 
@@ -12,6 +17,7 @@ ponto de inserção, no piso (Z = 0) ou na altura de montagem (``altura_mm``):
 Medidas típicas de catálogo, para representar o equipamento na planta e no 3D.
 """
 import re
+import unicodedata
 
 EXEMPLO = "exemplo:"  # prefixo do caminho de um exemplo na biblioteca
 
@@ -55,14 +61,66 @@ def categoria(nome):
     return "Outros"
 
 
-def filtrar(itens, texto="", categoria_escolhida=None, origem=None, recentes=None):
-    """Itens ({'nome', 'categoria', ...}) filtrados por texto, categoria, origem e recentes."""
+def _normal(texto):
+    """Sem acento, minúsculo e sem espaços nas pontas: 'Iluminação ' → 'iluminacao'."""
+    sem = unicodedata.normalize("NFKD", str(texto)).encode("ascii", "ignore").decode("ascii")
+    return sem.strip().lower()
+
+
+def categoria_da_pasta(pasta):
+    """Categoria pela primeira pasta do caminho relativo ('Tomadas/Altas' → 'Tomadas'), ou None."""
+    partes = [p for p in re.split(r"[\\/]+", str(pasta or "")) if p and p != "."]
+    if not partes:
+        return None
+    primeira = _normal(partes[0])
+    return next((c for c in CATEGORIAS if _normal(c) == primeira), None)
+
+
+def pasta_relativa(pasta):
+    """Caminho relativo com '/' ('' na raiz da biblioteca)."""
+    partes = [p for p in re.split(r"[\\/]+", str(pasta or "")) if p and p != "."]
+    return "/".join(partes)
+
+
+def pasta_de_destino(nome_arquivo):
+    """Pasta onde um arquivo novo deve ficar: a da categoria pelo nome."""
+    return categoria(nome_arquivo)
+
+
+def _na_pasta(item, pasta):
+    atual = item.get("pasta", "")
+    return atual == pasta or atual.startswith(pasta + "/")
+
+
+def arvore(itens):
+    """Pastas da biblioteca para a árvore do diálogo: [(caminho, nível, quantidade)], na ordem das
+    categorias e depois alfabética; cada pasta conta também o que está nas subpastas."""
+    contagem = {}
+    for item in itens:
+        partes = [p for p in item.get("pasta", "").split("/") if p]
+        for i in range(1, len(partes) + 1):
+            caminho = "/".join(partes[:i])
+            contagem[caminho] = contagem.get(caminho, 0) + 1
+
+    def chave(caminho):
+        partes = caminho.split("/")
+        ordem = CATEGORIAS.index(partes[0]) if partes[0] in CATEGORIAS else len(CATEGORIAS)
+        return [ordem] + [_normal(p) for p in partes]
+
+    return [(c, c.count("/"), contagem[c]) for c in sorted(contagem, key=chave)]
+
+
+def filtrar(itens, texto="", categoria_escolhida=None, origem=None, recentes=None, pasta=None):
+    """Itens ({'nome', 'categoria', ...}) filtrados por texto, categoria, pasta (com as subpastas),
+    origem e recentes."""
     palavras = [p for p in str(texto).lower().split() if p]
     recentes_lista = list(recentes or [])
     recentes_pos = {c: idx for idx, c in enumerate(recentes_lista)}
     resultado = []
     for item in itens:
         if categoria_escolhida and item["categoria"] != categoria_escolhida:
+            continue
+        if pasta and not _na_pasta(item, pasta):
             continue
         if origem == "exemplos" and not item.get("exemplo"):
             continue
@@ -183,15 +241,67 @@ def chave_do_exemplo(caminho):
 
 
 def itens_dos_exemplos():
-    """Itens da biblioteca para os exemplos, no formato de ``filtrar``."""
+    """Itens da biblioteca para os exemplos, no formato de ``filtrar`` (na pasta da categoria deles)."""
     return [{"nome": dados["nome"], "categoria": dados["categoria"], "descricao": dados["descricao"],
-             "caminho": caminho_do_exemplo(chave), "exemplo": True} for chave, dados in EXEMPLOS.items()]
+             "caminho": caminho_do_exemplo(chave), "exemplo": True, "pasta": dados["categoria"]}
+            for chave, dados in EXEMPLOS.items()]
 
 
-def item_do_arquivo(caminho, nome_arquivo):
-    """Item da biblioteca para um arquivo .FCStd."""
-    return {"nome": nome_amigavel(nome_arquivo), "categoria": categoria(nome_arquivo), "descricao": nome_arquivo,
-            "caminho": caminho, "exemplo": False}
+def item_do_arquivo(caminho, nome_arquivo, pasta=""):
+    """Item da biblioteca para um arquivo .FCStd; ``pasta`` é a pasta dele relativa à biblioteca."""
+    pasta = pasta_relativa(pasta)
+    return {"nome": nome_amigavel(nome_arquivo), "categoria": categoria_da_pasta(pasta) or categoria(nome_arquivo),
+            "descricao": nome_arquivo, "caminho": caminho, "exemplo": False, "pasta": pasta}
+
+
+# --- miniaturas escuras ------------------------------------------------------------
+
+LUMINOSIDADE_ESCURA = 120  # fundo abaixo disto (0 a 255) é escuro: clareia
+TOLERANCIA_FUNDO = 26  # distância de cor até o fundo da linha para virar branco
+
+
+def _luz(r, g, b):
+    return 0.299 * r + 0.587 * g + 0.114 * b
+
+
+def fundo_escuro(rgba, largura, altura):
+    """O fundo da miniatura (a cor das bordas esquerda e direita) é escuro?"""
+    if largura < 2 or altura < 2:
+        return False
+    total, n = 0.0, 0
+    for y in range(0, altura, max(1, altura // 32)):
+        for x in (0, largura - 1):
+            i = 4 * (y * largura + x)
+            total += _luz(rgba[i], rgba[i + 1], rgba[i + 2])
+            n += 1
+    return total / n < LUMINOSIDADE_ESCURA
+
+
+def clarear_fundo(rgba, largura, altura, cor=(255, 255, 255)):
+    """Troca o fundo escuro (liso ou em degradê vertical, como o da vista do FreeCAD) pela ``cor``.
+
+    O fundo de cada linha é a média das cores das pontas dela; o pixel a menos de
+    ``TOLERANCIA_FUNDO`` dessa cor vira ``cor``. Sem fundo escuro, devolve a imagem como veio.
+
+    Args:
+        rgba: bytes RGBA, linha a linha. largura, altura: em pixels.
+    Returns:
+        bytearray RGBA.
+    """
+    saida = bytearray(rgba)
+    if not fundo_escuro(saida, largura, altura):
+        return saida
+    limite = TOLERANCIA_FUNDO * TOLERANCIA_FUNDO
+    for y in range(altura):
+        a, b = 4 * y * largura, 4 * (y * largura + largura - 1)
+        fr, fg, fb = ((saida[a] + saida[b]) / 2.0, (saida[a + 1] + saida[b + 1]) / 2.0,
+                      (saida[a + 2] + saida[b + 2]) / 2.0)
+        for x in range(largura):
+            i = a + 4 * x
+            dr, dg, db = saida[i] - fr, saida[i + 1] - fg, saida[i + 2] - fb
+            if dr * dr + dg * dg + db * db <= limite:
+                saida[i], saida[i + 1], saida[i + 2], saida[i + 3] = cor[0], cor[1], cor[2], 255
+    return saida
 
 
 def dimensoes_do_exemplo(chave):
