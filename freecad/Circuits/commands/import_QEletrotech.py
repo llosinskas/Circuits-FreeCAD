@@ -10,7 +10,7 @@ import xml.etree.ElementTree as ET
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from freecad.Circuits.commands._base import padronizar, recursos
+from freecad.Circuits.commands._base import avisar, concluido, falhou, padronizar, pedir_selecao, perguntar, recursos
 from freecad.Circuits.qt import QtWidgets
 from freecad.Circuits.services.eletrodutos import subdividir_linha
 from freecad.Circuits.services.qet_import import criar_planilha_fios
@@ -24,18 +24,10 @@ def _garantir_labels_duplicados():
     if preferencias.GetBool("DuplicateLabels"):
         return
 
-    dialog = QtWidgets.QMessageBox()
-    dialog.setWindowTitle("Elementos duplicados")
-    dialog.setText("Para o funcionamento correto só pode existir um elemento com o Label no documento.")
-    dialog.setStandardButtons(QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.Cancel)
-    dialog.button(QtWidgets.QMessageBox.Yes).setText("Allow")
-    dialog.button(QtWidgets.QMessageBox.Cancel).setText("Cancel")
-
-    if dialog.exec_() == QtWidgets.QMessageBox.Yes:
+    if perguntar("Importar QET", "Os condutores do QElectroTech podem ter nomes repetidos, e o FreeCAD está "
+                 "configurado para não aceitar nomes (Label) repetidos.\n\nPermitir nomes repetidos no FreeCAD?"):
         preferencias.SetBool("DuplicateLabels", True)
-        print("DuplicateLabels has been enabled.")
-    else:
-        print("Execução do Script cancelada por usuário.")
+        concluido("Importar QET", "Nomes repetidos permitidos (preferência DuplicateLabels).")
 
 
 def _importar_arquivo(doc):
@@ -49,11 +41,11 @@ def _importar_arquivo(doc):
     try:
         root = ET.parse(caminho).getroot()
     except ET.ParseError as e:
-        QtWidgets.QMessageBox.critical(None, "Error", f"Erro ao abrir o arquivo QET: {str(e)}")
+        falhou("Importar QET", f"Não foi possível abrir o arquivo do QElectroTech: {e}")
         return
 
     if not root.findall(".//conductor"):
-        QtWidgets.QMessageBox.warning(None, "Warning", "Não há dados de cabos dentro do arquivo do QEletrotech.")
+        avisar("Importar QET", "O arquivo do QElectroTech não tem dados de condutores.")
         return
 
     criar_planilha_fios(doc, os.path.splitext(os.path.basename(caminho))[0], root)
@@ -81,9 +73,7 @@ class Add_Node:
     def Activated(self):
         selecao = Gui.Selection.getSelection()
         if not selecao:
-            QtWidgets.QMessageBox.information(
-                None, "Dividir trecho", "Selecione antes a linha do eletroduto que quer dividir."
-            )
+            pedir_selecao("Dividir trecho", "a linha do eletroduto que quer dividir")
             return
         subdividir_linha(App.activeDocument(), selecao[0])
 

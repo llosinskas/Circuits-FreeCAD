@@ -193,7 +193,16 @@ As barras e o menu **Elétrica** seguem a ordem do trabalho (projeto e planta �
 - `documento=True` (o padrão): `IsActive` só com documento aberto, então o botão fica apagado sem ele; `Activated` sem documento só avisa (`aviso_sem_documento`, o mesmo texto do `documento_ou_aviso`). `documento=False` só em `newProjetctEletrical`, `ImportQET`, `CreateModel`, `ApoiarProjeto`, `ReiniciarBancada` e nos cálculos que só mostram resultado (`CalcFatorPotencia`, `CalcPartidaMotor`, `CalcPressurizacao`, `CalcRecalque`, `CalcAterramento`).
 - `transacao=True` (o padrão): o `Activated` roda numa transação com o nome do botão (`MenuText`), então o comando inteiro é um passo do Desfazer. `transacao=False` nos que abrem a própria transação (abrir uma dentro de outra fecha a de fora no FreeCAD: conferido no 1.0.2 e no 1.1.0), nas inserções com o mouse (`Ponto_*`, interruptores, tomada TUG, biblioteca; a inserção continua depois do `Activated`) e nos que só leem (rota, quantitativos, relatório, cálculos avulsos).
 - erro: exceção no `Activated` desfaz a transação aberta pelo padrão, escreve o traceback no console e mostra `QMessageBox.critical` com a mensagem; o FreeCAD não vê a exceção.
+- resultado automático: com transação, se o comando mudou o documento (o Desfazer ganhou um passo) e não deu mensagem, `"<botão>: concluído."` na barra de status; cancelado num formulário, nada.
 - Conferido no FreeCAD 1.0.2 e 1.1.0 (botões apagados sem documento, Alinhar desfeito num Ctrl+Z, erro no meio da legenda desfeito com a janela, smoke sem comando abortado).
+
+**Mensagens** (ajudantes de `commands._base`; nenhum comando chama `QMessageBox` nem `Console.PrintMessage` direto, e o título é sempre o `MenuText` do botão, nunca "Aviso", "Erro" ou "Sucesso": `test_padroes.TestMensagens` cobra):
+- `concluido(titulo, texto, janela=False)`: resultado. Vai para o console e a barra de status (`DURACAO_STATUS_MS`); `janela=True` só nos resumos que o usuário precisa ler (várias linhas, caminho de arquivo, próximo passo: Modelo 3D completo, Montar circuitos, Componentes, Quadro de cargas, Conectar às caixas, Rota, Ocupação, Quantitativos, Relatório, IFC, primeiro clique dos cálculos com planilha). Os de uso repetido (Alinhar, Mover, Escala, Pavimento...) não abrem janela. O texto não repete o título.
+- `pedir_selecao(titulo, o_que, dica="")`: sempre "Selecione <o que> e clique de novo em <botão>." e a dica num parágrafo à parte.
+- `avisar(titulo, texto)`: não deu para fazer porque falta um passo ou um dado ("Nenhum ponto na planta...", "Calcule primeiro..."); diz o que fazer.
+- `falhou(titulo, texto)`: erro que o próprio comando tratou (arquivo que não abre, exportação). Exceção não tratada fica com o `padronizar`.
+- `perguntar(titulo, texto)`: Sim/Não, devolve bool.
+- Conferido no FreeCAD 1.0.2 e 1.1.0 ("Alinhar: concluído." na barra de status, pedido de seleção do Mover para pavimento, formulário cancelado sem mensagem, smoke sem janela aberta no fim).
 
 - **Apoiar:** `ApoiarProjeto` abre `ApoiarDialog` com o QR code do LivePix (`Resources/Icons/apoiar_qrcode.png`, gerado com o segno a partir de `URL_APOIO`; se o endereço mudar, gere a imagem de novo e confira a leitura) e os botões *Abrir no navegador* e *Copiar link*; fica direto no menu **Elétrica** e na barra *Modelo e biblioteca*. O README mostra o botão `apoiar_botao.svg` e o QR code com caminhos relativos, que o Gerenciador de Addons também carrega.
 - **Menus:** todo comando da bancada está no menu **Elétrica**, e todo comando nativo, inclusive os que saíram das barras, no menu **Desenho 2D**.
@@ -288,7 +297,7 @@ Os comandos se encontram pelos objetos do documento, não por estado em Python:
 **Novo comando**
 1. Coloque a lógica em `services/`, ou em `core/` se não precisar do FreeCAD.
 2. Crie a classe em `commands/` com `Activated` e `GetResources`, usando `recursos()` e `documento_ou_aviso()` de `commands/_base.py`.
-3. Registre no fim do módulo com `Gui.addCommand("MeuId", padronizar(MinhaClasse()))`; passe `documento=False` se ele funciona sem documento e `transacao=False` se abre a própria transação, começa uma inserção com o mouse ou só lê.
+3. Dê retorno com `concluido`, `pedir_selecao`, `avisar`, `falhou` e `perguntar` de `commands/_base.py`, com o nome do botão como título. Registre no fim do módulo com `Gui.addCommand("MeuId", padronizar(MinhaClasse()))`; passe `documento=False` se ele funciona sem documento e `transacao=False` se abre a própria transação, começa uma inserção com o mouse ou só lê.
 4. Acrescente o ID em uma lista de `init_gui.py`, de preferência a de um grupo existente (veja "Barras e legendas"). Se o módulo for novo, importe-o em `Initialize`.
 
 **Novo cálculo ou tabela de norma:** função pura em `core/functions/` ou dados em `core/tables/`, com teste em `tests/unit/`. Documente unidades no docstring.

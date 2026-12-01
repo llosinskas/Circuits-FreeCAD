@@ -32,6 +32,16 @@ def _documento_existe(doc):
         return False
 
 
+_MENSAGENS = {"contagem": 0}
+
+
+def _passos_de_desfazer(doc):
+    try:
+        return int(doc.UndoCount) if _documento_existe(doc) else 0
+    except Exception:
+        return 0  # quantas mensagens os ajudantes já deram (para o "concluído" automático)
+
+
 def padronizar(comando, documento=True, transacao=True):
     """Dá a um comando o comportamento padrão da bancada e o devolve (para ``Gui.addCommand``).
 
@@ -41,6 +51,8 @@ def padronizar(comando, documento=True, transacao=True):
       de fora ao abrir outra) nem nos que começam uma inserção com o mouse (que continua depois).
     - erro: o que foi feito pela metade é desfeito, e uma janela mostra a mensagem (o detalhe vai
       para o console), em vez de o erro aparecer só no console.
+    - resultado: um comando com transação que mudou o documento (o Desfazer ganhou um passo) e não
+      deu mensagem nenhuma ganha "<botão>: concluído." na barra de status (``concluido``).
     """
     executar = comando.Activated
     try:
@@ -54,6 +66,8 @@ def padronizar(comando, documento=True, transacao=True):
             aviso_sem_documento(titulo)
             return None
         abriu = bool(transacao and doc is not None and not doc.HasPendingTransaction)
+        mensagens_antes = _MENSAGENS["contagem"]
+        desfazer_antes = _passos_de_desfazer(doc)
         if abriu:
             doc.openTransaction(titulo)
         try:
@@ -69,6 +83,9 @@ def padronizar(comando, documento=True, transacao=True):
             return None
         if abriu and _documento_existe(doc) and doc.HasPendingTransaction:
             doc.commitTransaction()
+        mudou = _passos_de_desfazer(doc) > desfazer_antes  # cancelado no formulário: nada mudou, nada a dizer
+        if abriu and mudou and _MENSAGENS["contagem"] == mensagens_antes:
+            concluido(titulo, "concluído.")
         return resultado
 
     comando.Activated = Activated
@@ -77,3 +94,64 @@ def padronizar(comando, documento=True, transacao=True):
     elif not hasattr(comando, "IsActive"):
         comando.IsActive = lambda: True
     return comando
+
+
+# --- Mensagens padronizadas ---------------------------------------------------------------------
+# Todas usam como título o nome do botão (MenuText), nunca "Aviso", "Erro" ou "Sucesso".
+DURACAO_STATUS_MS = 10000
+
+
+def _barra_de_status(texto):
+    try:
+        import FreeCADGui as Gui
+        Gui.getMainWindow().statusBar().showMessage(texto, DURACAO_STATUS_MS)
+    except Exception:
+        pass
+
+
+def concluido(titulo, texto, janela=False):
+    """Resultado de um comando: na barra de status e no console (relatório).
+
+    Com ``janela``, também numa janela, para resumos que o usuário precisa ler (várias linhas,
+    caminho de arquivo, próximo passo); os comandos de uso repetido ficam só na barra de status.
+    """
+    _MENSAGENS["contagem"] += 1
+    texto = str(texto).rstrip()
+    App.Console.PrintMessage(f"{titulo}: {texto}\n")
+    _barra_de_status(f"{titulo}: {texto.splitlines()[0] if texto else ''}")
+    if janela:
+        QtWidgets.QMessageBox.information(None, titulo, texto)
+
+
+def pedir_selecao(titulo, o_que, dica=""):
+    """Falta seleção: sempre "Selecione <o que> e clique de novo em <botão>." e, se houver, a dica."""
+    _MENSAGENS["contagem"] += 1
+    texto = f"Selecione {o_que} e clique de novo em {titulo}."
+    if dica:
+        texto += f"\n\n{dica}"
+    App.Console.PrintMessage(f"{titulo}: {texto}\n")
+    QtWidgets.QMessageBox.information(None, titulo, texto)
+
+
+def avisar(titulo, texto):
+    """Não deu para fazer: falta um dado ou um passo anterior (diga qual e o que fazer)."""
+    _MENSAGENS["contagem"] += 1
+    texto = str(texto).rstrip()
+    App.Console.PrintWarning(f"{titulo}: {texto}\n")
+    QtWidgets.QMessageBox.warning(None, titulo, texto)
+
+
+def falhou(titulo, texto):
+    """Erro tratado pelo próprio comando (arquivo que não abre, exportação que falhou)."""
+    _MENSAGENS["contagem"] += 1
+    texto = str(texto).rstrip()
+    App.Console.PrintError(f"{titulo}: {texto}\n")
+    QtWidgets.QMessageBox.critical(None, titulo, texto)
+
+
+def perguntar(titulo, texto, padrao_sim=True):
+    """Pergunta Sim/Não; devolve True no Sim."""
+    _MENSAGENS["contagem"] += 1
+    botoes = QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.No
+    padrao = QtWidgets.QMessageBox.Yes if padrao_sim else QtWidgets.QMessageBox.No
+    return QtWidgets.QMessageBox.question(None, titulo, texto, botoes, padrao) == QtWidgets.QMessageBox.Yes

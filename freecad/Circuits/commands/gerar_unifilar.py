@@ -6,7 +6,7 @@ Circuito (manual) -> Unifilar.
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from freecad.Circuits.commands._base import documento_ou_aviso, padronizar, recursos
+from freecad.Circuits.commands._base import avisar, concluido, documento_ou_aviso, padronizar, perguntar, recursos
 from freecad.Circuits.qt import QtWidgets
 from freecad.Circuits.core import balanceamento
 from freecad.Circuits.core import quadro as regras_quadro
@@ -26,7 +26,7 @@ def _criar_quadro(doc):
     dados = dialog.get_dados()
     nome = str(dados["indentificacao"]).strip()
     if not nome:
-        QtWidgets.QMessageBox.warning(None, "Planilha do quadro", "Informe a identificação do quadro.")
+        avisar("Planilha do quadro", "Informe a identificação do quadro.")
         return None
     planilha = planilhas.criar_planilha_quadro(doc, dados)
     planilhas.planilha_de_circuitos(planilha)  # a estrutura de circuitos já nasce junto com o quadro
@@ -86,7 +86,7 @@ class CircuitosQuadro:
         try:
             planilha.ViewObject.doubleClicked()  # abre a planilha para edição
         except Exception:
-            App.Console.PrintMessage(f"Abra a planilha '{planilha.Label}' na árvore do projeto para editar.\n")
+            concluido("Circuitos do quadro", f"Abra a planilha '{planilha.Label}' na árvore do projeto para editar.")
 
     def IsActive(self):
         return True
@@ -112,12 +112,8 @@ class MontarCircuitos:
 
         gravados, avisos = circuitos.montar_circuitos(doc, quadro)
         if not gravados and not avisos:
-            QtWidgets.QMessageBox.information(
-                None,
-                "Montar circuitos",
-                "Nenhum ponto elétrico com circuito definido na planta.\n"
-                "Insira tomadas, pontos de energia ou iluminação e preencha a propriedade Circuito.",
-            )
+            avisar("Montar circuitos", "Nenhum ponto elétrico com circuito definido na planta.\n"
+                "Insira tomadas, pontos de energia ou iluminação e preencha a propriedade Circuito.")
             return
 
         linhas = [f"{len(gravados)} circuito(s) gravado(s) no quadro {quadro.Label}."]
@@ -133,7 +129,7 @@ class MontarCircuitos:
             "agrupamento, queda de tensão e seccionamento. Comprimento e agrupamento só entram quando a rede de "
             "eletrodutos chega ao símbolo do quadro; veja as colunas Comprimento, Queda e Critério da planilha.",
         ]
-        QtWidgets.QMessageBox.information(None, "Montar circuitos", "\n".join(linhas))
+        concluido("Montar circuitos", "\n".join(linhas), janela=True)
 
     def IsActive(self):
         return True
@@ -160,17 +156,15 @@ class ComponentesQuadro:
         try:
             itens = regras_quadro.componentes(planilhas.ler_quadro(quadro), planilhas.ler_circuitos_completos(quadro))
         except ValueError as erro:
-            QtWidgets.QMessageBox.warning(None, "Componentes do quadro", str(erro))
+            avisar("Componentes", str(erro))
             return
         if not itens:
-            QtWidgets.QMessageBox.information(
-                None, "Componentes do quadro", "O quadro ainda não tem disjuntor geral nem circuitos."
-            )
+            avisar("Componentes", "O quadro ainda não tem disjuntor geral nem circuitos.")
             return
         planilha = planilhas.gravar_componentes(doc, quadro, itens)
         linhas = [f"{item['quantidade']} {item['unidade']}  {item['item']}: {item['especificacao']}" for item in itens]
         linhas += ["", f"Lista gravada na planilha '{planilha.Label}'. Confira com o fabricante antes de comprar."]
-        QtWidgets.QMessageBox.information(None, f"Componentes do quadro {quadro.Label}", "\n".join(linhas))
+        concluido("Componentes", "\n".join(linhas), janela=True)
 
     def IsActive(self):
         return True
@@ -215,28 +209,21 @@ class BalancearFases:
             return
         resultado = planilhas.balancear_fases(quadro)
         if resultado is None:
-            QtWidgets.QMessageBox.information(
-                None, self.TITULO,
-                "O quadro ainda não tem circuitos na planilha de circuitos: use Montar circuitos ou preencha a planilha.",
-            )
+            avisar("Balancear fases", "O quadro ainda não tem circuitos na planilha de circuitos: use Montar circuitos ou preencha a planilha.")
             return
         tensao_fn = parametros.ler(doc)["tensao_fn"]
         texto = (f"Quadro {quadro.Label}\n\n{balanceamento.relatorio(resultado, tensao_fn)}\n\n"
                  "Para manter um circuito numa fase, escreva * depois da fase na planilha (ex.: R*).")
         if not resultado["mudados"]:
-            QtWidgets.QMessageBox.information(None, self.TITULO, texto)
+            concluido("Balancear fases", texto, janela=True)
             return
-        resposta = QtWidgets.QMessageBox.question(
-            None, self.TITULO, texto + "\n\nGravar as fases novas na planilha de circuitos?",
-            QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.No,
-        )
-        if resposta != QtWidgets.QMessageBox.Yes:
+        if not perguntar("Balancear fases", texto + "\n\nGravar as fases novas na planilha de circuitos?"):
             return
         doc.openTransaction(self.TITULO)
         planilhas.balancear_fases(quadro, aplicar=True)
         doc.commitTransaction()
-        App.Console.PrintMessage(f"{len(resultado['mudados'])} circuito(s) mudaram de fase em {quadro.Label}. "
-                                 "Gere o unifilar de novo para atualizar o diagrama.\n")
+        concluido("Balancear fases", f"{len(resultado['mudados'])} circuito(s) mudaram de fase em {quadro.Label}. "
+                                 "Gere o unifilar de novo para atualizar o diagrama.")
 
     def IsActive(self):
         return True
@@ -257,7 +244,7 @@ class GerarMultifilar:
         doc = documento_ou_aviso()
         if doc:
             feitos = unifilar.gerar_multifilares(doc, _quadros_ou_criar(doc))
-            App.Console.PrintMessage(f"{feitos} diagrama(s) multifilar(es) gerado(s).\n")
+            concluido("Multifilar", f"{feitos} diagrama(s) multifilar(es) gerado(s).")
 
     def IsActive(self):
         return True
@@ -306,18 +293,15 @@ class QuadroCargas:
         if quadro is None:
             return
         if not planilhas.ler_circuitos(quadro):
-            QtWidgets.QMessageBox.information(
-                None, self.TITULO,
-                "O quadro ainda não tem circuitos na planilha de circuitos: use Montar circuitos ou preencha a planilha.")
+            avisar("Quadro de cargas", "O quadro ainda não tem circuitos na planilha de circuitos: use Montar circuitos ou preencha a planilha.")
             return
         doc.openTransaction(self.TITULO)
         try:
             faltam = quadro_cargas.reservas_que_faltam(quadro)
-            if faltam and QtWidgets.QMessageBox.question(
-                    None, self.TITULO,
+            if faltam and perguntar(
+                    "Quadro de cargas",
                     f"A NBR 5410 (6.5.4.7) pede {len(faltam)} circuito(s) de reserva a mais neste quadro "
-                    f"({', '.join(r['N_circuito'] for r in faltam)}).\n\nAcrescentar na planilha de circuitos?",
-                    QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.No) == QtWidgets.QMessageBox.Yes:
+                    f"({', '.join(r['N_circuito'] for r in faltam)}).\n\nAcrescentar na planilha de circuitos?"):
                 quadro_cargas.acrescentar_reservas(quadro)
             folha, dados = quadro_cargas.gerar(doc, quadro)
             doc.commitTransaction()
@@ -335,7 +319,7 @@ class QuadroCargas:
             linhas.append("Para equilibrar: " + ", ".join(f"C{n} → {f}" for n, f in dados["sugestao"].items())
                           + ". Use Balancear fases para gravar.")
         linhas.append(f"\nPlanilha \"{folha.Label}\" (para a folha: Inserir na folha).")
-        QtWidgets.QMessageBox.information(None, self.TITULO, "\n".join(linhas))
+        concluido("Quadro de cargas", "\n".join(linhas), janela=True)
 
     def IsActive(self):
         return True

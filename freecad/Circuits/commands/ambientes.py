@@ -1,9 +1,7 @@
 """Comandos dos ambientes: polilinhas a partir dos espaços e pontos automáticos pela NBR 5410."""
-import FreeCAD as App
 import FreeCADGui as Gui
 
-from freecad.Circuits.commands._base import documento_ou_aviso, padronizar, recursos
-from freecad.Circuits.qt import QtWidgets
+from freecad.Circuits.commands._base import avisar, concluido, documento_ou_aviso, padronizar, recursos
 from freecad.Circuits.services import ambientes
 from freecad.Circuits.UI.dialogs.pontos_auto_dialog import PontosAutoDialog
 
@@ -17,11 +15,8 @@ class GerarAmbientes:
             return
         selecao = Gui.Selection.getSelection()
         if not selecao and not ambientes.listar_espacos(doc):
-            QtWidgets.QMessageBox.information(
-                None, "Ambientes",
-                "Nenhum espaço no projeto. Crie os espaços (Arquitetura > Espaço, sobre as paredes) ou desenhe o "
-                "contorno de cada ambiente com retângulo ou polilinha, selecione e clique de novo.",
-            )
+            avisar("Ambientes", "Nenhum espaço no projeto. Crie os espaços (Arquitetura > Espaço, sobre as paredes) ou desenhe o "
+                "contorno de cada ambiente com retângulo ou polilinha, selecione e clique de novo.")
             return
         doc.openTransaction("Ambientes")
         try:
@@ -36,7 +31,7 @@ class GerarAmbientes:
         if ignorados:
             linhas += ["", "Sem contorno fechado (ignorados): " + ", ".join(ignorados[:10])]
         linhas += ["", "Confira o tipo de cada um (propriedade TipoAmbiente) e use Pontos automáticos."]
-        QtWidgets.QMessageBox.information(None, "Ambientes", "\n".join(linhas))
+        concluido("Ambientes", "\n".join(linhas), janela=True)
 
     def IsActive(self):
         return True
@@ -60,8 +55,7 @@ class PontosAutomaticos:
         selecionados = [o for o in Gui.Selection.getSelection() if ambientes.eh_ambiente(o)]
         alvos = selecionados or ambientes.listar_ambientes(doc)
         if not alvos:
-            QtWidgets.QMessageBox.information(
-                None, "Pontos automáticos", "Nenhum ambiente: use o botão Ambientes primeiro.")
+            avisar("Pontos automáticos", "Nenhum ambiente: use o botão Ambientes primeiro.")
             return
 
         def prever(indice, tipo, opcoes=None):
@@ -86,10 +80,9 @@ class PontosAutomaticos:
         except Exception:
             doc.abortTransaction()
             raise
-        App.Console.PrintMessage(
-            f"Pontos automáticos: {len(escolhas)} ambiente(s), {tomadas} tomada(s), {luzes} luminária(s), "
+        concluido("Pontos automáticos", f"{len(escolhas)} ambiente(s), {tomadas} tomada(s), {luzes} luminária(s), "
             f"{equipamentos} equipamento(s) e os interruptores. Defina os circuitos com Circuitos > "
-            "Definir circuito.\n")
+            "Definir circuito.")
 
     def IsActive(self):
         return True

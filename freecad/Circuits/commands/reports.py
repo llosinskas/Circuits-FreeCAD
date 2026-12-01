@@ -1,10 +1,9 @@
 """Comando de geração do relatório técnico em PDF."""
 import os
 
-import FreeCAD as App
 import FreeCADGui as Gui
 
-from freecad.Circuits.commands._base import padronizar, recursos
+from freecad.Circuits.commands._base import avisar, concluido, documento_ou_aviso, falhou, padronizar, recursos
 from freecad.Circuits.qt import QtWidgets
 from freecad.Circuits.UI.dialogs import dependencias
 from freecad.Circuits.services import quantitativos
@@ -25,9 +24,8 @@ class GenerateReport:
         if not dependencias.perguntar_e_instalar("Ele é necessário para gerar o relatório em PDF.", forcar=True):
             return
 
-        doc = App.activeDocument()
+        doc = documento_ou_aviso()
         if not doc:
-            QtWidgets.QMessageBox.warning(None, "Erro", "Nenhum documento aberto.")
             return
 
         dialog = ReportDialog()
@@ -45,9 +43,9 @@ class GenerateReport:
 
         try:
             PDFGenerator(doc, caminho, opcoes).generate()
-            QtWidgets.QMessageBox.information(None, "Sucesso", f"Relatório gerado em:\n{caminho}")
+            concluido("Relatório PDF", f"Relatório gerado em:\n{caminho}", janela=True)
         except Exception as e:
-            QtWidgets.QMessageBox.critical(None, "Erro", f"Ocorreu um erro ao gerar o PDF:\n{e}")
+            falhou("Relatório PDF", f"Ocorreu um erro ao gerar o PDF:\n{e}")
 
     def IsActive(self):
         return True
@@ -64,15 +62,12 @@ class GerarQuantitativos:
     """Levanta os materiais do projeto e grava a lista em CSV, XLSX e PDF."""
 
     def Activated(self):
-        doc = App.activeDocument()
+        doc = documento_ou_aviso()
         if not doc:
-            QtWidgets.QMessageBox.warning(None, "Erro", "Nenhum documento aberto.")
             return
         linhas, fiacao = quantitativos.levantar(doc)
         if not linhas:
-            QtWidgets.QMessageBox.information(
-                None, "Quantitativos", "Nenhum material encontrado: insira pontos, eletrodutos ou quadros no projeto."
-            )
+            avisar("Quantitativos", "Nenhum material encontrado: insira pontos, eletrodutos ou quadros no projeto.")
             return
         caminho, _ = QtWidgets.QFileDialog.getSaveFileName(
             None, "Salvar quantitativos (CSV, XLSX e PDF)", quantitativos.caminho_padrao(doc),
@@ -83,7 +78,7 @@ class GerarQuantitativos:
         try:
             gravados, avisos = quantitativos.exportar(doc, caminho, linhas, fiacao)
         except OSError as erro:
-            QtWidgets.QMessageBox.critical(None, "Quantitativos", f"Não foi possível gravar os arquivos:\n{erro}")
+            falhou("Quantitativos", f"Não foi possível gravar os arquivos:\n{erro}")
             return
         texto = [f"{len(linhas)} item(ns) levantado(s). Arquivos gravados:"] + [f"  {c}" for c in gravados]
         avisos += fiacao["avisos"][:15]
@@ -92,7 +87,7 @@ class GerarQuantitativos:
         if avisos:
             texto += ["", "Avisos:"] + [f"  {aviso}" for aviso in avisos]
         texto += ["", "Estimativa a partir do desenho: confira antes de comprar."]
-        QtWidgets.QMessageBox.information(None, "Quantitativos", "\n".join(texto))
+        concluido("Quantitativos", "\n".join(texto), janela=True)
 
     def IsActive(self):
         return True

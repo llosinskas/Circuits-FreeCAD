@@ -2,7 +2,7 @@
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from freecad.Circuits.commands._base import documento_ou_aviso, padronizar, recursos
+from freecad.Circuits.commands._base import avisar, concluido, documento_ou_aviso, padronizar, pedir_selecao, perguntar, recursos
 from freecad.Circuits.qt import QtWidgets
 from freecad.Circuits.services import eletrodutos_planta, rede, roteamento, verticais
 from freecad.Circuits.UI.dialogs.descidas_dialog import CAIXA, DescidasDialog
@@ -17,10 +17,7 @@ class ConectarEletrodutos:
             return
         selecao = Gui.Selection.getSelection()
         if not selecao and not rede.listar_eletrodutos(doc):
-            QtWidgets.QMessageBox.information(
-                None, "Conectar às caixas",
-                "Desenhe os eletrodutos (botão Eletroduto), selecione as linhas e clique de novo.",
-            )
+            pedir_selecao("Conectar às caixas", "as linhas dos eletrodutos (desenhe-as com o botão Eletroduto)")
             return
         tratados, ligadas, soltas = rede.conectar(doc, selecao)
         linhas = [f"{tratados} eletroduto(s) conectado(s); {ligadas} caixa(s) encaixada(s)."]
@@ -28,7 +25,7 @@ class ConectarEletrodutos:
             linhas += ["", "Pontos com circuito ainda sem eletroduto:"] + [f"  {nome}" for nome in soltas[:20]]
             if len(soltas) > 20:
                 linhas.append(f"  ... e mais {len(soltas) - 20}")
-        QtWidgets.QMessageBox.information(None, "Conectar às caixas", "\n".join(linhas))
+        concluido("Conectar às caixas", "\n".join(linhas), janela=True)
 
     def IsActive(self):
         return True
@@ -50,16 +47,11 @@ class ListaVerticais:
             return
         fiacao = rede.analisar(doc)
         if not fiacao["verticais"]:
-            QtWidgets.QMessageBox.information(
-                None, "Lista de verticais",
-                "Nenhuma vertical: conecte os eletrodutos às caixas (botão Conectar às caixas) primeiro.",
-            )
+            avisar("Lista de verticais", "Nenhuma vertical: conecte os eletrodutos às caixas (botão Conectar às caixas) primeiro.")
             return
         planilha = rede.gravar_planilha_verticais(doc, fiacao["verticais"])
         total = sum(v["comprimento"] for v in fiacao["verticais"])
-        App.Console.PrintMessage(
-            f"{len(fiacao['verticais'])} vertical(is), {total:.2f} m no total, na planilha '{planilha.Label}'.\n"
-        )
+        concluido("Lista de verticais", f"{len(fiacao['verticais'])} vertical(is), {total:.2f} m no total, na planilha '{planilha.Label}'.")
         try:
             planilha.ViewObject.doubleClicked()
         except Exception:
@@ -85,13 +77,10 @@ class SimbolosVerticais:
             return
         quantidade = verticais.desenhar_simbolos(doc)
         if not quantidade:
-            QtWidgets.QMessageBox.information(
-                None, "Subidas e descidas",
-                "Nenhuma vertical encontrada: conecte os eletrodutos às caixas, desenhe eletrodutos em alturas "
-                "diferentes que se encontram ou eletrocalhas em alturas diferentes.",
-            )
+            avisar("Subidas e descidas", "Nenhuma vertical encontrada: conecte os eletrodutos às caixas, desenhe eletrodutos em alturas "
+                "diferentes que se encontram ou eletrocalhas em alturas diferentes.")
             return
-        App.Console.PrintMessage(f"{quantidade} símbolo(s) de subida e descida desenhado(s) na planta.\n")
+        concluido("Subidas e descidas", f"{quantidade} símbolo(s) de subida e descida desenhado(s) na planta.")
 
     def IsActive(self):
         return True
@@ -114,9 +103,9 @@ class DetalharVerticais:
             return
         quantidade = verticais.desenhar_detalhes(doc)
         if not quantidade:
-            QtWidgets.QMessageBox.information(None, "Detalhar verticais", "Nenhuma vertical de eletroduto ou eletrocalha.")
+            avisar("Detalhar verticais", "Nenhuma vertical de eletroduto ou eletrocalha.")
             return
-        App.Console.PrintMessage(f"{quantidade} detalhe(s) de verticais desenhado(s) ao lado da planta.\n")
+        concluido("Detalhar verticais", f"{quantidade} detalhe(s) de verticais desenhado(s) ao lado da planta.")
 
     def IsActive(self):
         return True
@@ -141,12 +130,9 @@ class EditarDescidas:
             return
         descidas = eletrodutos_planta.descidas(doc)
         if not descidas:
-            QtWidgets.QMessageBox.information(
-                None, self.TITULO,
-                "Nenhuma descida: ligue dois eletrodutos de alturas diferentes no mesmo ponto da planta "
+            avisar("Editar descidas", "Nenhuma descida: ligue dois eletrodutos de alturas diferentes no mesmo ponto da planta "
                 "(ex.: um no teto e outro no piso), ou um eletroduto à caixa de um símbolo em outra altura, "
-                "e marque-os com o botão Eletroduto.",
-            )
+                "e marque-os com o botão Eletroduto.")
             return
 
         def selecionar(indice):
@@ -178,8 +164,8 @@ class EditarDescidas:
             doc.abortTransaction()
             raise
         extras = [texto for feito, texto in ((refez_3d, "3D refeito"), (refez_simbolos, "símbolos refeitos")) if feito]
-        App.Console.PrintMessage(f"Descidas: {alterados} eletroduto(s) com altura nova, {caixas} caixa(s) de passagem"
-                                 f"{'; ' + ', '.join(extras) if extras else ''}.\n")
+        concluido("Editar descidas", f"{alterados} eletroduto(s) com altura nova, {caixas} caixa(s) de passagem"
+                                 f"{'; ' + ', '.join(extras) if extras else ''}.")
 
     def IsActive(self):
         return True
@@ -204,9 +190,7 @@ class RotaCircuito:
         selecao = Gui.Selection.getSelection()
         rotas = roteamento.rotas_dos_objetos(doc, selecao)
         if not rotas:
-            QtWidgets.QMessageBox.information(
-                None, "Rota do circuito",
-                "Nenhum circuito chega ao quadro pela rede. Defina os circuitos dos pontos e conecte os "
+            avisar("Rota do circuito", "Nenhum circuito chega ao quadro pela rede. Defina os circuitos dos pontos e conecte os "
                 "eletrodutos às caixas (botão Conectar às caixas).")
             return
         if not selecao and len(rotas) > 1:
@@ -224,8 +208,7 @@ class RotaCircuito:
         texto = "\n\n".join(roteamento.descrever(doc, rota) for rota in rotas[:15])
         if len(rotas) > 15:
             texto += f"\n\n... e mais {len(rotas) - 15} circuito(s)"
-        App.Console.PrintMessage(texto + "\n")
-        QtWidgets.QMessageBox.information(None, "Rota do circuito", texto)
+        concluido("Rota do circuito", texto, janela=True)
 
     def IsActive(self):
         return True
@@ -248,17 +231,14 @@ class OcupacaoEletrodutos:
             return
         dados = roteamento.ocupacao(doc)
         if not dados["eletrodutos"] and not dados["bandejas"]:
-            QtWidgets.QMessageBox.information(
-                None, "Ocupação dos eletrodutos",
-                "Nenhum eletroduto com circuito: desenhe e conecte os eletrodutos às caixas primeiro.")
+            avisar("Ocupação eletrodutos", "Nenhum eletroduto com circuito: desenhe e conecte os eletrodutos às caixas primeiro.")
             return
         planilha = roteamento.gravar_planilha(doc, dados)
         pequenos = [e for e in dados["eletrodutos"] if e["pequeno"]]
         linhas = [f"{len(dados['eletrodutos'])} eletroduto(s) e {len(dados['bandejas'])} eletrocalha(s) na "
                   f"planilha '{planilha.Label}'."]
         if not pequenos:
-            QtWidgets.QMessageBox.information(None, "Ocupação dos eletrodutos",
-                                              "\n".join(linhas + ["", "Todos os eletrodutos comportam os cabos."]))
+            concluido("Ocupação eletrodutos", "\n".join(linhas + ["", "Todos os eletrodutos comportam os cabos."]), janela=True)
             return
         linhas += ["", "Acima da taxa de ocupação (NBR 5410, 6.2.11.1.6):"] + [
             f"  {e['nome']}: Ø{e['diametro']} → Ø{e['minimo'] or '?'} ({e['cabos']} cabos, {e['taxa']:.0%})"
@@ -266,8 +246,7 @@ class OcupacaoEletrodutos:
         if len(pequenos) > 20:
             linhas.append(f"  ... e mais {len(pequenos) - 20}")
         linhas += ["", "Aumentar o diâmetro desses eletrodutos para o sugerido?"]
-        resposta = QtWidgets.QMessageBox.question(None, "Ocupação dos eletrodutos", "\n".join(linhas))
-        if resposta != QtWidgets.QMessageBox.Yes:
+        if not perguntar("Ocupação eletrodutos", "\n".join(linhas)):
             Gui.Selection.clearSelection()
             for e in pequenos:
                 obj = doc.getObject(e["objeto"])
@@ -286,7 +265,7 @@ class OcupacaoEletrodutos:
         except Exception as erro:
             App.Console.PrintWarning(f"Rótulos dos eletrodutos não atualizados: {erro}\n")
         roteamento.gravar_planilha(doc, roteamento.ocupacao(doc))
-        App.Console.PrintMessage("".join(f"{nome}: Ø{de} → Ø{para}\n" for nome, de, para in trocados))
+        concluido("Ocupação eletrodutos", "".join(f"{nome}: Ø{de} → Ø{para}\n" for nome, de, para in trocados))
 
     def IsActive(self):
         return True
@@ -315,11 +294,9 @@ class IdentificarFios:
             doc.abortTransaction()
             raise
         if not total:
-            QtWidgets.QMessageBox.information(
-                None, "Fios por trecho",
-                "Nenhum trecho com fios: defina os circuitos dos pontos e conecte os eletrodutos às caixas.")
+            avisar("Fios por trecho", "Nenhum trecho com fios: defina os circuitos dos pontos e conecte os eletrodutos às caixas.")
             return
-        App.Console.PrintMessage(f"{total} texto(s) de fios por trecho na pasta Fiação de cada pavimento.\n")
+        concluido("Fios por trecho", f"{total} texto(s) de fios por trecho na pasta Fiação de cada pavimento.")
 
     def IsActive(self):
         return True
@@ -343,11 +320,10 @@ class MudarAltura:
         escolhas = [s for s in Gui.Selection.getSelectionEx() if rede.eh_eletroduto(s.Object)
                     and len(getattr(s.Object, "Points", [])) >= 2]
         if not escolhas:
-            QtWidgets.QMessageBox.information(
-                None, "Mudar altura",
-                "Selecione um eletroduto (ele inteiro), um ou mais trechos dele, ou um vértice: a altura muda "
-                "do vértice até a ponta, e ali o eletroduto sobe ou desce, com as curvas e o símbolo na planta.\n\n"
-                "Para mudar no meio de um trecho, crie antes um vértice (Add Node).")
+            pedir_selecao("Mudar altura", "um eletroduto (ele inteiro), um ou mais trechos dele, ou um vértice",
+                          "Com um vértice, a altura muda dali até a ponta, e ali o eletroduto sobe ou desce, com as "
+                          "curvas e o símbolo na planta. Para mudar no meio de um trecho, crie antes um vértice "
+                          "(Dividir trecho).")
             return
         atual = rede.alturas_do_eletroduto(escolhas[0].Object)[0] / 1000.0
         altura, ok = QtWidgets.QInputDialog.getDouble(

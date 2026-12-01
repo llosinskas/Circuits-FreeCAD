@@ -6,10 +6,10 @@ Há um comando por símbolo de ``core.simbolos.CATALOGO``, com o ID
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from freecad.Circuits.commands._base import documento_ou_aviso, padronizar, recursos
+from freecad.Circuits.commands._base import avisar, concluido, documento_ou_aviso, padronizar, recursos
 from freecad.Circuits.core.simbolos import CATALOGO
 from freecad.Circuits.objects.ponto import create_ponto
-from freecad.Circuits.qt import QtCore, QtWidgets
+from freecad.Circuits.qt import QtCore
 from freecad.Circuits.services import alinhamento, legenda, notas, pavimentos
 from freecad.Circuits.UI.dialogs.ComponentInserter import ComponentInsertionMode
 
@@ -71,9 +71,7 @@ class LegendaSimbolos:
         if not doc:
             return
         if not legenda.gerar_legenda(doc):
-            QtWidgets.QMessageBox.information(
-                None, "Legenda", "Nenhum ponto elétrico na planta. Insira tomadas, pontos de energia ou iluminação."
-            )
+            avisar("Legenda", "Nenhum ponto elétrico na planta. Insira tomadas, pontos de energia ou iluminação.")
 
     def IsActive(self):
         return True
@@ -97,7 +95,7 @@ class PlanilhaNotas:
         try:
             planilha.ViewObject.doubleClicked()  # abre a planilha para edição
         except Exception:
-            App.Console.PrintMessage(f"Abra a planilha '{planilha.Label}' na árvore do projeto para editar as notas.\n")
+            concluido("Planilha de notas", f"Abra a planilha '{planilha.Label}' na árvore do projeto para editar as notas.")
 
     def IsActive(self):
         return True
@@ -119,13 +117,10 @@ class GerarNotas:
             return
         if notas.planilha_de_notas(doc, criar=False) is None:
             notas.planilha_de_notas(doc)
-            QtWidgets.QMessageBox.information(
-                None, "Notas",
-                "Criei a planilha 'Notas' com exemplos. Escreva as suas notas nela (botão Planilha de notas) "
-                "e clique em Notas de novo.",
-            )
+            concluido("Notas", "Criei a planilha 'Notas' com exemplos. Escreva as suas notas nela (botão Planilha de notas) "
+                "e clique em Notas de novo.", janela=True)
         if not notas.gerar_notas(doc):
-            QtWidgets.QMessageBox.information(None, "Notas", "A planilha de notas está vazia.")
+            avisar("Notas", "A planilha de notas está vazia.")
 
     def IsActive(self):
         return True

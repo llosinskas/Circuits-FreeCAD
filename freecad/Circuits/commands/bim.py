@@ -4,7 +4,7 @@ import os
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from freecad.Circuits.commands._base import documento_ou_aviso, padronizar, recursos
+from freecad.Circuits.commands._base import avisar, concluido, documento_ou_aviso, falhou, padronizar, recursos
 from freecad.Circuits.qt import QtWidgets
 from freecad.Circuits.services import bim
 
@@ -27,10 +27,8 @@ class PropriedadesBIM:
         except Exception:
             doc.abortTransaction()
             raise
-        QtWidgets.QMessageBox.information(
-            None, "Propriedades BIM",
-            "Classe IFC (IfcType), atributos e propriedades (IfcProperties) gravados:\n\n" + _resumo(contagem)
-            + "\n\nVeja no painel de propriedades, grupos IFC e IFC Attributes.")
+        concluido("Propriedades BIM", "Classe IFC (IfcType), atributos e propriedades (IfcProperties) gravados:\n\n" + _resumo(contagem)
+            + "\n\nVeja no painel de propriedades, grupos IFC e IFC Attributes.", janela=True)
 
     def IsActive(self):
         return App.activeDocument() is not None
@@ -55,8 +53,7 @@ class ExportarIFC:
         try:
             import ifcopenshell  # noqa: F401
         except ImportError:
-            QtWidgets.QMessageBox.warning(None, "Exportar IFC",
-                                          "O IfcOpenShell não está instalado: a exportação IFC do FreeCAD precisa dele.")
+            avisar("Exportar IFC", "O IfcOpenShell não está instalado: a exportação IFC do FreeCAD precisa dele.")
             return
         base = os.path.splitext(doc.FileName)[0] if doc.FileName else os.path.join(os.path.expanduser("~"), doc.Name)
         caminho, _ = QtWidgets.QFileDialog.getSaveFileName(None, "Exportar IFC", base + ".ifc", "IFC (*.ifc)")
@@ -66,11 +63,10 @@ class ExportarIFC:
         try:
             contagem, quantidade = bim.exportar(doc, caminho, selecionados or None)
         except Exception as erro:
-            QtWidgets.QMessageBox.critical(None, "Exportar IFC", f"Falha na exportação: {erro}")
+            falhou("Exportar IFC", f"Falha na exportação: {erro}")
             return
-        QtWidgets.QMessageBox.information(
-            None, "Exportar IFC", f"Gravado em {caminho}\n({quantidade} objeto(s) de partida).\n\n"
-            "Classes dos objetos da bancada:\n" + _resumo(contagem))
+        concluido("Exportar IFC", f"Gravado em {caminho}\n({quantidade} objeto(s) de partida).\n\n"
+            "Classes dos objetos da bancada:\n" + _resumo(contagem), janela=True)
 
     def IsActive(self):
         return App.activeDocument() is not None

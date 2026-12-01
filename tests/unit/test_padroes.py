@@ -62,6 +62,45 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class TestMensagens(unittest.TestCase):
+    """Toda mensagem passa pelos ajudantes de ``commands._base`` (título = nome do botão)."""
+
+    def test_sem_caixa_de_mensagem_solta(self):
+        soltas = [f"{arquivo}:{n}" for arquivo, fonte in _fontes().items()
+                  for n, linha in enumerate(fonte.splitlines(), 1)
+                  if re.search(r"QMessageBox\.(information|warning|critical|question)\(", linha)]
+        self.assertEqual(soltas, [])
+
+    def test_resultado_vai_pelo_concluido(self):
+        soltas = [f"{arquivo}:{n}" for arquivo, fonte in _fontes().items()
+                  for n, linha in enumerate(fonte.splitlines(), 1)
+                  if "Console.PrintMessage(" in linha and arquivo != "tools.py"]  # GetSpaces lista no console
+        self.assertEqual(soltas, [])
+
+    def test_titulos_nao_sao_genericos(self):
+        genericos = re.compile(r'\b(concluido|avisar|falhou|pedir_selecao|perguntar)\(\s*"(Aviso|Erro|Sucesso|Warning|Error)"')
+        self.assertEqual([arquivo for arquivo, fonte in _fontes().items() if genericos.search(fonte)], [])
+
+    def test_titulo_e_o_nome_do_botao(self):
+        """Dentro de um comando, o título constante das mensagens é o MenuText dele."""
+        problemas = []
+        for arquivo, fonte in _fontes().items():
+            for classe in ast.parse(fonte).body:
+                if not isinstance(classe, ast.ClassDef):
+                    continue
+                nome = next((n.args[1].value for n in ast.walk(classe) if isinstance(n, ast.Call)
+                             and ast.unparse(n.func) == "recursos" and len(n.args) > 1
+                             and isinstance(n.args[1], ast.Constant)), None)
+                if nome is None:
+                    continue
+                for n in ast.walk(classe):
+                    if isinstance(n, ast.Call) and ast.unparse(n.func) in ("concluido", "avisar", "falhou",
+                                                                            "pedir_selecao", "perguntar") \
+                            and n.args and isinstance(n.args[0], ast.Constant) and n.args[0].value != nome:
+                        problemas.append(f"{arquivo}:{n.lineno} {n.args[0].value!r} != {nome!r}")
+        self.assertEqual(problemas, [])
+
+
 class TestPadronizar(unittest.TestCase):
     def setUp(self):
         import importlib
@@ -100,7 +139,12 @@ class TestPadronizar(unittest.TestCase):
         def fechar():
             doc.HasPendingTransaction = False
         doc.openTransaction.side_effect = abrir
-        doc.commitTransaction.side_effect = fechar
+        doc.UndoCount = 0
+
+        def fechar_com_passo():
+            doc.HasPendingTransaction = False
+            doc.UndoCount += 1
+        doc.commitTransaction.side_effect = fechar_com_passo
         doc.abortTransaction.side_effect = fechar
         self.app.ActiveDocument = doc
         self.app.listDocuments.return_value = {"Doc": doc}
@@ -122,6 +166,7 @@ class TestPadronizar(unittest.TestCase):
         self.assertEqual(comando.Activated(), "ok")
         doc.openTransaction.assert_called_once_with("Teste")
         doc.commitTransaction.assert_called_once()
+        self.app.Console.PrintMessage.assert_called_with("Teste: concluído.\n")  # resultado automático
 
     def test_erro_desfaz_e_mostra_a_mensagem(self):
         doc = self._documento()
@@ -133,6 +178,19 @@ class TestPadronizar(unittest.TestCase):
         doc.commitTransaction.assert_not_called()
         texto = self.qt.QtWidgets.QMessageBox.critical.call_args[0][2]
         self.assertIn("quadro sem planilha", texto)
+
+    def test_mensagens(self):
+        self.base.concluido("Alinhar", "3 símbolos alinhados.")
+        self.app.Console.PrintMessage.assert_called_with("Alinhar: 3 símbolos alinhados.\n")
+        self.qt.QtWidgets.QMessageBox.information.assert_not_called()  # resultado de rotina: sem janela
+        self.base.concluido("Quantitativos", "Gravado em x.csv", janela=True)
+        self.qt.QtWidgets.QMessageBox.information.assert_called_once()
+        self.base.pedir_selecao("Mover para pavimento", "os símbolos que quer mover (Ctrl + clique)", "Dica.")
+        texto = self.qt.QtWidgets.QMessageBox.information.call_args[0][2]
+        self.assertEqual(texto, "Selecione os símbolos que quer mover (Ctrl + clique) e clique de novo em "
+                                "Mover para pavimento.\n\nDica.")
+        self.base.avisar("Legenda", "Nenhum ponto na planta.")
+        self.qt.QtWidgets.QMessageBox.warning.assert_called_once()
 
     def test_sem_transacao_e_sem_documento_quando_pedido(self):
         self.app.ActiveDocument = None

@@ -5,7 +5,7 @@ import sys
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from freecad.Circuits.commands._base import documento_ou_aviso, padronizar, recursos
+from freecad.Circuits.commands._base import concluido, documento_ou_aviso, padronizar, recursos
 from freecad.Circuits.services import estilo
 
 _PACOTE = "freecad.Circuits"
@@ -34,7 +34,7 @@ class PintarSketches:
     def Activated(self):
         doc = documento_ou_aviso()
         if doc:
-            App.Console.PrintMessage(f"{estilo.pintar_todos(doc)} Sketch(es) pintado(s) de preto.\n")
+            concluido("Sketches em preto", f"{estilo.pintar_todos(doc)} Sketch(es) pintado(s) de preto.")
 
     def IsActive(self):
         return True
@@ -59,7 +59,7 @@ class ReiniciarBancada:
             importlib.import_module(_PACOTE + ".init_gui")
             Gui.activateWorkbench(_CHAVE_BANCADA)
             Gui.updateGui()
-            App.Console.PrintMessage("✓ Bancada recarregada com sucesso!\n")
+            concluido("Reiniciar Bancada", "Bancada recarregada.")
         except Exception as e:
             App.Console.PrintError(f"Erro ao recarregar bancada: {str(e)}\n")
 

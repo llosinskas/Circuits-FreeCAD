@@ -5,7 +5,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from freecad.Circuits import ELECTRIC_LIBRARY_PATH
-from freecad.Circuits.commands._base import documento_ou_aviso, padronizar, recursos
+from freecad.Circuits.commands._base import avisar, concluido, documento_ou_aviso, padronizar, recursos
 from freecad.Circuits.qt import QtWidgets
 from freecad.Circuits.services import biblioteca, novo_projeto, parametros, planilhas
 from freecad.Circuits.UI.dialogs.novo_projeto_dialog import NovoProjetoDialog
@@ -32,18 +32,16 @@ class newProjetctEletrical:
             doc.commitTransaction()
         except ValueError as erro:
             doc.abortTransaction()
-            QtWidgets.QMessageBox.warning(None, "Projeto", str(erro))
+            avisar("Novo projeto", str(erro))
             return
         except Exception:
             doc.abortTransaction()
             raise
-        App.Console.PrintMessage(
-            f"Projeto: {len(feito['criados'])} pavimento(s) criado(s), {len(feito['atualizados'])} atualizado(s); "
-            f"ativo: {feito['ativo']}; parâmetros alterados: {', '.join(feito['parametros']) or 'nenhum'}.\n")
+        concluido("Novo projeto", f"{len(feito['criados'])} pavimento(s) criado(s), {len(feito['atualizados'])} atualizado(s); "
+            f"ativo: {feito['ativo']}; parâmetros alterados: {', '.join(feito['parametros']) or 'nenhum'}.")
         if feito.get("convertidos"):
-            QtWidgets.QMessageBox.information(
-                None, "Projeto", "Pavimentos convertidos em níveis do BIM, com tudo o que estava dentro deles:\n\n"
-                + "\n".join(feito["convertidos"]))
+            concluido("Novo projeto", "Pavimentos convertidos em níveis do BIM, com tudo o que estava dentro deles:\n\n"
+                + "\n".join(feito["convertidos"]), janela=True)
 
     def GetResources(self):
         return recursos(
@@ -75,9 +73,7 @@ class ParametrosProjeto:
             folha.ViewObject.doubleClicked()
         except Exception:
             pass
-        App.Console.PrintMessage(
-            "Parâmetros do projeto: edite a coluna Valor. Montar circuitos usa estes valores na próxima vez.\n"
-        )
+        concluido("Parâmetros", "Edite a coluna Valor. Montar circuitos usa estes valores na próxima vez.")
 
     def IsActive(self):
         return True
@@ -136,7 +132,7 @@ class addCircuit:
         except Exception:
             doc.abortTransaction()
             raise
-        App.Console.PrintMessage(f"Circuito gravado na linha {linha} de '{folha.Label}'.\n")
+        concluido("Formulário de circuito", f"Circuito gravado na linha {linha} de '{folha.Label}'.")
 
     def IsActive(self):
         return True
@@ -158,7 +154,7 @@ class listElements:
 
         arquivos = biblioteca.listar_modelos()
         if not arquivos:
-            QtWidgets.QMessageBox.information(None, "Importar modelo", "Não há modelos (.FCStd) na biblioteca.")
+            avisar("Importar modelo", "Não há modelos (.FCStd) na biblioteca.")
             return
 
         item, ok = QtWidgets.QInputDialog.getItem(None, "Importar modelo", "Escolha o modelo:", arquivos, 0, False)

@@ -1,8 +1,7 @@
 """Comandos das folhas de desenho (TechDraw): nova folha, vistas, cortes, detalhes e arrumação."""
-import FreeCAD as App
 import FreeCADGui as Gui
 
-from freecad.Circuits.commands._base import documento_ou_aviso, padronizar, recursos
+from freecad.Circuits.commands._base import avisar, concluido, documento_ou_aviso, padronizar, pedir_selecao, recursos
 from freecad.Circuits.core import folhas as regras
 from freecad.Circuits.qt import QtWidgets
 from freecad.Circuits.services import folhas
@@ -41,9 +40,7 @@ def _folha_ou_nova(doc, selecao, titulo_padrao):
 
 def _avisar_se_nao_coube(resultado):
     if resultado and not resultado["cabe"]:
-        QtWidgets.QMessageBox.warning(
-            None, TITULO,
-            "As vistas não cabem na folha nem em 1:1000. Use um formato maior (nova folha) ou "
+        avisar(TITULO, "As vistas não cabem na folha nem em 1:1000. Use um formato maior (nova folha) ou "
             "tire alguma vista desta folha e clique em Organizar folha.")
 
 
@@ -90,11 +87,7 @@ class InserirNaFolha:
         selecao = Gui.Selection.getSelection()
         objetos = [o for o in selecao if not o.TypeId.startswith("TechDraw::")]
         if not objetos:
-            QtWidgets.QMessageBox.information(
-                None, TITULO,
-                "Selecione na árvore o que vai para a folha: um pavimento (a planta), o diagrama unifilar, "
-                "a legenda, as notas, os detalhes das verticais ou uma planilha (quadro de cargas). "
-                "Para escolher a folha, selecione-a junto; senão vai para a última.")
+            pedir_selecao("Inserir na folha", "na árvore o que vai para a folha", 'Um pavimento (a planta), o diagrama unifilar, a legenda, as notas, os detalhes das verticais ou uma planilha (quadro de cargas). Para escolher a folha, selecione-a junto; senão vai para a última.')
             return
         folha = _folha_ou_nova(doc, selecao, objetos[0].Label)
         if folha is None:
@@ -126,14 +119,10 @@ class CorteNaFolha:
         selecao = Gui.Selection.getSelection()
         linhas = [o for o in selecao if len(getattr(o, "Points", [])) >= 2]
         if not linhas:
-            QtWidgets.QMessageBox.information(
-                None, TITULO,
-                "Desenhe na planta uma linha onde o corte passa (as setas olham para a direita de quem vai do "
-                "primeiro ao segundo ponto), selecione-a e clique de novo.")
+            pedir_selecao("Corte na folha", "a linha desenhada na planta por onde o corte passa", "As setas olham para a direita de quem vai do primeiro ao segundo ponto da linha.")
             return
         if not folhas.solidos_do_modelo(doc):
-            QtWidgets.QMessageBox.information(
-                None, TITULO, "O corte é do modelo 3D: gere o Modelo 3D (e as paredes, se houver) primeiro.")
+            avisar("Corte na folha", "O corte é do modelo 3D: gere o Modelo 3D (e as paredes, se houver) primeiro.")
             return
         folha = _folha_ou_nova(doc, selecao, "Cortes")
         if folha is None:
@@ -167,10 +156,7 @@ class DetalheNaFolha:
         regioes = [o for o in selecao if not o.TypeId.startswith("TechDraw::") and hasattr(o, "Shape")
                    and getattr(o.Shape, "isClosed", lambda: False)()]
         if not regioes:
-            QtWidgets.QMessageBox.information(
-                None, TITULO,
-                "Desenhe na planta um círculo (ou retângulo) em volta do que quer detalhar, selecione-o e "
-                "clique de novo.")
+            pedir_selecao("Detalhe na folha", "o círculo (ou retângulo) desenhado em volta do que quer detalhar")
             return
         folha = _folha_ou_nova(doc, selecao, "Detalhes")
         if folha is None:
@@ -202,7 +188,7 @@ class OrganizarFolha:
             return
         folha = folhas.folha_ativa(doc, Gui.Selection.getSelection())
         if folha is None:
-            QtWidgets.QMessageBox.information(None, TITULO, "Nenhuma folha: crie uma com Nova folha.")
+            avisar("Organizar folha", "Nenhuma folha: crie uma com Nova folha.")
             return
         opcoes = ["Automática (a maior que couber)"] + [regras.texto_escala(n) for n in regras.ESCALAS]
         escolha, ok = QtWidgets.QInputDialog.getItem(None, TITULO, f"Escala de '{folha.Label}':", opcoes, 0, False)
@@ -229,7 +215,7 @@ class AtualizarFolhas:
         if not doc:
             return
         total = _com_transacao(doc, "Atualizar folhas", lambda: folhas.atualizar(doc))
-        App.Console.PrintMessage(f"{total} vista(s) atualizada(s) nas folhas.\n")
+        concluido("Atualizar folhas", f"{total} vista(s) atualizada(s) nas folhas.")
 
     def IsActive(self):
         return True

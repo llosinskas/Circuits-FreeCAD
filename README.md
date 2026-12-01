@@ -543,6 +543,8 @@ As barras seguem a ordem do trabalho: planta, infraestrutura, quadros e document
 
 - sem projeto aberto, os botões que precisam dele ficam apagados (só Novo projeto, Importar QET, os cálculos avulsos e Apoiar funcionam sem documento);
 - cada botão que muda o projeto é um passo só do **Desfazer** (Ctrl+Z), com o nome do botão;
+- o resultado aparece na barra de status (embaixo da janela), e só os resumos que valem a leitura abrem uma janela;
+- quando falta selecionar algo, a mensagem é sempre "Selecione ... e clique de novo em <botão>", e quando falta um passo antes, um aviso diz qual;
 - se um botão falhar no meio, o que ele tinha feito é desfeito e uma janela mostra o motivo (o detalhe fica em *Ver > Painéis > Visualização de relatório*).
 
 As barras *Desenho*, *Modificador*, *Snap* e *Arquitetura* trazem as ferramentas do FreeCAD mais usadas em planta. O primeiro botão de *Desenho* é o **plano de trabalho** (`Draft_SelectPlane`): mostra o plano atual e troca para planta (topo), frente, lateral, a vista atual ou a face selecionada, para desenhar em elevação ou corte. Todos os comandos estão nos menus **Elétrica** e **Desenho 2D**. O texto embaixo dos ícones pode ser desligado pela preferência `LegendaBotoes` em `BaseApp/Preferences/Mod/Circuits`.

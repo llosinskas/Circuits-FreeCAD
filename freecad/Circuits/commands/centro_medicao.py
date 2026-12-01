@@ -1,8 +1,7 @@
 """Comandos do centro de medição Enel SP: planejamento (busway × medição agrupada), colunas e busway."""
-import FreeCAD as App
 import FreeCADGui as Gui
 
-from freecad.Circuits.commands._base import documento_ou_aviso, padronizar, recursos
+from freecad.Circuits.commands._base import avisar, concluido, documento_ou_aviso, padronizar, pedir_selecao, recursos
 from freecad.Circuits.core import centro_medicao as regras
 from freecad.Circuits.core import formularios
 from freecad.Circuits.qt import QtWidgets
@@ -29,13 +28,10 @@ def _planilha_ou_criar(doc):
         origem = f"com os {quantidade} pavimentos do projeto (o mais baixo sem unidades)"
     else:
         origem = "com 4 andares de exemplo"
-    QtWidgets.QMessageBox.information(
-        None, TITULO,
-        f"Criei a planilha \"{folha.Label}\" {origem}.\n\n"
+    concluido(TITULO, f"Criei a planilha \"{folha.Label}\" {origem}.\n\n"
         "Preencha por pavimento: cota do piso (em relação ao centro de medição), unidades, demanda de cada "
         "unidade [A] e fases. Os preços de referência ficam nas colunas G a I: troque pelas suas cotações.\n\n"
-        "Depois clique de novo.",
-    )
+        "Depois clique de novo.", janela=True)
     return None
 
 
@@ -43,7 +39,7 @@ def _andares(folha):
     try:
         return servico.ler_andares(folha)
     except ValueError as erro:
-        QtWidgets.QMessageBox.warning(None, TITULO, str(erro))
+        avisar(TITULO, str(erro))
         return None
 
 
@@ -94,8 +90,8 @@ class PlanejarMedicao:
         dialog = CalculoDialog(TITULO, formularios.CENTRO_MEDICAO, calcular, "Gravar na planilha", "centro_medicao")
         if dialog.exec_() and dialog.resultado:
             servico.gravar_resultado(folha, dialog.resultado, dialog.resultado["parametros"])
-            App.Console.PrintMessage(f"Centro de medição: {regras.NOMES[dialog.resultado['recomendada']]} "
-                                     f"recomendada, gravado em {folha.Label}.\n")
+            concluido("Centro de medição", f"{regras.NOMES[dialog.resultado['recomendada']]} "
+                                     f"recomendada, gravado em {folha.Label}.")
 
     def IsActive(self):
         return True
@@ -133,7 +129,7 @@ class InserirColunaMedicao:
                 raise
             resumo = "; ".join(coluna.Conjuntos) or "nenhum conjunto"
             avisos = "".join(f"\n  aviso: {a}" for a in coluna.Avisos)
-            App.Console.PrintMessage(f"Colunas de medição atualizadas ({coluna.Solucao}): {resumo}.{avisos}\n")
+            concluido("Coluna de medição", f"Colunas de medição atualizadas ({coluna.Solucao}): {resumo}.{avisos}")
             return
 
         folha = servico.planilha(doc)
@@ -153,8 +149,8 @@ class InserirColunaMedicao:
             raise
         resumo = "; ".join(coluna.Conjuntos) or "nenhum conjunto"
         avisos = "".join(f"\n  aviso: {a}" for a in coluna.Avisos)
-        App.Console.PrintMessage(f"Colunas de medição ({coluna.Solucao}): {resumo}.{avisos}\n"
-                                 "Clique na planta para posicionar (R gira); o fundo das caixas vai para a parede.\n")
+        concluido("Coluna de medição", f"Colunas de medição ({coluna.Solucao}): {resumo}.{avisos}\n"
+                                 "Clique na planta para posicionar (R gira); o fundo das caixas vai para a parede.")
         ComponentInsertionMode(coluna, cota=pavimentos.elevacao(pavimento),
                                referencias=alinhamento.posicoes_dos_simbolos(doc, exceto=coluna)).start()
 
@@ -190,7 +186,7 @@ class GerarCentroMedicao:
                                            "demanda_total_a", "altura_ultimo_pavimento", "andares_por_centro")
                 if k in parametros})
         except ValueError as erro:
-            QtWidgets.QMessageBox.warning(None, TITULO, str(erro))
+            avisar("Gerar centro de medição", str(erro))
             return
         recomendada = comparacao["recomendada"]
         opcoes = [s for s in regras.SOLUCOES_DESENHAVEIS if s in comparacao["custos"]]
@@ -215,7 +211,7 @@ class GerarCentroMedicao:
             doc.commitTransaction()
         except ValueError as erro:
             doc.abortTransaction()
-            QtWidgets.QMessageBox.warning(None, TITULO, str(erro))
+            avisar("Gerar centro de medição", str(erro))
             return
         except Exception:
             doc.abortTransaction()
@@ -224,9 +220,8 @@ class GerarCentroMedicao:
                             for c in plano).replace(".", ",")
         mensagem = (f"{regras.NOMES[solucao]}: {centros}. {len(criados)} objetos na pasta Busway e medição; mova "
                     "à vontade, que o próximo Gerar mantém a posição.")
-        App.Console.PrintMessage(mensagem + "\n")
         _mostrar(criados)
-        QtWidgets.QMessageBox.information(None, TITULO, mensagem)
+        concluido("Gerar centro de medição", mensagem, janela=True)
 
     def IsActive(self):
         return True
@@ -251,9 +246,7 @@ class MuralMedicao:
         selecionadas = [o for o in Gui.Selection.getSelection() if servico.eh_coluna(o)]
         colunas = selecionadas or [o for o in doc.Objects if servico.eh_coluna(o)]
         if not colunas:
-            QtWidgets.QMessageBox.information(
-                None, "Mural de medição",
-                "Insira antes as colunas de medição (Coluna de medição ou Gerar centro de medição). O mural é a "
+            avisar("Mural de medição", "Insira antes as colunas de medição (Coluna de medição ou Gerar centro de medição). O mural é a "
                 "elevação frontal cotada delas, como nos desenhos da ET 0018 da Enel SP.")
             return
         doc.openTransaction("Mural de medição")
@@ -264,9 +257,9 @@ class MuralMedicao:
             doc.abortTransaction()
             raise
         _mostrar([o for g in grupos for o in g.Group])
-        App.Console.PrintMessage(f"Mural de medição: {len(grupos)} desenhado(s) na pasta Busway e medição. Mova à "
+        concluido("Mural de medição", f"{len(grupos)} desenhado(s) na pasta Busway e medição. Mova à "
                                  "vontade: o próximo Mural mantém a posição. Para a folha, selecione o grupo e use "
-                                 "Inserir na folha.\n")
+                                 "Inserir na folha.")
 
     def IsActive(self):
         return True
@@ -290,16 +283,12 @@ class InserirBusway:
             return
         linhas = servico.linhas_desenhadas(Gui.Selection.getSelection())
         if not linhas:
-            QtWidgets.QMessageBox.information(
-                None, "Busway",
-                "Desenhe com a Linha ou a Polilinha o caminho do busway, do QDC até o shaft (o último ponto é onde "
-                "a prumada sobe), selecione e clique de novo. Com duas linhas de busway, desenhe duas.")
+            pedir_selecao("Busway", "o caminho do busway, do QDC até o shaft, desenhado com a Linha ou a Polilinha", "O último ponto é onde a prumada sobe. Com duas linhas de busway, desenhe e selecione dois caminhos.")
             return
         folha = servico.planilha(doc)
         parametros = servico.ler_parametros(folha) if folha is not None else {}
         if not parametros:
-            QtWidgets.QMessageBox.information(
-                None, "Busway", "Calcule primeiro o Centro de medição (e grave na planilha): ele dimensiona o "
+            avisar("Busway", "Calcule primeiro o Centro de medição (e grave na planilha): ele dimensiona o "
                                 "busway, a queda de tensão e as caixas MEC de cada andar.")
             return
         andares = _andares(folha)
@@ -310,12 +299,10 @@ class InserirBusway:
                 "tensao", "uso", "distancia_horizontal", "comprimento_ramal", "demanda_total_a",
                 "altura_ultimo_pavimento") if k in parametros})
         except ValueError as erro:
-            QtWidgets.QMessageBox.warning(None, "Busway", str(erro))
+            avisar("Busway", str(erro))
             return
         if len(linhas) < len(resultado["linhas"]):
-            QtWidgets.QMessageBox.warning(
-                None, "Busway", f"O cálculo pede {len(resultado['linhas'])} linhas de busway; selecione "
-                                f"{len(resultado['linhas'])} caminhos desenhados (um por linha).")
+            pedir_selecao("Busway", f"{len(resultado['linhas'])} caminhos desenhados, um por linha de busway", "O cálculo do centro de medição pede essa quantidade de linhas.")
             return
         base = pavimentos.pavimento_do_objeto(doc, linhas[0]) or pavimentos.pavimento_para_insercao(doc)
         topo = pavimentos.elevacao(base) + resultado["topo"] * 1000.0 if base is not None else resultado["topo"] * 1e3
@@ -328,7 +315,7 @@ class InserirBusway:
             doc.abortTransaction()
             raise
         texto = " + ".join(f"{l['nominal']} A (queda {l['queda']:.2f} %)" for l in resultado["linhas"])
-        App.Console.PrintMessage(f"Busway: {texto}; caixas MEC em {len(resultado['andares'])} andares.\n")
+        concluido("Busway", f"{texto}; caixas MEC em {len(resultado['andares'])} andares.")
 
     def IsActive(self):
         return True

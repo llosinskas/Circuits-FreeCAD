@@ -1,10 +1,8 @@
 """Comandos das bandejas: eletrocalhas e leitos com conexões, modelo 3D e suportes."""
-import FreeCAD as App
 import FreeCADGui as Gui
 
-from freecad.Circuits.commands._base import documento_ou_aviso, padronizar, recursos
+from freecad.Circuits.commands._base import avisar, concluido, documento_ou_aviso, padronizar, pedir_selecao, recursos
 from freecad.Circuits.core import bandejas as regras
-from freecad.Circuits.qt import QtWidgets
 from freecad.Circuits.services import bandejas, eletrodutos, eletrodutos_planta, rede
 from freecad.Circuits.UI.dialogs.bandeja_dialog import BandejaDialog, SuportesDialog
 
@@ -39,9 +37,7 @@ class CableTray:
             return
         linhas = [obj for obj in Gui.Selection.getSelection() if hasattr(obj, "Points")]
         if not linhas:
-            App.Console.PrintMessage(
-                "Bandeja: desenhe o trajeto com a linha (Wire), selecione as linhas e clique de novo em Bandeja/leito.\n"
-            )
+            pedir_selecao("Bandeja/leito", "as linhas do trajeto (desenhe-as com a Linha ou a Polilinha)")
             Gui.runCommand("Draft_Wire")
             return
         dialogo = BandejaDialog(len(linhas), _valores(linhas[0]))
@@ -67,10 +63,8 @@ class CableTray:
         except Exception:
             doc.abortTransaction()
             raise
-        App.Console.PrintMessage(
-            f"{len(marcadas)} bandeja(s) marcada(s), {juncoes} junção(ões) feita(s); "
-            f"{conexoes} ponto(s) com peça identificada na planta; {saidas} saída(s) de eletroduto.\n"
-        )
+        concluido("Bandeja/leito", f"{len(marcadas)} bandeja(s) marcada(s), {juncoes} junção(ões) feita(s); "
+            f"{conexoes} ponto(s) com peça identificada na planta; {saidas} saída(s) de eletroduto.")
 
     def IsActive(self):
         return True
@@ -94,9 +88,7 @@ class GerarSuportes:
             return
         todas = bandejas.listar(doc)
         if not todas:
-            QtWidgets.QMessageBox.information(
-                None, "Suportes", "Nenhuma bandeja no projeto: use o botão Bandeja/leito primeiro."
-            )
+            avisar("Suportes", "Nenhuma bandeja no projeto: use o botão Bandeja/leito primeiro.")
             return
         selecionadas = [obj for obj in Gui.Selection.getSelection() if bandejas.eh_bandeja(obj)]
         alvos = selecionadas or todas
@@ -114,7 +106,7 @@ class GerarSuportes:
             doc.abortTransaction()
             raise
         linhas = [f"{pav or 'Sem pavimento'}: {quantidade} suporte(s)" for pav, quantidade in contagem.items()]
-        QtWidgets.QMessageBox.information(None, "Suportes", "\n".join(linhas) or "Nenhum suporte gerado.")
+        concluido("Suportes", "\n".join(linhas) or "Nenhum suporte gerado.", janela=True)
 
     def IsActive(self):
         return True

@@ -33,7 +33,13 @@ O [README](../README.md) descreve cada ferramenta em detalhe. Aqui o foco é a o
   | Quadros e documentos | Quadros, Medição, Dados do quadro, Montar circuitos, Diagramas, Cálculos, Documentos, Folhas |
   | Modelo e biblioteca | Modelo 3D, BIM e IFC, Biblioteca, Apoiar |
 
-- Todos os botões se comportam igual: sem projeto aberto, os que precisam dele ficam apagados; cada um é um passo só do **Desfazer** (Ctrl+Z); e, se algum falhar no meio, o que ele fez é desfeito e uma janela explica o motivo.
+- Todos os botões se comportam igual:
+  - sem projeto aberto, os que precisam dele ficam apagados;
+  - cada um é um passo só do **Desfazer** (Ctrl+Z);
+  - o resultado aparece na **barra de status**, embaixo da janela (por exemplo, `Alinhar: concluído.`), e só os resumos que valem a leitura abrem uma janela (Montar circuitos, Quantitativos, Relatório...);
+  - quando falta selecionar algo, a mensagem é sempre "Selecione ... e clique de novo em <botão>";
+  - quando falta um passo antes (por exemplo, não há pontos na planta), um aviso diz qual;
+  - se algum falhar no meio, o que ele fez é desfeito e uma janela explica o motivo. Tudo fica também em *Ver > Painéis > Visualização de relatório*.
 - Na primeira ativação, a bancada pode pedir para instalar a biblioteca `reportlab` (para os PDFs). Aceite, ou instale depois pelo botão do relatório.
 - Se você atualizou a bancada com o FreeCAD aberto, use **Elétrica > Outros > Reiniciar Bancada**.
 

@@ -3,11 +3,11 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from freecad.Circuits import ELECTRIC_LIBRARY_PATH, LIBRARY_PATH
-from freecad.Circuits.commands._base import documento_ou_aviso, padronizar, recursos
+from freecad.Circuits.commands._base import concluido, documento_ou_aviso, falhou, padronizar, perguntar, recursos
 from freecad.Circuits.objects.lighting import create_lighting
 from freecad.Circuits.objects.outlet import create_outlet
 from freecad.Circuits.objects.switch import create_switch
-from freecad.Circuits.qt import QtCore, QtWidgets
+from freecad.Circuits.qt import QtCore
 from freecad.Circuits.services import (alinhamento, biblioteca, eletrodutos, eletrodutos_planta, pavimentos, rede,
                                        verticais)
 from freecad.Circuits.services.tomadas import criar_tug
@@ -16,9 +16,9 @@ from freecad.Circuits.UI.dialogs.ComponentSelectorDialog import ComponentSelecto
 from freecad.Circuits.UI.dialogs.eletroduto_dialog import EletrodutoDialog
 
 
-def _posicionar_com_mouse(obj, mensagem, ao_fixar=None, cota=0.0):
+def _posicionar_com_mouse(obj, mensagem, ao_fixar=None, cota=0.0, titulo="Inserir"):
     """Posiciona um símbolo 2D na planta, na cota dada, com alinhamento aos símbolos vizinhos."""
-    App.Console.PrintMessage(f"{mensagem} Clique na planta para posicionar.\n")
+    concluido(titulo, f"{mensagem} Clique na planta para posicionar.")
     ComponentInsertionMode(
         obj,
         ao_fixar=ao_fixar,
@@ -37,6 +37,10 @@ class _InserirDaBiblioteca:
     pasta = LIBRARY_PATH
     mensagem = "Componente inserido"
 
+    @property
+    def titulo(self):
+        return self.GetResources()["MenuText"]
+
     def _inserir_e_posicionar(self, doc, caminho, modo, pavimento, repetir=False):
         doc.openTransaction("Inserir componente")
         try:
@@ -44,7 +48,7 @@ class _InserirDaBiblioteca:
             doc.commitTransaction()
         except Exception as erro:
             doc.abortTransaction()
-            QtWidgets.QMessageBox.critical(None, "Biblioteca", f"Não foi possível inserir:\n\n{erro}")
+            falhou(self.titulo, f"Não foi possível inserir:\n\n{erro}")
             return
         ao_fixar = None
         if repetir:
@@ -52,7 +56,7 @@ class _InserirDaBiblioteca:
                 0, lambda: self._inserir_e_posicionar(doc, caminho, modo, pavimento, True)
             )
         _posicionar_com_mouse(parte, f"{self.mensagem}: {parte.Label} (em {pavimento.Label} > Equipamentos).",
-                              ao_fixar=ao_fixar, cota=pavimentos.elevacao(pavimento))
+                              ao_fixar=ao_fixar, cota=pavimentos.elevacao(pavimento), titulo=self.titulo)
 
     def Activated(self):
         doc = documento_ou_aviso()
@@ -64,12 +68,8 @@ class _InserirDaBiblioteca:
         caminho, modo = dialogo.get_selected_component(), dialogo.get_modo()
         repetir = bool(getattr(dialogo, "get_repetir", lambda: False)())
         if modo == biblioteca.LINK and not doc.FileName and not biblioteca.regras.chave_do_exemplo(caminho):
-            resposta = QtWidgets.QMessageBox.question(
-                None, "Biblioteca",
-                "Para inserir como link, o projeto precisa estar salvo.\n\nInserir como cópia agora?",
-                QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.No,
-            )
-            if resposta != QtWidgets.QMessageBox.Yes:
+            if not perguntar(self.titulo, "Para inserir como link, o projeto precisa estar salvo.\n\n"
+                                          "Inserir como cópia agora?"):
                 return
             modo = biblioteca.COPIA
         pavimento = pavimentos.pavimento_para_insercao(doc, Gui.Selection.getSelection())
@@ -96,7 +96,7 @@ class _CriarEPosicionar:
             # O próximo só começa depois que o clique atual terminar de ser tratado.
             _posicionar_com_mouse(
                 obj, self.mensagem, lambda: QtCore.QTimer.singleShot(0, self.Activated),
-                pavimentos.cota_no_desenho(doc, obj, pavimento),
+                pavimentos.cota_no_desenho(doc, obj, pavimento), titulo=self.GetResources()["MenuText"],
             )
 
     def IsActive(self):
@@ -133,7 +133,8 @@ class Tugs:
             pavimento = pavimentos.pavimento_para_insercao(doc, Gui.Selection.getSelection())
             tug = criar_tug(doc)
             pavimentos.arquivar(doc, tug, pavimento)
-            _posicionar_com_mouse(tug, "Tomada criada.", cota=pavimentos.cota_no_desenho(doc, tug, pavimento))
+            _posicionar_com_mouse(tug, "Tomada criada.", cota=pavimentos.cota_no_desenho(doc, tug, pavimento),
+                                  titulo="Tomada TUG")
 
     def IsActive(self):
         return True
@@ -219,9 +220,7 @@ class InsertOutlet(_CriarEPosicionar):
 class Wire:
     def Activated(self):
         if documento_ou_aviso():
-            QtWidgets.QMessageBox.information(
-                None, "Funcionalidade", "Fiação será implementada em breve com traçado automático."
-            )
+            concluido("Fiação automática", "Fiação será implementada em breve com traçado automático.", janela=True)
 
     def IsActive(self):
         return True
@@ -249,10 +248,8 @@ class Conduit:
             return
         linhas = [obj for obj in Gui.Selection.getSelection() if hasattr(obj, "Points")]
         if not linhas:
-            App.Console.PrintMessage(
-                "Eletroduto: desenhe o caminho com a linha, selecione as linhas e clique de novo em Eletroduto "
-                "para definir diâmetro, tipo e instalação.\n"
-            )
+            concluido("Eletroduto", "Desenhe o caminho com a linha, selecione as linhas e clique de novo em Eletroduto "
+                "para definir diâmetro, tipo e instalação.")
             Gui.runCommand("Draft_Wire")
             return
         dialogo = EletrodutoDialog(len(linhas), _valores_do_eletroduto(linhas[0]))
@@ -288,7 +285,7 @@ class Conduit:
                       "o 3D sai com o Modelo 3D)."]
         if avisos:
             linhas_msg += [""] + avisos[:15]
-        QtWidgets.QMessageBox.information(None, "Eletroduto", "\n".join(linhas_msg))
+        concluido("Eletroduto", "\n".join(linhas_msg), janela=True)
 
     def IsActive(self):
         return True

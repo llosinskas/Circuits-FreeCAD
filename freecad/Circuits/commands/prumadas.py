@@ -1,10 +1,8 @@
 """Comando das prumadas verticais: energia, dados, interfone e iluminação de emergência (2D e 3D)."""
-import FreeCAD as App
 import FreeCADGui as Gui
 
-from freecad.Circuits.commands._base import documento_ou_aviso, padronizar, recursos
+from freecad.Circuits.commands._base import avisar, concluido, documento_ou_aviso, padronizar, recursos
 from freecad.Circuits.objects.prumada import andares_do_texto
-from freecad.Circuits.qt import QtWidgets
 from freecad.Circuits.services import alinhamento, pavimentos
 from freecad.Circuits.services import prumadas as servico
 from freecad.Circuits.UI.dialogs.ComponentInserter import ComponentInsertionMode
@@ -45,12 +43,11 @@ class ProjetoPrumadas:
             except Exception:
                 doc.abortTransaction()
                 raise
-            App.Console.PrintMessage(_resumo(selecionada))
+            concluido("Prumadas verticais", _resumo(selecionada))
             return
         andares = servico.andares_do_projeto(doc)
         if len(andares) < 2:
-            QtWidgets.QMessageBox.information(
-                None, TITULO, "Crie antes os pavimentos do edifício (Projeto ▾ > Pavimento ou os níveis do BIM): a "
+            avisar("Prumadas verticais", "Crie antes os pavimentos do edifício (Projeto ▾ > Pavimento ou os níveis do BIM): a "
                               "prumada vai do pavimento mais baixo aos de cima. Os andares e as unidades também podem "
                               "ser ajustados na tabela do formulário.")
         dialogo = PrumadaDialog(andares or [], editando=False)
@@ -58,7 +55,7 @@ class ProjetoPrumadas:
             return
         dados = dialogo.get_dados()
         if len(dados["Andares"]) < 2:
-            QtWidgets.QMessageBox.warning(None, TITULO, "A prumada precisa de pelo menos dois andares na tabela.")
+            avisar("Prumadas verticais", "A prumada precisa de pelo menos dois andares na tabela.")
             return
         base = min(dados["Andares"], key=lambda a: a["cota"])
         pavimento = pavimentos.por_nome(doc, base["nome"]) or pavimentos.pavimento_para_insercao(doc)
@@ -69,11 +66,11 @@ class ProjetoPrumadas:
         except Exception:
             doc.abortTransaction()
             raise
-        App.Console.PrintMessage(_resumo(obj) + "Clique na planta no ponto do shaft (R gira).\n")
+        concluido("Prumadas verticais", _resumo(obj) + "Clique na planta no ponto do shaft (R gira).")
 
         def desenhar():
             servico.desenhar_2d(doc, obj)
-            App.Console.PrintMessage("Prumadas: símbolos em cada pavimento e esquema vertical desenhados.\n")
+            concluido("Prumadas verticais", "Símbolos em cada pavimento e esquema vertical desenhados.")
 
         cota = pavimentos.elevacao(pavimento) if pavimento is not None else base["cota"]
         # não herda a trava nem a rotação de uma inserção de pontos em sequência

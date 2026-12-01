@@ -2,7 +2,7 @@
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from freecad.Circuits.commands._base import documento_ou_aviso, padronizar, recursos
+from freecad.Circuits.commands._base import concluido, documento_ou_aviso, padronizar, pedir_selecao, recursos
 from freecad.Circuits.core import formularios
 from freecad.Circuits.core.functions.Predial import aterramento as calculo
 from freecad.Circuits.qt import QtWidgets
@@ -19,10 +19,7 @@ class CondutorAterramento:
             return
         selecao = [obj for obj in Gui.Selection.getSelection() if hasattr(obj, "Points")]
         if not selecao:
-            QtWidgets.QMessageBox.information(
-                None, "Condutor de aterramento",
-                "Desenhe o caminho do condutor com uma linha (barra Desenho), selecione-a e clique de novo.",
-            )
+            pedir_selecao("Condutor de aterramento", "a linha do caminho do condutor (desenhe-a com a barra Desenho)")
             return
         secao, ok = QtWidgets.QInputDialog.getItem(
             None, "Condutor de aterramento", "Seção do cabo de cobre nu [mm²]:", aterramento.SECOES,
@@ -30,7 +27,7 @@ class CondutorAterramento:
         )
         if ok:
             marcadas = aterramento.marcar_condutores(doc, selecao, secao)
-            App.Console.PrintMessage(f"{marcadas} linha(s) marcada(s) como cabo de cobre nu {secao} mm².\n")
+            concluido("Condutor de aterramento", f"{marcadas} linha(s) marcada(s) como cabo de cobre nu {secao} mm².")
 
     def IsActive(self):
         return True
@@ -62,8 +59,8 @@ class CalcAterramento:
             dados = dict(dialogo.get_dados())
             dados.pop("solo", None)
             folha = aterramento.gravar_calculo(doc, dados)
-            App.Console.PrintMessage(f"Cálculo de aterramento gravado em \"{folha.Label}\": entra no memorial do "
-                                     "relatório.\n")
+            concluido("Resistência de terra", f"Cálculo de aterramento gravado em \"{folha.Label}\": entra no memorial do "
+                                     "relatório.")
 
     def IsActive(self):
         return True

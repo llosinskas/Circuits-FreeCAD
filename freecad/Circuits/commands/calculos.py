@@ -2,11 +2,10 @@
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from freecad.Circuits.commands._base import documento_ou_aviso, padronizar, recursos
+from freecad.Circuits.commands._base import avisar, concluido, documento_ou_aviso, padronizar, pedir_selecao, recursos
 from freecad.Circuits.commands.gerar_unifilar import _escolher_quadro
 from freecad.Circuits.core import comando, curto, fator_potencia, formularios
 from freecad.Circuits.core.functions.Predial import demanda, gerador, luminotecnico, pressurizacao, recalque
-from freecad.Circuits.qt import QtWidgets
 from freecad.Circuits.services import circuitos, pavimentos
 from freecad.Circuits.services import curto as servico_curto
 from freecad.Circuits.services import gerador as servico_gerador
@@ -25,7 +24,7 @@ def _inserir_motor(descricao, motor):
         return
     obj = circuitos.criar_ponto_motor(f"{descricao} {motor['motor_cv']:g} cv", motor)
     if obj:
-        App.Console.PrintMessage("Motor criado. Clique na planta para posicionar e defina o circuito dele.\n")
+        concluido("Ponto de força do motor", "Motor criado. Clique na planta para posicionar e defina o circuito dele.")
         pavimento = pavimentos.pavimento_para_insercao(App.activeDocument())
         pavimentos.arquivar(App.activeDocument(), obj, pavimento)
         ComponentInsertionMode(obj, cota=pavimentos.cota_no_desenho(App.activeDocument(), obj, pavimento)).start()
@@ -49,7 +48,7 @@ class CalcDemanda:
             )
         else:
             texto = f"Quadro {quadro.Label}\n\n{demanda.relatorio(resultado)}\n\nValores gravados na planilha do quadro."
-        QtWidgets.QMessageBox.information(None, "Demanda do quadro", texto)
+        concluido("Demanda", texto, janela=True)
 
     def IsActive(self):
         return True
@@ -78,17 +77,14 @@ class CalcGerador:
                       else "com cargas de exemplo (não há quadros no projeto)")
             Gui.Selection.clearSelection()
             Gui.Selection.addSelection(folha)
-            QtWidgets.QMessageBox.information(
-                None, self.TITULO,
-                f"Criei a planilha \"{folha.Label}\" {origem}.\n\n"
+            concluido("Gerador diesel", f"Criei a planilha \"{folha.Label}\" {origem}.\n\n"
                 "Revise as cargas (uma por linha): tipo, potência, unidade (kW, kVA ou cv), fator de demanda, "
-                "partida dos motores e se a carga vai no gerador (S/N). Depois clique de novo em Gerador.",
-            )
+                "partida dos motores e se a carga vai no gerador (S/N). Depois clique de novo em Gerador.", janela=True)
             return
         try:
             cargas = servico_gerador.ler_cargas(folha)
         except ValueError as erro:
-            QtWidgets.QMessageBox.warning(None, self.TITULO, str(erro))
+            avisar("Gerador diesel", str(erro))
             return
 
         def calcular(dados):
@@ -99,7 +95,7 @@ class CalcGerador:
         if dialog.exec_() and dialog.resultado:
             servico_gerador.gravar_resultado(folha, dialog.resultado)
             unifilar.gerar_diagrama_gerador(doc)
-            App.Console.PrintMessage(f"Gerador: {dialog.resultado['gerador_kva']} kVA, gravado em {folha.Label}.\n")
+            concluido("Gerador diesel", f"{dialog.resultado['gerador_kva']} kVA, gravado em {folha.Label}.")
 
     def IsActive(self):
         return True
@@ -181,11 +177,7 @@ class DistribuirLuminarias:
             return
         selecionado = servico_luminotecnico.ambiente_selecionado(Gui.Selection.getSelection())
         if selecionado is None:
-            QtWidgets.QMessageBox.information(
-                None,
-                "Luminotécnico",
-                "Desenhe um retângulo no contorno do ambiente (barra Desenho), selecione-o e clique de novo.",
-            )
+            pedir_selecao("Luminotécnico", "o retângulo do contorno do ambiente (desenhe-o com a barra Desenho)")
             return
         ambiente, x_min, y_min, comprimento, largura = selecionado
 
@@ -292,18 +284,15 @@ class CalcCurto:
             folha, quadros = servico_curto.criar(doc)
             Gui.Selection.clearSelection()
             Gui.Selection.addSelection(folha)
-            QtWidgets.QMessageBox.information(
-                None, self.TITULO,
-                f"Criei a planilha \"{folha.Label}\" com a entrada (rede de 500 MVA e transformador de 1000 kVA, "
+            concluido("Curto-circuito", f"Criei a planilha \"{folha.Label}\" com a entrada (rede de 500 MVA e transformador de 1000 kVA, "
                 f"de exemplo) e {quadros} quadro(s).\n\nAcerte a rede (ou a potência de curto da concessionária), o "
-                "transformador, a tensão e o cabo e comprimento de cada quadro. Depois clique de novo em Curto-circuito.",
-            )
+                "transformador, a tensão e o cabo e comprimento de cada quadro. Depois clique de novo em Curto-circuito.", janela=True)
             return
         try:
             barras, tensao = servico_curto.ler(folha)
             resultado = curto.estudo(barras, tensao)
         except ValueError as erro:
-            QtWidgets.QMessageBox.warning(None, self.TITULO, str(erro))
+            avisar("Curto-circuito", str(erro))
             return
         doc.openTransaction(self.TITULO)
         avisos = servico_curto.gravar_resultado(doc, folha, resultado)
@@ -311,8 +300,8 @@ class CalcCurto:
         texto = curto.relatorio(resultado)
         if avisos:
             texto += "\n\nAtenção:\n" + "\n".join(avisos)
-        QtWidgets.QMessageBox.information(None, self.TITULO, texto + "\n\nResultado gravado na planilha e no "
-                                          "campo de curto de cada quadro.")
+        concluido("Curto-circuito", texto + "\n\nResultado gravado na planilha e no "
+                                          "campo de curto de cada quadro.", janela=True)
 
     def IsActive(self):
         return True

@@ -2,15 +2,12 @@
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from freecad.Circuits.commands._base import documento_ou_aviso, padronizar, recursos
-from freecad.Circuits.qt import QtWidgets
+from freecad.Circuits.commands._base import avisar, documento_ou_aviso, padronizar, recursos
 from freecad.Circuits.services import cabos, pavimentos, tomadas
 
 
 def _sem_tomadas_tug(titulo):
-    QtWidgets.QMessageBox.information(
-        None, titulo, "Este comando usa as tomadas TUG (botão Tomadas > Tomada TUG), e não há nenhuma na planta."
-    )
+    avisar(titulo, "Este comando usa as tomadas TUG (botão Tomadas > Tomada TUG), e não há nenhuma na planta.")
 
 
 class ComponentEletric:
@@ -61,9 +58,7 @@ class Cabo:
         if not doc:
             return
         if not cabos.desenhar_cabos_planta(doc):
-            QtWidgets.QMessageBox.information(
-                None, "Fiação", "Nenhuma tomada, ponto de energia ou ponto de iluminação na planta."
-            )
+            avisar("Fiação", "Nenhuma tomada, ponto de energia ou ponto de iluminação na planta.")
 
     def GetResources(self):
         return recursos(

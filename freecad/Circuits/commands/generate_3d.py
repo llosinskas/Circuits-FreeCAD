@@ -2,8 +2,7 @@
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from freecad.Circuits.commands._base import documento_ou_aviso, padronizar, recursos
-from freecad.Circuits.qt import QtWidgets
+from freecad.Circuits.commands._base import avisar, concluido, documento_ou_aviso, padronizar, pedir_selecao, recursos
 from freecad.Circuits.services import caixas_3d, eletrodutos, modelo_3d, quadro_3d, rede
 
 
@@ -21,9 +20,7 @@ class Quadro3D:
         if not simbolos:
             simbolos = [o for o in doc.Objects if quadro_3d.eh_quadro_com_planilha(doc, o)]
         if not simbolos:
-            QtWidgets.QMessageBox.information(
-                None, "Quadro 3D",
-                "Nenhum símbolo de quadro ligado a uma planilha. Selecione o símbolo do quadro na planta e use "
+            avisar("Quadro 3D", "Nenhum símbolo de quadro ligado a uma planilha. Selecione o símbolo do quadro na planta e use "
                 "Dados do quadro > Quadro (planilha) para ligá-lo, depois clique aqui de novo.")
             return
         doc.openTransaction("Quadro 3D")
@@ -35,7 +32,7 @@ class Quadro3D:
             raise
         doc.recompute()
         feitos = [f for f in feitos if f is not None]
-        App.Console.PrintMessage("Quadro 3D: " + "; ".join(f"{f.Label}: {f.Resumo}" for f in feitos) + "\n")
+        concluido("Quadro 3D", "; ".join(f"{f.Label}: {f.Resumo}" for f in feitos))
 
     def IsActive(self):
         return App.activeDocument() is not None
@@ -66,13 +63,10 @@ class Modelo3DCompleto:
             doc.abortTransaction()
             raise
         if not any(feito.values()):
-            QtWidgets.QMessageBox.information(
-                None, "Modelo 3D", "Nada para modelar: insira pontos, eletrodutos ou eletrocalhas na planta.")
+            avisar("Modelo 3D completo", "Nada para modelar: insira pontos, eletrodutos ou eletrocalhas na planta.")
             return
-        App.Console.PrintMessage(
-            f"Modelo 3D: {feito['caixas']} caixa(s), {feito['eletrodutos']} eletroduto(s), "
-            f"{feito['bandejas']} eletrocalha(s) e {feito['suportes']} suporte(s).\n"
-        )
+        concluido("Modelo 3D completo", f"{feito['caixas']} caixa(s), {feito['eletrodutos']} eletroduto(s), "
+            f"{feito['bandejas']} eletrocalha(s) e {feito['suportes']} suporte(s).")
 
     def IsActive(self):
         return True
@@ -96,11 +90,11 @@ class Generate3DConduits:
 
         caminhos = Gui.Selection.getSelection() or rede.listar_eletrodutos(doc)  # inclui as linhas marcadas
         if not caminhos:
-            QtWidgets.QMessageBox.information(None, "Aviso", "Selecione uma linha (Wire) para gerar o eletroduto 3D.")
+            pedir_selecao("Eletrodutos 3D", "a linha (Wire) do eletroduto")
             return
 
         criados = eletrodutos.gerar_tubos(doc, caminhos)
-        App.Console.PrintMessage(f"{criados} eletrodutos 3D gerados com sucesso.\n")
+        concluido("Eletrodutos 3D", f"{criados} eletrodutos 3D gerados.")
 
     def IsActive(self):
         return True
@@ -123,16 +117,12 @@ class Generate3DSwitches:
 
         objetos, tomadas = caixas_3d.listar_alvos(doc)
         if not objetos and not tomadas:
-            QtWidgets.QMessageBox.information(
-                None,
-                "Aviso",
-                "Nenhum interruptor, ponto de iluminação ou tomada encontrado no documento.\n"
-                "Insira componentes primeiro usando os botões correspondentes.",
-            )
+            avisar("Caixas 3D", "Nenhum interruptor, ponto de iluminação ou tomada encontrado no documento.\n"
+                "Insira componentes primeiro usando os botões correspondentes.")
             return
 
         criadas = caixas_3d.gerar_caixas(doc, objetos, tomadas)
-        App.Console.PrintMessage(f"{criadas} caixa(s) 3D gerada(s) com sucesso.\n")
+        concluido("Caixas 3D", f"{criadas} caixa(s) 3D gerada(s).")
 
     def IsActive(self):
         return True

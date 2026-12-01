@@ -1,7 +1,7 @@
 """Comandos para alinhar, distribuir e mudar a escala dos símbolos da planta."""
 import FreeCADGui as Gui
 
-from freecad.Circuits.commands._base import documento_ou_aviso, padronizar, recursos
+from freecad.Circuits.commands._base import concluido, documento_ou_aviso, padronizar, pedir_selecao, recursos
 from freecad.Circuits.qt import QtWidgets
 from freecad.Circuits.objects.ponto import escala_padrao
 from freecad.Circuits.services import alinhamento, escala
@@ -11,9 +11,7 @@ def _selecao_ou_aviso(minimo, titulo):
     """Objetos selecionados, na ordem da seleção; avisa se forem menos que ``minimo``."""
     selecao = [obj for obj in Gui.Selection.getSelection() if hasattr(obj, "Placement")]
     if len(selecao) < minimo:
-        QtWidgets.QMessageBox.information(
-            None, titulo, f"Selecione pelo menos {minimo} símbolos na planta (Ctrl + clique)."
-        )
+        pedir_selecao(titulo, f"pelo menos {minimo} símbolos na planta (Ctrl + clique)")
         return None
     return selecao
 
@@ -85,11 +83,8 @@ class EscalaSimbolos:
         if not selecao:
             escala.definir_escala_padrao(valor)  # os próximos símbolos já nascem nesta escala
         if ignorados:
-            QtWidgets.QMessageBox.information(
-                None, "Escala dos símbolos",
-                f"{alterados} símbolo(s) alterado(s). {ignorados} objeto(s) não têm escala "
-                "(tomada e iluminação antigas, ou objetos que não são símbolos).",
-            )
+            concluido("Escala dos símbolos", f"{alterados} símbolo(s) alterado(s). {ignorados} objeto(s) não têm escala "
+                "(tomada e iluminação antigas, ou objetos que não são símbolos).")
 
     def IsActive(self):
         return True
