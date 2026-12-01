@@ -4,7 +4,7 @@ import Part
 
 from freecad.Circuits.core import identificacao
 from freecad.Circuits.core.simbolos import CATALOGO, COMANDO, SEM_CARGA
-from freecad.Circuits.core.simbologia import fiacao, lista_de_condutores, posicoes_fase
+from freecad.Circuits.core.simbologia import fiacao, lista_de_condutores
 from freecad.Circuits.objects.ponto import tamanho_do_ponto
 from freecad.Circuits.services import pavimentos
 from freecad.Circuits.services.documento import create_group
@@ -24,11 +24,6 @@ def _novo_sketch(doc, posicao):
     pintar_sketch(sketch)
     sketch.Placement = App.Placement(posicao + DESLOCAMENTO, App.Rotation(0, 0, 0))
     return sketch
-
-
-def _desenhar_fases(sketch, fases, neutro, terra, h):
-    for x in posicoes_fase(fases, neutro, terra, h):
-        _linha(sketch, x, -h / 2, x, h / 2)
 
 
 def _desenhar_simbolo_planta(doc, posicao, condutores_, h, grupo, origem):
@@ -139,17 +134,17 @@ def desenhar_cabos_planta(doc, pontos=None):
 
 
 def desenhar_cabo_unifilar(doc, fases, terra, neutro, h, posicao, grupo):
-    """Símbolo do cabo no diagrama unifilar (traços de neutro e terra diferem da planta)."""
+    """Condutores no diagrama unifilar: um traço oblíquo por condutor cruzando a linha em ``posicao``,
+    com as mesmas marcas da planta (``core.simbolos_diagrama.marcas_condutores``: fase, neutro com
+    bolinha, terra de proteção com barra)."""
+    from freecad.Circuits.core import simbolos_diagrama
+
     sketch = _novo_sketch(doc, posicao)
-    if terra:
-        _linha(sketch, 0, 0, 0, h / 2)
-        _linha(sketch, -h / 5, h / 2, h / 5, h / 2)
-    if neutro:
-        if terra:
-            _linha(sketch, h / 2, -h / 2, h / 2, h / 2)
-            _linha(sketch, -h / 5 + h / 2, h / 2, h / 2, h / 2)
-        else:
-            _linha(sketch, 0, -h / 2, 0, h / 2)
-            _linha(sketch, -h / 5, h / 2, 0, h / 2)
-    _desenhar_fases(sketch, fases, neutro, terra, h)
+    lista = simbolos_diagrama.lista_do_circuito(fases, neutro, terra)
+    forma = simbolos_diagrama.marcas_condutores(0.0, 0.0, lista, 0.7 * h, 0.45 * h)
+    for x1, y1, x2, y2 in forma["linhas"]:
+        _linha(sketch, x1, y1, x2, y2)
+    for cx, cy, raio in forma["circulos"]:
+        sketch.addGeometry(Part.Circle(App.Vector(cx, cy, 0), App.Vector(0, 0, 1), raio), False)
     grupo.addObject(sketch)
+    return sketch

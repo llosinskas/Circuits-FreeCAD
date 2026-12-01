@@ -1,4 +1,5 @@
 """Diagrama multifilar na vertical (core.multifilar)."""
+import math
 import unittest
 
 from tests import ROOT  # noqa: F401  (configura o caminho do pacote)
@@ -37,13 +38,19 @@ class TestMultifilar(unittest.TestCase):
         self.assertEqual(sorted(l[0] for l in barras), [i * m.PASSO_BARRA * H for i in range(5)])
         y = -m.X_PRIMEIRO * H
         x_fim = 4 * m.PASSO_BARRA * H + m.X_FIM * H
-        self.assertIn((m.X_DISJUNTOR * H + 4 * m.PASSO_BARRA * H + m.RAIO_POLO * 2 * H
-                       + 0.08 * H, y, x_fim, y), forma["linhas"])  # fase R depois do polo até o retângulo
+        self.assertIn((m.X_DISJUNTOR * H + 4 * m.PASSO_BARRA * H + m.RAIO_POLO * 2 * H, y, x_fim, y),
+                      forma["linhas"])  # fase R depois do polo (contato com ×) até o retângulo
 
     def test_um_polo_por_fase_e_ligacao_em_cada_barramento(self):
         forma = m.geometria(QUADRO, [circuito("1", "R"), circuito("2", "RST", neutro="False")], H)
-        self.assertEqual(len([a for a in forma["arcos"] if a[3] == 0.0]), 4)  # 1 + 3 polos dos circuitos
-        self.assertEqual(len([a for a in forma["arcos"] if a[3] == -90.0]), 3)  # disjuntor geral tripolar
+        L = 2 * m.RAIO_POLO * H
+        moveis = [l for l in forma["linhas"] if abs(math.hypot(l[2] - l[0], l[3] - l[1]) - L / math.cos(
+            math.radians(30))) < 1e-6]  # o contato móvel aberto de cada polo
+        horizontais = [l for l in moveis if abs(l[2] - l[0] - L) < 1e-6]
+        verticais = [l for l in moveis if abs(l[1] - l[3] - L) < 1e-6]
+        self.assertEqual(len(horizontais), 4)  # 1 + 3 polos dos circuitos
+        self.assertEqual(len(verticais), 3)  # disjuntor geral tripolar
+        self.assertEqual(forma["arcos"], [])
         ligacoes = [c for c in forma["circulos"] if c[2] == m.RAIO_LIGACAO * H]
         self.assertEqual(len(ligacoes), 3 + 4)  # R, N, PE do primeiro; R, S, T, PE do segundo
 
@@ -74,7 +81,8 @@ class TestMultifilar(unittest.TestCase):
         cortadas = {l[0] for l in com["linhas"] if l[0] == l[2] and l[0] in barras and abs(l[3] - topo) < 1e-6}
         self.assertEqual(cortadas, {i * m.PASSO_BARRA * H for i in range(4)})  # R, S, T, N; o PE passa
         self.assertNotIn(x_pe, cortadas)
-        self.assertEqual(len(com["linhas"]) - len(sem["linhas"]), 4 + 4)  # um trecho a mais por condutor e 4 lados
+        self.assertEqual(len(com["circulos"]) - len(sem["circulos"]), 4)  # o "o" de cada contato do IDR
+        self.assertEqual(len(com["arcos"]) - len(sem["arcos"]), 2)  # as pontas do toroide
 
     def test_cada_circuito_termina_num_retangulo_com_numero_e_descricao(self):
         forma = m.geometria(QUADRO, [circuito("1", "R"), circuito("2", "RST", descricao="Motor da bomba de recalque")],

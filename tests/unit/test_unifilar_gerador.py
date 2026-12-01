@@ -18,12 +18,16 @@ class TestTransferencia(unittest.TestCase):
         self.textos = [t for _, _, t, _ in self.forma["textos"]]
 
     def test_rede_e_gerador_com_disjuntor_e_contator_chegam_na_barra(self):
-        # dois disjuntores (4 terminais) e o círculo do gerador
-        self.assertEqual(len(self.forma["circulos"]), 5)
+        # o círculo do gerador (os disjuntores são contatos com ×, sem círculos)
+        self.assertEqual(len(self.forma["circulos"]), 1)
         barra = [l for l in self.forma["linhas"] if l[0] == l[2] == 9 * H]
         self.assertEqual(barra, [(9 * H, 0.0, 9 * H, -4 * H)])
         contatos = [l for l in self.forma["linhas"] if l[:2] in ((6 * H, 0.0), (6 * H, -4 * H)) and l[3] != l[1]]
         self.assertEqual(len(contatos), 2)  # K1 e K2 abertos
+        disjuntores = [l for l in self.forma["linhas"] if l[:2] in ((2 * H, 0.0), (2 * H, -4 * H)) and l[3] != l[1]]
+        self.assertEqual(len(disjuntores), 2)
+        # contatores com a meia-lua; o gerador com a senoide (2 arcos)
+        self.assertEqual(len(self.forma["arcos"]), 4)
 
     def test_textos_do_gerador_qta_cabos_e_cargas(self):
         for esperado in ("Rede 380 V", "QTA 320 A", "K1", "K2", "GMG 180 kVA", "144 kW · 380 V",

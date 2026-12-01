@@ -9,6 +9,7 @@ from freecad.Circuits.core import multifilar as desenho_multifilar
 from freecad.Circuits.core import quadro as regras_quadro
 from freecad.Circuits.core.functions.Predial import gerador as regras_gerador
 from freecad.Circuits.core import simbolos
+from freecad.Circuits.core import simbolos_diagrama
 from freecad.Circuits.core import unifilar as desenho
 from freecad.Circuits.services import gerador as servico_gerador
 from freecad.Circuits.services import pavimentos, planilhas
@@ -26,38 +27,34 @@ def add_texto(texto, posicao, angulo, h, grupo):
     grupo.addObject(objeto)
 
 
-def desenhar_dps(doc, posicao, h, grupo):
-    sketch = doc.addObject("Sketcher::SketchObject", "dps")
+def _sketch_de_forma(doc, forma, posicao, grupo, nome):
+    """Sketch com as primitivas de uma forma de ``core.simbolos_diagrama`` (coordenadas relativas a ``posicao``)."""
+    sketch = doc.addObject("Sketcher::SketchObject", nome)
     pintar_sketch(sketch)
     sketch.Placement = App.Placement(posicao, App.Rotation(0, 0, 0))
-
-    def linha(p1, p2):
-        sketch.addGeometry(Part.LineSegment(p1, p2), False)
-
-    linha(App.Vector(0, 0), App.Vector(0, -0.5 * h))
-    # Corpo
-    q1 = App.Vector(-h, -0.5 * h)
-    q2 = App.Vector(h, -0.5 * h)
-    q3 = App.Vector(-h, -4 * h)
-    q4 = App.Vector(h, -4 * h)
-    linha(q1, q2)
-    linha(q1, q3)
-    linha(q2, q4)
-    linha(q3, q4)
-    # Triângulo
-    t1 = App.Vector(-h / 2, -h)
-    t2 = App.Vector(h / 2, -h)
-    t3 = App.Vector(0, -2 * h)
-    linha(t1, t2)
-    linha(t1, t3)
-    linha(t2, t3)
-    # Aterramento
-    linha(App.Vector(0, -4 * h), App.Vector(0, -4.5 * h))
-    linha(App.Vector(-h / 2, -4.5 * h), App.Vector(h / 2, -4.5 * h))
-    linha(App.Vector(-h / 4, -4.75 * h), App.Vector(h / 4, -4.75 * h))
-    linha(App.Vector(-h / 8, -5 * h), App.Vector(h / 8, -5 * h))
-
+    eixo = App.Vector(0, 0, 1)
+    for x1, y1, x2, y2 in simbolos_diagrama.sem_degenerados(forma.get("linhas", ())):
+        sketch.addGeometry(Part.LineSegment(App.Vector(x1, y1, 0), App.Vector(x2, y2, 0)), False)
+    for cx, cy, raio, inicio, fim in forma.get("arcos", ()):
+        circulo = Part.Circle(App.Vector(cx, cy, 0), eixo, raio)
+        sketch.addGeometry(Part.ArcOfCircle(circulo, math.radians(inicio), math.radians(fim)), False)
+    for cx, cy, raio in forma.get("circulos", ()):
+        sketch.addGeometry(Part.Circle(App.Vector(cx, cy, 0), eixo, raio), False)
     grupo.addObject(sketch)
+    return sketch
+
+
+ESCALA_DPS = 1.5  # o DPS da entrada é desenhado nesta escala da altura do texto
+
+
+def desenhar_dps(doc, posicao, h, grupo):
+    """DPS da entrada, da linha até a terra (``core.simbolos_diagrama.dps``)."""
+    return _sketch_de_forma(doc, simbolos_diagrama.dps(0.0, 0.0, ESCALA_DPS * h), posicao, grupo, "dps")
+
+
+X_DISJUNTOR_GERAL = 10.4  # terminal do disjuntor geral, em alturas de texto
+COMPRIMENTO_DISJUNTOR_GERAL = 2.2
+X_MEDIDOR = 1.7  # medidor de energia na linha de entrada
 
 
 def desenhar_quadro(doc, h, grupo, planilha):
@@ -81,7 +78,7 @@ def desenhar_quadro(doc, h, grupo, planilha):
         add_texto(origem, App.Vector(-h * 0.5, 0.5 * h, 0), 90, h, grupo)
         add_texto(f"#{bitola}", App.Vector(5 * h, h, 0), 0, h, grupo)
         add_texto(f"{curva_disjuntor} {corrente_nominal}A", App.Vector(10 * h, 5 * h, 0), 0, h, grupo)
-        add_texto(f"{corrente_cc}kA", App.Vector(13 * h, 3 * h, 0), 0, h, grupo)
+        add_texto(f"{corrente_cc}kA", App.Vector(10 * h, 4 * h, 0), 0, 0.6 * h, grupo)  # embaixo da proteção
         add_texto(f"Material: {material}", App.Vector(0, -2 * h, 0), 0, h, grupo)
         add_texto(f"Potência Instalada:{potencia_instalada} kW", App.Vector(0, -3 * h, 0), 0, h, grupo)
         add_texto(f"Demanda:{potencia_demanda} kW", App.Vector(0, -4 * h, 0), 0, h, grupo)
@@ -96,17 +93,28 @@ def desenhar_quadro(doc, h, grupo, planilha):
             tensao_dps = dados["tensao_DPS"]
             corrente_dps = dados["corrente_DPS"]
             desenhar_dps(doc, App.Vector(15 * h, 5 / 2 * h, 0), h, grupo)
-            add_texto(f"Classe: {classe_dps}", App.Vector(h * 17, 0, 0), 0, h, grupo)
-            add_texto(f"{tensao_dps}V", App.Vector(h * 17, -h, 0), 0, h, grupo)
-            add_texto(f"{corrente_dps}kA", App.Vector(h * 17, -2 * h, 0), 0, h, grupo)
+            # à esquerda do DPS, sem invadir o IDR nem os circuitos (que saem do barramento, à direita)
+            for indice, texto in enumerate((f"DPS classe {classe_dps}", f"{tensao_dps} V", f"{corrente_dps} kA")):
+                add_texto(texto, App.Vector(11.6 * h, (1.6 - 0.65 * indice) * h, 0), 0, 0.45 * h, grupo)
     except Exception as e:
         print(f"Erro ao acessar o valor da planilha do quadro: {e}")
 
-    # Linhas de entrada e saída; com DR geral (IDR), ele interrompe a saída do disjuntor geral
-    for p1, p2 in (
-        (App.Vector(0, 0, 0), App.Vector(0, 5 * h, 0)),
-        (App.Vector(0, 5 / 2 * h, 0), App.Vector(10 * h, 5 / 2 * h, 0)),
-    ):
+    # Linhas de entrada e saída; com medição, o medidor interrompe a entrada; com DR geral (IDR), ele
+    # interrompe a saída do disjuntor geral
+    y = 5 / 2 * h
+    medicao = False
+    try:
+        medicao = tem_medicao(doc, planilhas.ler_quadro(planilha)["origem"])
+    except Exception:
+        pass
+    trechos = [(App.Vector(0, 0, 0), App.Vector(0, 5 * h, 0))]
+    if medicao:
+        medidor = desenhar_medidor(h, grupo, doc)
+        trechos += [(App.Vector(0, y, 0), App.Vector(medidor["inicio"][0], y, 0)),
+                    (App.Vector(medidor["fim"][0], y, 0), App.Vector(X_DISJUNTOR_GERAL * h, y, 0))]
+    else:
+        trechos.append((App.Vector(0, y, 0), App.Vector(X_DISJUNTOR_GERAL * h, y, 0)))
+    for p1, p2 in trechos:
         grupo.addObject(Draft.make_line(p1, p2))
     try:
         idr = regras_quadro.idr_geral(planilhas.ler_quadro(planilha))
@@ -114,27 +122,21 @@ def desenhar_quadro(doc, h, grupo, planilha):
         App.Console.PrintWarning(f"IDR do quadro {planilha.Label} não lido: {e}\n")
         idr = None
     entrada = desenho.entrada_com_idr(h, idr)
-    for x1, y1, x2, y2 in entrada["linhas"]:
-        grupo.addObject(Draft.make_line(App.Vector(x1, y1, 0), App.Vector(x2, y2, 0)))
-    for x, y, texto, altura in entrada["textos"]:
-        add_texto(texto, App.Vector(x, y, 0), 0, altura, grupo)
+    _sketch_de_forma(doc, entrada, App.Vector(0, 0, 0), grupo, "Entrada")
+    for x, y_texto, texto, altura in entrada["textos"]:
+        add_texto(texto, App.Vector(x, y_texto, 0), 0, altura, grupo)
 
-    # Terminais e arco do disjuntor
-    pl = App.Placement()
-    pl.Base = App.Vector(10 * h, 5 / 2 * h, 0)
-    grupo.addObject(Draft.make_circle(radius=h / 10, placement=pl, face=True, support=None))
-    pl.Base = App.Vector(13 * h, 5 / 2 * h, 0)
-    grupo.addObject(Draft.make_circle(radius=h / 10, placement=pl, face=True, support=None))
-    pl.Base = App.Vector(11.5 * h, 5 / 2 * h, 0)
-    grupo.addObject(Draft.make_circle(radius=1.5 * h, placement=pl, startangle=0, endangle=180))
+    # Disjuntor geral: contato aberto com o × (NBR 12523), do fim da entrada à saída (X_SAIDA_GERAL)
+    disjuntor = simbolos_diagrama.disjuntor(X_DISJUNTOR_GERAL * h, y, COMPRIMENTO_DISJUNTOR_GERAL * h)
+    disjuntor["linhas"].append((disjuntor["fim"][0], y, desenho.X_SAIDA_GERAL * h, y))
+    _sketch_de_forma(doc, disjuntor, App.Vector(0, 0, 0), grupo, "Disjuntor_geral")
 
     dados = planilhas.ler_quadro(planilha)
     neutro = dados["neutro"] == "True"
     terra = dados["terra"] == "True"
-    desenhar_cabo_unifilar(doc, numero_fases, terra, neutro, h, App.Vector(5 * h, 2 * h, 0), grupo)
-
-    fator = {1: 0, 2: -0.25, 3: -0.5}.get(numero_fases, 1)
-    desenhar_cabo_unifilar(doc, numero_fases, False, False, h, App.Vector(11 * h + fator * h, 3.5 * h, 0), grupo)
+    desenhar_cabo_unifilar(doc, numero_fases, terra, neutro, h, App.Vector(5 * h, y, 0), grupo)
+    # polos do disjuntor geral: um traço por fase na saída dele
+    desenhar_cabo_unifilar(doc, numero_fases, False, False, h, App.Vector(13.4 * h, y, 0), grupo)
 
 
 def tem_medicao(doc, origem):
@@ -156,13 +158,21 @@ def tem_medicao(doc, origem):
     return False
 
 
-def desenhar_medidor(h, grupo):
-    """Medidor de energia na entrada do quadro: círculo com 'kWh' sobre a linha de entrada."""
-    pl = App.Placement()
-    pl.Base = App.Vector(2.5 * h, 5 / 2 * h, 0)
-    grupo.addObject(Draft.make_circle(radius=0.9 * h, placement=pl, face=False, support=None))
-    add_texto("kWh", App.Vector(1.9 * h, 2.3 * h, 0), 0, 0.45 * h, grupo)
-    add_texto("Medição", App.Vector(1.4 * h, 3.6 * h, 0), 0, 0.5 * h, grupo)
+def desenhar_medidor(h, grupo, doc=None):
+    """Medidor de energia em série na linha de entrada: retângulo com 'kWh' (instrumento integrador).
+
+    Returns:
+        A forma (``core.simbolos_diagrama.medidor``), com ``inicio`` e ``fim`` na linha.
+    """
+    y = 5 / 2 * h
+    forma = simbolos_diagrama.medidor(X_MEDIDOR * h, y, h)
+    doc = doc or App.ActiveDocument
+    _sketch_de_forma(doc, forma, App.Vector(0, 0, 0), grupo, "Medidor")
+    x, yt = forma["textos"]["kwh"]
+    add_texto("kWh", App.Vector(x, yt, 0), 0, 0.45 * h, grupo)
+    x, yt = forma["textos"]["titulo"]
+    add_texto("Medição", App.Vector(x, yt, 0), 0, 0.5 * h, grupo)
+    return forma
 
 
 def desenhar_barramentos(h, grupo, dados, circuitos):
@@ -190,7 +200,7 @@ def _sketch_da_forma(doc, forma, posicao, grupo, nome="Circuito"):
     pintar_sketch(sketch)
     sketch.Placement = App.Placement(posicao, App.Rotation(0, 0, 0))
     eixo = App.Vector(0, 0, 1)
-    for x1, y1, x2, y2 in forma["linhas"]:
+    for x1, y1, x2, y2 in simbolos_diagrama.sem_degenerados(forma["linhas"]):
         sketch.addGeometry(Part.LineSegment(App.Vector(x1, y1, 0), App.Vector(x2, y2, 0)), False)
     for cx, cy, raio, inicio, fim in forma["arcos"]:
         circulo = Part.Circle(App.Vector(cx, cy, 0), eixo, raio)
@@ -323,9 +333,7 @@ def gerar_diagramas(doc, quadros, h=ALTURA_PADRAO):
 
         try:
             dados = planilhas.ler_quadro(quadro)
-            if tem_medicao(doc, dados["origem"]):
-                desenhar_medidor(h, grupo)
-            desenhar_barramentos(h, grupo, dados, circuitos)
+            desenhar_barramentos(h, grupo, dados, circuitos)  # o medidor entra com a linha de entrada
         except Exception as e:
             App.Console.PrintWarning(f"Não foi possível desenhar os componentes do quadro {quadro.Label}: {e}\n")
 
@@ -344,7 +352,7 @@ def _desenhar_forma(doc, forma, grupo, nome):
     sketch = doc.addObject("Sketcher::SketchObject", nome)
     pintar_sketch(sketch)
     eixo = App.Vector(0, 0, 1)
-    for x1, y1, x2, y2 in forma["linhas"]:
+    for x1, y1, x2, y2 in simbolos_diagrama.sem_degenerados(forma["linhas"]):
         sketch.addGeometry(Part.LineSegment(App.Vector(x1, y1, 0), App.Vector(x2, y2, 0)), False)
     for cx, cy, raio, inicio, fim in forma["arcos"]:
         circulo = Part.Circle(App.Vector(cx, cy, 0), eixo, raio)

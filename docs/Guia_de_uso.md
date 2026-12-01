@@ -271,6 +271,7 @@ O IDR aparece na entrada, depois do disjuntor geral e do DPS, com a especificaç
 - **Diagramas ▾ > Multifilar** desenha cada condutor separado, com os barramentos R, S, T, N e PE na vertical.
 - Depois de mudar a planilha de circuitos, gere o diagrama de novo: ele é recriado no mesmo lugar.
 - Os diagramas ficam na pasta do quadro (*Térreo > Quadros e medição*).
+- Os símbolos seguem a ABNT (NBR 12523 e a série NBR 12519 a 12523, a mesma da IEC 60617): disjuntor com `×`, DR com o toroide, DPS com a seta até a terra, medidor `kWh` e os condutores com os traços da planta (NBR 5444). Gere a **Legenda** depois dos diagramas para ela trazer esses símbolos.
 
 ## 10. Cálculos
 

@@ -162,14 +162,23 @@ class TestDesenhoDaFiacao(unittest.TestCase):
         self.assertEqual(lista_de_condutores(""), [])
 
     def test_tracos_iguais_e_marcas(self):
+        import math
         from freecad.Circuits.core.simbologia import fiacao
         d = fiacao(["F", "N", "R", "T"], 100.0)
         base, *resto = d["linhas"]
         self.assertEqual(base, (0.0, 0.0, 250.0, 0.0))
-        tracos = [l for l in resto if l[0] == l[2]]
+        # um traço oblíquo de 100 por condutor, cruzando a linha no meio (NBR 5444, como nos diagramas)
+        tracos = [l for l in resto if abs(math.hypot(l[2] - l[0], l[3] - l[1]) - 100.0) < 1e-6]
         self.assertEqual(len(tracos), 4)
-        self.assertTrue(all((l[1], l[3]) == (-50.0, 50.0) for l in tracos))  # todos do mesmo tamanho, cruzando
-        self.assertEqual(d["circulos"], [(100.0, 60.0, 10.0)])  # neutro: bolinha
-        self.assertIn((150.0, 50.0, 170.0, 30.0), resto)       # retorno: bandeirinha
-        self.assertIn((180.0, 50.0, 220.0, 50.0), resto)       # terra: barra
+        self.assertEqual([round((l[0] + l[2]) / 2, 6) for l in tracos], [50.0, 100.0, 150.0, 200.0])
+        self.assertTrue(all(abs((l[1] + l[3]) / 2) < 1e-9 and l[3] > l[1] for l in tracos))
+        self.assertTrue(all(abs(math.degrees(math.atan2(l[3] - l[1], l[2] - l[0])) - 60.0) < 1e-6 for l in tracos))
+        topo_n = (100.0 + 50.0 * math.cos(math.radians(60)), 50.0 * math.sin(math.radians(60)))
+        (cx, cy, r), = d["circulos"]  # neutro: bolinha na ponta de cima
+        self.assertAlmostEqual(r, 10.0)
+        self.assertAlmostEqual(math.hypot(cx - topo_n[0], cy - topo_n[1]), 10.0)
+        marcas = [l for l in resto if l not in tracos]
+        self.assertEqual(len(marcas), 2)  # retorno (bandeirinha) e terra (barra)
+        barra = next(l for l in marcas if abs(math.hypot(l[2] - l[0], l[3] - l[1]) - 40.0) < 1e-6)
+        self.assertAlmostEqual((barra[0] + barra[2]) / 2, 200.0 + 50.0 * math.cos(math.radians(60)))
         self.assertEqual(fiacao([], 100.0), {"linhas": [], "circulos": []})
