@@ -84,9 +84,14 @@ def _pavimento_de(doc, origem):
     return pavimentos.pavimento_do_objeto(doc, origem) or pavimentos.pavimento_para_insercao(doc)
 
 
-def criar_ambiente(doc, origem, pontos, nome=None, pavimento=None):
-    """Polilinha fechada do ambiente, no piso do pavimento, substituindo a que já existia para a origem."""
-    for antigo in [o for o in listar_ambientes(doc) if getattr(o, "ambiente_de", "") == origem.Name]:
+def criar_ambiente(doc, origem, pontos, nome=None, pavimento=None, chave=None):
+    """Polilinha fechada do ambiente, no piso do pavimento, substituindo a que já existia para a origem.
+
+    Sem ``origem`` (ambiente pelas paredes, ``services.ambientes_paredes``), ``chave`` vai para
+    ``ambiente_de`` e ``pavimento`` e ``nome`` são obrigatórios.
+    """
+    chave = chave or origem.Name
+    for antigo in [o for o in listar_ambientes(doc) if getattr(o, "ambiente_de", "") == chave]:
         doc.removeObject(antigo.Name)
     pavimento = pavimento or _pavimento_de(doc, origem)
     z = pavimentos.elevacao(pavimento) if pavimento is not None else 0.0
@@ -100,7 +105,7 @@ def criar_ambiente(doc, origem, pontos, nome=None, pavimento=None):
     _propriedade(polilinha, "App::PropertyFloat", "AreaAmbiente", "Área [m²]", round(regras.area_m2(pontos), 2))
     _propriedade(polilinha, "App::PropertyFloat", "PerimetroAmbiente", "Perímetro [m]",
                  round(regras.perimetro_m(pontos), 2))
-    _propriedade(polilinha, "App::PropertyString", "ambiente_de", "Espaço ou forma que gerou o ambiente", origem.Name)
+    _propriedade(polilinha, "App::PropertyString", "ambiente_de", "Espaço ou forma que gerou o ambiente", chave)
     try:
         polilinha.ViewObject.LineColor = (0.2, 0.5, 0.2)
         polilinha.ViewObject.DrawStyle = "Dashdot"

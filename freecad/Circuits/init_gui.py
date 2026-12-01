@@ -89,7 +89,7 @@ PROJECT_TOOLS = [
     "AjustarCotas",
     "ImportQET",
 ]
-ROOM_TOOLS = ["GerarAmbientes", "PontosAutomaticos"]
+ROOM_TOOLS = ["AmbientesNasParedes", "SeparadorAmbiente", "GerarAmbientes", "PontosAutomaticos"]
 OUTLET_TOOLS = ["Ponto_tomada_baixa", "Ponto_tomada_media", "Ponto_tomada_alta", "Ponto_tomada_piso"]
 POWER_TOOLS = ["Ponto_chuveiro", "Ponto_ar_condicionado", "Ponto_ventilador", "Ponto_ponto_forca", "Ponto_campainha"]
 LIGHTING_TOOLS = [
@@ -163,7 +163,7 @@ EXTRA_TOOLS = [
 # Os IDs ficam gravados nas barras personalizadas dos usuários: não mude os que já existem.
 GROUPS = {
     "Grupo_Projeto": ("Projeto", "Novo projeto, parâmetros, pavimentos e níveis do BIM, cotas e importação do QElectroTech", PROJECT_TOOLS),
-    "Grupo_Ambientes": ("Ambientes", "Ambientes a partir da arquitetura e pontos automáticos pela NBR 5410", ROOM_TOOLS),
+    "Grupo_Ambientes": ("Ambientes", "Ambientes nas paredes (como o Room do Revit), separador, ambientes dos espaços e pontos automáticos pela NBR 5410", ROOM_TOOLS),
     "Grupo_Tomadas": ("Tomadas", "Tomadas baixa, média, alta e de piso", OUTLET_TOOLS),
     "Grupo_Energia": ("Energia", "Chuveiro, ar-condicionado, ventilador, ponto de força e campainha", POWER_TOOLS),
     "Grupo_Iluminacao": ("Iluminação", "Luz de teto, arandela, tubular, embutida, de emergência e o luminotécnico", LIGHTING_TOOLS),

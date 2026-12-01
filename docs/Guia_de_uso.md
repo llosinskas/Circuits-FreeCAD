@@ -108,7 +108,8 @@ Cada ponto já vem com potência, tensão, ligação (F+N, F+F, 3F) e altura de 
 
 ### Automaticamente, por ambiente
 
-1. **Ambientes ▾ > Ambientes** transforma cada espaço do BIM (ou cada retângulo/polilinha fechada selecionada) em um ambiente com nome, tipo, área e perímetro.
+1. Crie os ambientes. Com as paredes desenhadas pela bancada BIM, o jeito mais rápido é **Ambientes ▾ > Ambiente nas paredes**, como o Room do Revit: passe o mouse dentro de um cômodo (o contorno fica verde), escolha o nome no painel e clique; ou use **Todos os ambientes fechados**. Cada ambiente ganha uma etiqueta com nome e área. Onde não há parede (sala e cozinha integradas), desenhe uma linha de parede a parede e use **Separador de ambiente** antes. Mudou as paredes? Clique de novo no ambiente para atualizar o contorno e a área.
+   - Outra forma: **Ambientes ▾ > Ambientes** transforma cada espaço do BIM (ou cada retângulo/polilinha fechada selecionada) em um ambiente com nome, tipo, área e perímetro; sem espaços nem seleção, cria pelos contornos das paredes.
 2. **Ambientes ▾ > Pontos automáticos** mostra uma prévia por ambiente com as tomadas pela NBR 5410 (9.5.2), as luminárias pelo luminotécnico (com espaçamento mínimo: um ambiente pequeno fica com uma luminária, e a prévia diz quantos lúmens ela precisa ter), o interruptor ao lado da porta (a 15 cm do batente, fora do vão) e, se você pedir, chuveiro e ar-condicionado. Responda as perguntas do lado (porta, pia, chuveiro, ar-condicionado, lâmpada) e confirme.
 
 Os pontos automáticos saem **sem circuito**: o passo seguinte é definir os circuitos.

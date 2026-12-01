@@ -105,6 +105,17 @@ Para símbolos já colocados, selecione-os e use **Alinhar**, **Distribuir** ou 
 
 ### Ambientes e pontos automáticos
 
+**Ambientes pelas paredes (como o Room do Revit).** **Ambientes ▾ > Ambiente nas paredes** reconhece o espaço interno cercado pelas paredes da bancada BIM no pavimento ativo:
+
+- passe o mouse dentro de um cômodo: o contorno dele aparece em verde;
+- escolha o nome no painel lateral (Sala, Cozinha, Dormitório...) e clique: o ambiente é criado com uma etiqueta de nome e área; um nome repetido ganha número (Dormitório 2);
+- **Todos os ambientes fechados**, no painel, cria todos de uma vez;
+- portas e janelas não abrem o ambiente (a bancada usa a planta das paredes sem os vãos); pilares no meio descontam a área e a etiqueta foge deles;
+- onde não há parede (sala e cozinha integradas, varanda aberta), desenhe uma linha de parede a parede e use **Separador de ambiente**;
+- depois de mudar as paredes, clique de novo no ambiente (ou use *Todos*): o contorno, a área e a etiqueta se atualizam, e o nome, o tipo e os pontos ligados a ele ficam. Se dois ambientes passarem a ficar na mesma região (a parede ou o separador entre eles sumiu), nada muda e a bancada avisa.
+
+Sem espaços do BIM e sem seleção, **Ambientes** faz o mesmo que *Todos*.
+
 1. **Ambientes ▾ > Ambientes** transforma em polilinha cada espaço da bancada BIM (**Arquitetura > Espaço**) ou, com uma seleção, cada retângulo, polilinha ou face fechada selecionada. A polilinha vai para a pasta *Ambientes* do pavimento, com nome, tipo (sugerido pelo nome: "Cozinha 01" vira Cozinha, "WC" vira Banheiro), área e perímetro. Se o tipo vier errado, corrija na propriedade *TipoAmbiente*.
 2. **Ambientes ▾ > Pontos automáticos** mostra antes uma prévia por ambiente, com o tipo (que dá para trocar ali), portas, tomadas, potências, iluminação e equipamentos, e só gera os pontos se você confirmar. Ao lado da tabela, para o ambiente selecionado, ele pergunta:
    - **Porta:** as portas do projeto (BIM), a parede dela (com a posição em % da parede) ou "Sem porta". As paredes aparecem pelo lado na planta, por exemplo *Parede 2 – da direita, 3,00 m*.

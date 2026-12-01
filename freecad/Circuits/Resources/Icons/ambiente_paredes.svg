@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- Ambiente nas paredes: paredes grossas com a região interna destacada e o cursor clicando dentro -->
+  <path d="M4 8H60V56H4Z" fill="none" stroke="#ffffff" stroke-width="10" stroke-opacity="0.85"/>
+  <path d="M4 8H60V56H4Z" fill="none" stroke="#5f6368" stroke-width="6"/>
+  <rect x="10" y="14" width="44" height="36" fill="#188038" fill-opacity="0.25" stroke="#188038" stroke-width="2.5" stroke-dasharray="6 3"/>
+  <path d="M30 26L30 46L35 41L39 50L43 48L39 39L46 39Z" fill="#ffffff" stroke="#202124" stroke-width="2" stroke-linejoin="round"/>
+</svg>

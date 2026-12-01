@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- Separador de ambiente: dois ambientes na mesma planta, divididos por uma linha tracejada sem parede -->
+  <path d="M4 8H60V56H4Z" fill="none" stroke="#ffffff" stroke-width="10" stroke-opacity="0.85"/>
+  <path d="M4 8H60V56H4Z" fill="none" stroke="#5f6368" stroke-width="6"/>
+  <path d="M32 11V53" stroke="#ffffff" stroke-width="7" stroke-opacity="0.85"/>
+  <path d="M32 11V53" stroke="#188038" stroke-width="3.5" stroke-dasharray="6 4"/>
+  <path d="M14 24H24M14 30H21M40 24H50M40 30H47" stroke="#5f6368" stroke-width="3" stroke-linecap="round"/>
+</svg>
