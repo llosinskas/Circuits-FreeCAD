@@ -124,8 +124,8 @@ Para símbolos já colocados, selecione-os e use **Alinhar**, **Distribuir** ou 
 | Demais | 1 até 6 m²; acima, 1 a cada 5 m | 100 VA |
 
 - **Tomadas:** espaçadas pelo perímetro, fora das portas, a pelo menos 30 cm dos cantos e do interruptor, viradas para dentro.
-- **Interruptor:** a 15 cm do batente da porta (as portas são as do BIM). Sem porta, fica no primeiro canto e a prévia avisa.
-- **Luminárias:** sempre pelo luminotécnico (método dos lúmens), com a iluminância mantida do tipo (sala e dormitório 150 lx, cozinha, área de serviço e banheiro 200 lx, escritório 500 lx no plano de 0,75 m; corredor e varanda 100 lx e garagem 75 lx no piso), numa malha dentro do ambiente (também em L) com espaçamento de no máximo 1,5 × a altura útil. Cada ponto entra no circuito com o maior entre a potência da lâmpada e a parte dele na carga mínima da NBR 5410 (100 VA até 6 m² e mais 60 VA a cada 4 m² inteiros). Todas saem ligadas ao interruptor pela mesma letra.
+- **Interruptor:** ao lado da porta, a 15 cm do batente e fora do vão, do lado com mais parede livre (o da fechadura, quando a porta está junto de um canto). As portas são as do BIM, lidas pela posição real (a porta pré-definida do BIM guarda a posição no esboço, e antes o interruptor podia cair no meio dela). Sem porta, fica no primeiro canto e a prévia avisa.
+- **Luminárias:** sempre pelo luminotécnico (método dos lúmens), com a iluminância mantida do tipo (sala e dormitório 150 lx, cozinha, área de serviço e banheiro 200 lx, escritório 500 lx no plano de 0,75 m; corredor e varanda 100 lx e garagem 75 lx no piso), numa malha dentro do ambiente (também em L) com espaçamento de no máximo 1,5 × e no mínimo 1 × a altura útil. O mínimo evita encher um ambiente pequeno de luminárias fracas: banheiro e quarto pequenos ficam com uma, e a prévia diz o fluxo que cada luminária precisa ter para a iluminância (por exemplo, "use luminárias de cerca de 3000 lm"). Cada ponto entra no circuito com o maior entre a potência da lâmpada e a parte dele na carga mínima da NBR 5410 (100 VA até 6 m² e mais 60 VA a cada 4 m² inteiros). Todas saem ligadas ao interruptor pela mesma letra.
 - Os pontos saem **sem circuito**: use **Circuitos ▾ > Definir circuito**. Repetir o comando no mesmo ambiente substitui os pontos gerados antes por ele; os que você inseriu à mão ficam.
 
 ### Prumadas verticais: energia, dados, interfone e emergência
@@ -310,6 +310,18 @@ Os fios são contados pelo caminho mais curto na rede, do quadro até os pontos 
 - verticais e 30 cm de folga em cada caixa.
 
 O botão **Fiação** desenha na planta os traços de fase, neutro e terra ao lado de cada ponto.
+
+### Fiação automática
+
+**Fios e rotas ▾ > Fiação automática** traça os eletrodutos do quadro de distribuição a todos os pontos do pavimento (o dos símbolos selecionados ou, sem seleção, todos):
+
+- uma árvore de menor comprimento a partir do quadro, de caixa a caixa, em linha reta;
+- pelo teto entre o quadro, as luzes e as caixas de passagem, descendo para interruptores e tomadas;
+- as tomadas baixas ligadas entre si pelo piso;
+- cada interruptor sai de uma luz que ele comanda (mesma letra);
+- os eletrodutos que você desenhou ficam e são usados (as caixas que já estão neles não ganham outro).
+
+Depois ela cria as caixas de passagem nas derivações, aumenta o diâmetro pela taxa de ocupação, escreve o `Ø` e os fios de cada trecho (`C1 #1,5 F+R`). Cada caixa vai para o quadro dela (propriedade *Quadro*) ou para o mais perto. Repetir o botão refaz só os eletrodutos da fiação automática; para mudar um caminho, edite ou apague o eletroduto (ou desenhe o seu, que é mantido). Defina os circuitos antes, para os fios aparecerem.
 
 ### Rota dos cabos e diâmetro dos eletrodutos
 
@@ -533,7 +545,7 @@ Os botões com seta (▾) abrem uma lista; o botão mostra o último item usado.
 | Barra | Botões |
 |---|---|
 | Planta elétrica | Projeto ▾, Ambientes ▾, Tomadas ▾, Energia ▾, Iluminação ▾, Comandos ▾, Circuitos ▾, Aterramento ▾ |
-| Infraestrutura | Eletrodutos ▾, Eletrocalhas ▾, Verticais ▾ (subidas, descidas e prumadas), Fios e rotas ▾ (fiação, fios por trecho, rota, ocupação) |
+| Infraestrutura | Eletrodutos ▾, Eletrocalhas ▾, Verticais ▾ (subidas, descidas e prumadas), Fios e rotas ▾ (fiação automática, fiação, fios por trecho, rota, ocupação) |
 | Quadros e documentos | Quadros ▾, Medição ▾, Dados do quadro ▾ (planilhas, fases, quadro de cargas, componentes), Montar circuitos, Diagramas ▾, Cálculos ▾, Documentos ▾, Folhas ▾ |
 | Modelo e biblioteca | Modelo 3D ▾, BIM e IFC ▾, Biblioteca ▾, Apoiar |
 

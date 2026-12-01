@@ -46,6 +46,22 @@ class TestPosicoes(unittest.TestCase):
         self.assertAlmostEqual(i["angulo"], 90.0)  # +y: para dentro da sala
         self.assertEqual((r["portas"], r["avisos"]), (1, []))
 
+    def test_interruptor_do_lado_livre_da_porta_junto_do_canto(self):
+        # porta encostada no canto direito da parede de baixo: o interruptor vai para a esquerda, fora do vão
+        r = a.posicoes(SALA_4X3, "Sala", portas=[(3500, 0, 800)])
+        i = r["interruptor"]
+        self.assertAlmostEqual(i["y"], 0.0)
+        self.assertAlmostEqual(i["x"], 3500 - 400 - a.DISTANCIA_INTERRUPTOR_MM)
+        # e no canto esquerdo, para a direita
+        i = a.posicoes(SALA_4X3, "Sala", portas=[(500, 0, 800)])["interruptor"]
+        self.assertAlmostEqual(i["x"], 500 + 400 + a.DISTANCIA_INTERRUPTOR_MM)
+
+    def test_interruptor_nunca_no_vao_da_porta(self):
+        for x in range(500, 3600, 250):
+            i = a.posicoes(SALA_4X3, "Sala", portas=[(x, 0, 800)])["interruptor"]
+            if abs(i["y"]) < 1e-6:
+                self.assertGreaterEqual(abs(i["x"] - x), 400 + a.DISTANCIA_INTERRUPTOR_MM - 1e-6)
+
     def test_tomadas_pelo_perimetro_fora_da_porta_do_interruptor_e_dos_cantos(self):
         r = a.posicoes(SALA_4X3, "Sala", portas=[(2000, 0, 800)])
         self.assertEqual(len(r["tomadas"]), 3)
@@ -147,19 +163,49 @@ class TestLuminotecnicoNoAmbiente(unittest.TestCase):
     def test_sala_4x3_pelo_metodo_dos_lumens(self):
         r = a.posicoes(SALA_4X3, "Sala", opcoes={"porta": 0, "luminotecnico": LUMINARIA_12W})
         calc = r["luminotecnico"]
-        # K = 2 x 12 / (1,95 x 14) = 0,88 -> U = 0,41; N = 150 x 12 / (1000 x 0,41 x 0,8) = 5,5 -> 6
+        # K = 2 x 12 / (1,95 x 14) = 0,88 -> U = 0,41; N = 150 x 12 / (1000 x 0,41 x 0,8) = 5,5 -> 6, mas o
+        # espaçamento mínimo (1 x Hu = 1,95 m) só deixa 2 x 1 numa sala de 4 x 3 m
         self.assertAlmostEqual(calc["indice_local"], 24 / (1.95 * 14))
+        self.assertGreater(calc["quantidade_calculada"], 5)
+        self.assertEqual((calc["nx"], calc["ny"], calc["quantidade"]), (2, 1, 2))
         self.assertEqual(calc["quantidade"], len(r["luzes"]))
-        self.assertGreaterEqual(calc["quantidade"], math.ceil(calc["quantidade_calculada"]))
-        self.assertGreaterEqual(calc["iluminancia_resultante"], 150)
-        # 160 VA da NBR divididos pelos pontos dão menos que 12 W? Não: 160 / 6 = 27 VA por ponto.
-        self.assertEqual(r["luzes"][0]["potencia"], math.ceil(160 / calc["quantidade"]))
+        self.assertTrue(calc["limitado"])
+        self.assertGreaterEqual(min(calc["espacamento_x"], calc["espacamento_y"]), calc["espacamento_minimo"])
+        # com o fluxo pedido, as 2 luminárias dão os 150 lx
+        self.assertAlmostEqual(calc["fluxo_necessario"] * 2 * calc["fator_utilizacao"] * 0.8 / 12, 150)
+        self.assertEqual(calc["fluxo_sugerido"], math.ceil(calc["fluxo_necessario"] / 100) * 100)
+        self.assertEqual(r["avisos"], [])  # limitado de propósito: sem aviso
+        # 160 VA da NBR divididos pelos 2 pontos: 80 VA por ponto
+        self.assertEqual(r["luzes"][0]["potencia"], 80)
         self.assertGreaterEqual(sum(l["potencia"] for l in r["luzes"]), 160)
         self.assertTrue(all(a.dentro((l["x"], l["y"]), SALA_4X3) for l in r["luzes"]))
 
+    def test_ambiente_pequeno_fica_com_uma_luminaria(self):
+        for pontos, tipo in (([(0, 0), (1600, 0), (1600, 2400), (0, 2400)], "Banheiro"),
+                             ([(0, 0), (3000, 0), (3000, 3000), (0, 3000)], "Dormitório")):
+            calc = a.luminarias(pontos, tipo, 1000, 12)
+            self.assertGreater(calc["quantidade_calculada"], 2)  # o método dos lúmens pedia 3 ou mais
+            self.assertEqual(calc["quantidade"], 1)
+            self.assertEqual(calc["posicoes"], [(800.0, 1200.0)] if tipo == "Banheiro" else [(1500.0, 1500.0)])
+            self.assertAlmostEqual(calc["fluxo_necessario"], 1000 * calc["quantidade_calculada"])
+
+    def test_sem_espacamento_minimo_volta_ao_metodo_dos_lumens(self):
+        calc = a.luminarias(SALA_4X3, "Sala", 1000, 12, espacamento_minimo_fator=0)
+        self.assertEqual(calc["quantidade"], 6)
+        self.assertFalse(calc["limitado"])
+        self.assertGreaterEqual(calc["iluminancia_resultante"], 150)
+
+    def test_ambiente_grande_nao_e_limitado(self):
+        galpao = [(0, 0), (12000, 0), (12000, 8000), (0, 8000)]
+        calc = a.luminarias(galpao, "Sala", 3600, 40)
+        self.assertFalse(calc["limitado"])
+        self.assertGreaterEqual(calc["iluminancia_resultante"], 150)
+
     def test_potencia_da_luminaria_quando_passa_da_norma(self):
-        r = a.posicoes(SALA_4X3, "Sala", opcoes={"luminotecnico": {"fluxo": 3600.0, "potencia": 40.0}})
-        self.assertTrue(all(l["potencia"] == 40.0 for l in r["luzes"]))
+        galpao = [(0, 0), (12000, 0), (12000, 8000), (0, 8000)]  # 96 m²: 1300 VA da NBR em muitos pontos
+        r = a.posicoes(galpao, "Escritório", opcoes={"luminotecnico": {"fluxo": 3600.0, "potencia": 100.0}})
+        self.assertGreater(len(r["luzes"]), 13)
+        self.assertTrue(all(l["potencia"] == 100.0 for l in r["luzes"]))
 
     def test_iluminancia_e_plano_pelo_tipo(self):
         corredor = [(0, 0), (8000, 0), (8000, 1200), (0, 1200)]
@@ -171,17 +217,20 @@ class TestLuminotecnicoNoAmbiente(unittest.TestCase):
 
     def test_ambiente_em_l_so_com_luminarias_dentro(self):
         l = [(0, 0), (6000, 0), (6000, 3000), (3000, 3000), (3000, 6000), (0, 6000)]
-        r = a.luminarias(l, "Sala", 1000, 12)
+        r = a.luminarias(l, "Sala", 1000, 12, espacamento_minimo_fator=0)
         self.assertTrue(all(a.dentro(p, l) for p in r["posicoes"]))
         self.assertGreaterEqual(r["quantidade"], math.ceil(r["quantidade_calculada"]))
         self.assertGreaterEqual(r["iluminancia_resultante"], 150)
+        r = a.luminarias(l, "Sala", 1000, 12)  # com o espaçamento mínimo: 3 x 3 no retângulo, 5 dentro do L
+        self.assertTrue(all(a.dentro(p, l) for p in r["posicoes"]))
+        self.assertEqual((r["nx"], r["ny"], r["quantidade"]), (3, 3, 5))
 
     def test_luminotecnico_e_o_padrao(self):
         r = a.posicoes(SALA_4X3, "Sala")
         self.assertIsNotNone(r["luminotecnico"])
         self.assertEqual(r["luminotecnico"]["fluxo_luminaria"], a.LUMINOTECNICO_PADRAO["fluxo"])
         self.assertEqual(len(r["luzes"]), r["luminotecnico"]["quantidade"])
-        self.assertGreaterEqual(r["luminotecnico"]["iluminancia_resultante"], 150)
+        self.assertEqual(r["luminotecnico"]["quantidade"], 2)
         # a lâmpada escolhida sem o pé-direito usa o pé-direito padrão
         r = a.posicoes(SALA_4X3, "Sala", opcoes={"luminotecnico": {"fluxo": 3600.0, "potencia": 40.0}})
         self.assertAlmostEqual(r["luminotecnico"]["altura_util"], 1.95)

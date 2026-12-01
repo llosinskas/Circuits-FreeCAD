@@ -60,6 +60,22 @@ class TestAmbientesNoDocumento(unittest.TestCase):
         doc = types.SimpleNamespace(Objects=[porta, Objeto(Name="Wall", IfcType="Wall")])
         self.assertEqual(self.s.portas(doc), [(1400.0, 0, 800.0)])
 
+    def test_porta_pre_definida_pela_forma(self):
+        # a porta pré-definida do BIM deixa o Placement na origem e guarda a posição no esboço base:
+        # o meio vem da caixa envolvente da forma
+        caixa = types.SimpleNamespace(XMin=2600.0, XMax=3400.0, YMin=-100.0, YMax=100.0, isValid=lambda: True)
+        forma = types.SimpleNamespace(isNull=lambda: False, BoundBox=caixa)
+        origem = types.SimpleNamespace(multVec=lambda v: Vetor(v.x, v.y, v.z))
+        porta = Objeto(Name="Door", IfcType="Door", Width=800.0, Shape=forma, Placement=origem)
+        self.assertEqual(self.s.portas(types.SimpleNamespace(Objects=[porta])), [(3000.0, 0.0, 800.0)])
+
+    def test_porta_sem_forma_compoe_o_placement_do_esboco(self):
+        esboco = types.SimpleNamespace(Placement="esboco")
+        composto = types.SimpleNamespace(multVec=lambda v: Vetor(5000 + v.x, 200, 0))
+        colocacao = types.SimpleNamespace(multiply=lambda outro: composto if outro == "esboco" else None)
+        porta = Objeto(Name="Door", IfcType="Door", Width=900.0, Placement=colocacao, Base=esboco)
+        self.assertEqual(self.s.portas(types.SimpleNamespace(Objects=[porta])), [(5450.0, 200, 900.0)])
+
     def test_gerar_pontos_cria_tomadas_luz_e_interruptor_ligados(self):
         ambiente = Objeto(Name="Wire", TipoAmbiente="Sala",
                           Points=[Vetor(0, 0), Vetor(4000, 0), Vetor(4000, 3000), Vetor(0, 3000)],
@@ -123,7 +139,7 @@ class TestAmbientesNoDocumento(unittest.TestCase):
             resultado = self.s.gerar_pontos(doc, ambiente, "Banheiro", opcoes)
         luzes = [o for o in criados if o.Simbolo == "luz_teto"]
         self.assertEqual(len(luzes), resultado["luminotecnico"]["quantidade"])
-        self.assertGreater(len(luzes), 1)
+        self.assertEqual(len(luzes), 1)  # banheiro de 3 m²: um ponto de luz (espaçamento mínimo)
         self.assertEqual({o.Comando for o in luzes}, {"a"})
         self.assertEqual([o.Simbolo for o in criados if o.Simbolo in ("chuveiro", "tomada_media")],
                          ["tomada_media", "chuveiro"])

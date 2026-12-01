@@ -261,6 +261,12 @@ class PontosAutoDialog(QtWidgets.QDialog):
                 f"{_numero(calculo['espacamento_maximo'], 2)} m. Cada ponto entra com "
                 f"{calculo['potencia_ponto']:.0f} VA (o maior entre a luminária e a parte dela nos "
                 f"{calculo['carga_nbr']:.0f} VA da NBR 5410).")
+            if calculo.get("limitado"):
+                texto.append(
+                    f"O ambiente comporta {calculo['quantidade']} ponto(s) de luz com o espaçamento mínimo de "
+                    f"{_numero(calculo['espacamento_minimo'], 2)} m (o cálculo pedia "
+                    f"{_numero(calculo['quantidade_calculada'], 1)}): para os {calculo['iluminancia']:.0f} lx, "
+                    f"use luminárias de cerca de {calculo['fluxo_sugerido']:.0f} lm cada.")
         self.resumo.setText("\n\n".join(texto))
 
     def _atualizar_todas(self):

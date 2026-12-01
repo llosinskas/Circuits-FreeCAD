@@ -518,7 +518,14 @@ def scenario_extras(doc):
     insert = module("commands.insert_component")
     messages = []
     QtWidgets.QMessageBox.information = staticmethod(lambda *a, **k: messages.append(a[2]))
-    attempt("avisos_em_breve", lambda: insert.Wire().Activated())  # a bandeja já existe (commands.bandejas)
+    perguntar_original = insert.perguntar
+    insert.perguntar = lambda titulo, texto: True  # a fiação automática pergunta antes de traçar
+    try:
+        Gui.Selection.clearSelection()
+        attempt("fiacao_automatica", lambda: (insert.Wire().Activated(), sorted(
+            (o.Label, str(o.Instalacao)) for o in module("services.tracado").automaticos(doc)))[1])
+    finally:
+        insert.perguntar = perguntar_original
     result["extras"]["mensagens"] = messages
 
     attempt("reiniciar_bancada", lambda: module("commands.tools").ReiniciarBancada().Activated())

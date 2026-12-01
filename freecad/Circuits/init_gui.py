@@ -120,7 +120,7 @@ CONDUIT_TOOLS = [
 ]
 TRAY_TOOLS = ["InsertCableTray", "GerarSuportes"]
 VERTICAL_TOOLS = ["SimbolosVerticais", "DetalharVerticais", "ListaVerticais", "ProjetoPrumadas"]
-WIRING_TOOLS = ["Cabo", "IdentificarFios", "RotaCircuito", "OcupacaoEletrodutos"]
+WIRING_TOOLS = ["InsertWire", "Cabo", "IdentificarFios", "RotaCircuito", "OcupacaoEletrodutos"]
 INFRA_TOOLS = CONDUIT_TOOLS + TRAY_TOOLS + VERTICAL_TOOLS + WIRING_TOOLS
 BOARD_SYMBOL_TOOLS = [
     "Ponto_quadro_distribuicao", "Ponto_quadro_comando", "Ponto_quadro_medicao", "Ponto_medicao_agrupada",
@@ -152,7 +152,6 @@ EXTRA_TOOLS = [
     "InsertOutlet",
     "InsertLighting",
     "ComponentEletric",
-    "InsertWire",
     "AddSpreadsheet",
     "NewQuadro",
     "GetSpaces",
@@ -185,7 +184,7 @@ GROUPS = {
         "Verticais", "Símbolos e detalhes de subida e descida, lista de verticais e prumadas do edifício",
         VERTICAL_TOOLS,
     ),
-    "Grupo_Fiacao": ("Fios e rotas", "Fiação nos pontos, fios por trecho, rota dos circuitos e ocupação dos eletrodutos", WIRING_TOOLS),
+    "Grupo_Fiacao": ("Fios e rotas", "Fiação automática (eletrodutos do quadro aos pontos), fiação nos pontos, fios por trecho, rota dos circuitos e ocupação dos eletrodutos", WIRING_TOOLS),
     "Grupo_Quadros": ("Quadros", "Quadro de distribuição, de comando, de medição, medição agrupada, gerador e QTA, na planta", BOARD_SYMBOL_TOOLS),
     "Grupo_Medicao": ("Medição", "Centro de medição Enel: planejar, gerar, colunas, mural e busway", METERING_TOOLS),
     "Grupo_DadosQuadro": ("Dados do quadro", "Planilha do quadro, planilha de circuitos, circuito por formulário, balanceamento das fases, quadro de cargas e componentes", BOARD_DATA_TOOLS),

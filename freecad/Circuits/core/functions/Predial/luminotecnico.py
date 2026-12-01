@@ -56,6 +56,12 @@ NO_PISO = ("Circulação e corredor (100 lx)", "Escada (150 lx)", "Garagem (75 l
 # Espaçamento máximo entre luminárias (e o dobro até a parede), em múltiplos da altura útil.
 # Valor usual para luminárias de distribuição larga; o catálogo pode dar outro.
 ESPACAMENTO_MAXIMO_FATOR = 1.5
+# Espaçamento mínimo da distribuição automática (pontos automáticos dos ambientes), em
+# múltiplos da altura útil: num ambiente pequeno o método dos lúmens pede várias luminárias
+# de pouco fluxo (3 num banheiro de 4 m² com a lâmpada de 1000 lm); a prática é um ponto de
+# luz com uma lâmpada mais forte. Com o limite, o resultado diz o fluxo que cada luminária
+# precisa ter (``fluxo_necessario``).
+ESPACAMENTO_MINIMO_FATOR = 1.0
 
 
 def indice_do_local(comprimento, largura, altura_util):
@@ -112,6 +118,25 @@ def malha(quantidade, comprimento, largura):
 def espacamento_maximo(altura_util):
     """Maior distância entre luminárias [m] para a iluminação ficar uniforme."""
     return ESPACAMENTO_MAXIMO_FATOR * altura_util
+
+
+def espacamento_minimo(altura_util, fator=ESPACAMENTO_MINIMO_FATOR):
+    """Menor distância entre luminárias [m] na distribuição automática."""
+    return fator * altura_util
+
+
+def malha_maxima(comprimento, largura, altura_util, fator=ESPACAMENTO_MINIMO_FATOR):
+    """Maior malha (nx, ny) com o espaçamento (meio espaçamento até as paredes) não menor que o mínimo."""
+    minimo = espacamento_minimo(altura_util, fator)
+    if minimo <= 0:
+        return 10 ** 6, 10 ** 6
+    return (max(1, int(comprimento / minimo + 1e-9)), max(1, int(largura / minimo + 1e-9)))
+
+
+def fluxo_necessario(quantidade, base):
+    """Fluxo de cada luminária [lm] para a iluminância de ``base`` com ``quantidade`` luminárias."""
+    return base["iluminancia"] * base["area"] / (max(1, quantidade) * base["fator_utilizacao"]
+                                                 * base["fator_manutencao"])
 
 
 def ajustar_espacamento(nx, ny, comprimento, largura, altura_util):

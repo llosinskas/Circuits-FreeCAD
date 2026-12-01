@@ -3,13 +3,14 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from freecad.Circuits import ELECTRIC_LIBRARY_PATH, LIBRARY_PATH
-from freecad.Circuits.commands._base import concluido, documento_ou_aviso, falhou, padronizar, perguntar, recursos
+from freecad.Circuits.commands._base import (avisar, concluido, documento_ou_aviso, falhou, padronizar, perguntar,
+                                              recursos)
 from freecad.Circuits.objects.lighting import create_lighting
 from freecad.Circuits.objects.outlet import create_outlet
 from freecad.Circuits.objects.switch import create_switch
 from freecad.Circuits.qt import QtCore
 from freecad.Circuits.services import (alinhamento, biblioteca, eletrodutos, eletrodutos_planta, pavimentos, rede,
-                                       verticais)
+                                       tracado, verticais)
 from freecad.Circuits.services.tomadas import criar_tug
 from freecad.Circuits.UI.dialogs.ComponentInserter import ComponentInsertionMode
 from freecad.Circuits.UI.dialogs.ComponentSelectorDialog import ComponentSelectorDialog
@@ -218,19 +219,68 @@ class InsertOutlet(_CriarEPosicionar):
 
 
 class Wire:
-    def Activated(self):
-        if documento_ou_aviso():
-            concluido("Fiação automática", "Fiação será implementada em breve com traçado automático.", janela=True)
+    """Fiação automática: eletrodutos do quadro a todos os pontos do pavimento e os fios de cada trecho."""
 
-    def IsActive(self):
-        return True
+    def Activated(self):
+        doc = documento_ou_aviso()
+        if not doc:
+            return
+        nomes = tracado.pavimentos_da_selecao(doc, Gui.Selection.getSelection())
+        onde = ", ".join(sorted(nomes)) if nomes else "todos os pavimentos"
+        anteriores = len(tracado.automaticos(doc, nomes or None))
+        texto = (f"Traçar os eletrodutos do quadro a todos os pontos ({onde})?\n\n"
+                 "Cada pavimento ganha uma árvore de eletrodutos a partir do quadro de distribuição: pelo teto "
+                 "entre o quadro, as luzes e as caixas de passagem, descendo para interruptores e tomadas; as "
+                 "tomadas baixas se ligam entre si pelo piso; cada interruptor sai de uma luz que ele comanda. "
+                 "Os eletrodutos desenhados à mão ficam e são usados. Depois o diâmetro é aumentado pela "
+                 "ocupação e os fios de cada trecho são escritos na planta.")
+        if anteriores:
+            texto += f"\n\nOs {anteriores} eletroduto(s) da fiação automática anterior serão refeitos."
+        if not perguntar("Fiação automática", texto):
+            return
+        doc.openTransaction("Fiação automática")
+        try:
+            r = tracado.tracar(doc, nomes or None)
+            doc.commitTransaction()
+        except Exception:
+            doc.abortTransaction()
+            raise
+        if not r["eletrodutos"]:
+            avisar("Fiação automática", "\n".join(["Nenhum eletroduto traçado."] + r["avisos"]
+                                                  + ["Insira o quadro de distribuição e os pontos na planta."]))
+            return
+        partes = [f"{n} eletroduto(s) pelo {onde_} ({_metros(m)})" for onde_, (n, m) in sorted(r["resumo"].items())]
+        linhas = [f"{len(r['eletrodutos'])} eletroduto(s) em {', '.join(r['pavimentos'])}: " + "; ".join(partes) + "."]
+        if r["ja_ligadas"]:
+            linhas.append(f"{r['ja_ligadas']} caixa(s) já estavam nos eletrodutos desenhados.")
+        if r["caixas"]:
+            linhas.append(f"{r['caixas']} caixa(s) de passagem criada(s) nas derivações.")
+        if r["diametros"]:
+            linhas.append(f"{len(r['diametros'])} eletroduto(s) aumentado(s) pela ocupação: "
+                          + ", ".join(f"{de}\" → {para}\"" for _, de, para in r["diametros"][:6]) + ".")
+        linhas.append(f"{r['fios']} identificação(ões) de fios nos trechos (circuitos sem número não aparecem).")
+        if r["removidos"]:
+            linhas.append(f"{r['removidos']} eletroduto(s) da fiação anterior refeito(s).")
+        if r["avisos"]:
+            linhas += [""] + r["avisos"][:10]
+        linhas += ["", "Para mudar um caminho, edite ou apague o eletroduto (os desenhados à mão são mantidos na "
+                       "próxima fiação automática); a rota de um circuito está em Fios e rotas > Rota."]
+        concluido("Fiação automática", "\n".join(linhas), janela=True)
 
     def GetResources(self):
         return recursos(
             "fio.svg",
             "Fiação automática",
-            "Traçado automático da fiação (em breve)",
+            "Traça os eletrodutos do quadro de distribuição a todos os pontos do pavimento (os dos símbolos "
+            "selecionados, ou todos): árvore de menor comprimento pelo teto, tomadas baixas ligadas pelo piso, "
+            "interruptor saindo da luz que comanda; usa os eletrodutos já desenhados, cria as caixas de "
+            "passagem, aumenta o diâmetro pela ocupação e escreve os fios de cada trecho. Refaz a fiação "
+            "automática anterior.",
         )
+
+
+def _metros(valor):
+    return f"{valor:.1f} m".replace(".", ",")
 
 
 class Conduit:

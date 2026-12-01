@@ -442,7 +442,8 @@ def materiais(resultado):
 
 def rotulos(caminhos, afastamento=120.0, evitar=(), distancia_minima=500.0):
     """Texto do diâmetro de cada eletroduto (e a altura do lance, ``rotulo_altura``, se houver),
-    no meio do trecho mais longo e afastado da linha.
+    no meio do trecho mais longo e afastado da linha, à esquerda do sentido de leitura (o texto
+    nunca fica de cabeça para baixo, e os fios de ``core.ocupacao`` ficam do outro lado).
 
     Se houver uma peça (``evitar``: posições das siglas) a menos de
     ``distancia_minima`` do meio, o texto vai para 1/4 do trecho.
@@ -461,6 +462,10 @@ def rotulos(caminhos, afastamento=120.0, evitar=(), distancia_minima=500.0):
             continue
         ux, uy = (b[0] - a[0]) / comprimento, (b[1] - a[1]) / comprimento
         mx, my = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
+        # sentido de leitura (da esquerda para a direita ou de baixo para cima), como os fios
+        # (``core.ocupacao.identificacao_dos_trechos``): o Ø fica sempre do lado oposto ao deles
+        if ux < -1e-9 or (abs(ux) <= 1e-9 and uy < 0):
+            ux, uy = -ux, -uy
         if any(math.hypot(px - mx, py - my) < distancia_minima for px, py in evitar):
             mx, my = a[0] + (b[0] - a[0]) / 4, a[1] + (b[1] - a[1]) / 4
         resultado.append((round(mx - uy * afastamento, 6), round(my + ux * afastamento, 6),

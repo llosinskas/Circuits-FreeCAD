@@ -134,6 +134,29 @@ def pontos_do_ambiente(ambiente):
     return regras._limpo([(v.x, v.y) for v in (ambiente.Placement.multVec(p) for p in ambiente.Points)])
 
 
+def meio_da_porta(obj, largura):
+    """Meio da porta em planta (x, y).
+
+    As portas pré-definidas da bancada BIM guardam a posição no esboço base
+    (``Base.Placement``) e deixam o ``Placement`` da porta na origem: o meio vem
+    da caixa envolvente da forma, que já está no lugar certo. Sem forma, compõe
+    o ``Placement`` da porta com o do esboço (o vão vai de 0 à largura no X dele).
+    """
+    forma = getattr(obj, "Shape", None)
+    try:
+        if forma is not None and not forma.isNull() and forma.BoundBox.isValid():
+            caixa = forma.BoundBox
+            return (caixa.XMin + caixa.XMax) / 2.0, (caixa.YMin + caixa.YMax) / 2.0
+    except Exception:
+        pass
+    colocacao = obj.Placement
+    base = getattr(obj, "Base", None)
+    if base is not None and hasattr(base, "Placement"):
+        colocacao = colocacao.multiply(base.Placement)
+    meio = colocacao.multVec(App.Vector(largura / 2.0, 0, 0))
+    return meio.x, meio.y
+
+
 def portas(doc):
     """[(x, y, largura)] do meio de cada porta da bancada BIM (``IfcType`` Door), em planta."""
     resultado = []
@@ -143,10 +166,10 @@ def portas(doc):
         largura = getattr(obj, "Width", 800.0)
         largura = float(getattr(largura, "Value", largura) or 800.0)
         try:
-            meio = obj.Placement.multVec(App.Vector(largura / 2.0, 0, 0))
+            x, y = meio_da_porta(obj, largura)
         except Exception:
             continue
-        resultado.append((meio.x, meio.y, largura))
+        resultado.append((x, y, largura))
     return resultado
 
 

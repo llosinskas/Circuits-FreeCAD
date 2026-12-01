@@ -6,7 +6,8 @@ quantidade mínima de tomadas de uso geral (TUG) e a potência de iluminação, 
 
 - **tomadas** pelo perímetro, espaçadas igualmente, fora das portas e dos cantos,
   viradas para dentro do ambiente;
-- **interruptor** ao lado da primeira porta, a ``DISTANCIA_INTERRUPTOR_MM`` do batente;
+- **interruptor** ao lado da primeira porta, a ``DISTANCIA_INTERRUPTOR_MM`` do batente, fora do vão,
+  do lado com mais parede livre (o da fechadura, quando a porta está junto de um canto);
 - **luz** de teto no centro (no centroide ou, em ambiente em L, no ponto mais longe
   das paredes) ou, com o luminotécnico, as luminárias do método dos lúmens numa
   malha dentro do polígono (``luminarias``).
@@ -88,6 +89,7 @@ DISTANCIA_INTERRUPTOR_MM = 150.0  # do batente da porta ao interruptor
 FOLGA_PORTA_MM = 200.0  # tomada não fica a menos disto da porta
 FOLGA_CANTO_MM = 300.0  # tomada não fica a menos disto de um canto
 FOLGA_INTERRUPTOR_MM = 300.0  # tomada não fica a menos disto do interruptor
+FOLGA_INTERRUPTOR_CANTO_MM = 100.0  # o interruptor não fica a menos disto de um canto
 TOLERANCIA_PORTA_MM = 300.0  # a porta pertence ao ambiente se estiver a até isto da borda
 
 
@@ -290,14 +292,26 @@ def _malha_no_poligono(pontos, nx, ny):
     return [c for c in centros if dentro(c, pontos)]
 
 
+def fluxo_sugerido(fluxo):
+    """Fluxo arredondado para cima de 100 em 100 lm, para sugerir a lâmpada."""
+    return math.ceil(float(fluxo) / 100.0 - 1e-9) * 100.0
+
+
 def luminarias(pontos, tipo, fluxo, potencia, pe_direito=2.7, iluminancia=None, plano=None, suspensao=0.0,
-               fator_utilizacao_informado=0.0, simbolo="luz_teto"):
+               fator_utilizacao_informado=0.0, simbolo="luz_teto",
+               espacamento_minimo_fator=lumens.ESPACAMENTO_MINIMO_FATOR):
     """Luminárias do ambiente pelo método dos lúmens (``core.functions.Predial.luminotecnico``).
 
     A quantidade sai da área e do perímetro do polígono (K = 2A / (Hu·P)); as
     posições, de uma malha no retângulo envolvente com o espaçamento limitado a
     1,5 × Hu, ficando só os centros dentro do polígono (num ambiente em L a malha
     é refinada até caber a quantidade calculada).
+
+    A malha também não fica mais apertada que ``espacamento_minimo_fator`` × Hu
+    (``lumens.malha_maxima``): num ambiente pequeno o cálculo pedia várias
+    luminárias de pouco fluxo (um banheiro de 4 m² ficava com 3); com o limite
+    ele fica com uma, e ``fluxo_necessario`` diz quantos lúmens cada luminária
+    precisa ter para chegar à iluminância (``limitado`` = True).
 
     A potência de cada ponto, para o circuito, é a maior entre a da luminária e a
     parte dela na carga mínima da NBR 5410 (``iluminacao_va`` dividida pelos
@@ -307,9 +321,11 @@ def luminarias(pontos, tipo, fluxo, potencia, pe_direito=2.7, iluminancia=None, 
     Args:
         pontos: polígono [(x, y)] mm. fluxo [lm] e potencia [VA] de cada luminária.
         iluminancia, plano: None usa ``ILUMINACAO_POR_TIPO``.
+        espacamento_minimo_fator: menor espaçamento em múltiplos da altura útil (0 = sem limite).
     Returns:
         dict de ``luminotecnico.calcular`` mais ``quantidade``, ``nx``, ``ny``,
-        ``iluminancia_resultante``, ``espacamento_x``/``_y`` e ``espacamento_maximo`` [m],
+        ``iluminancia_resultante``, ``espacamento_x``/``_y``, ``espacamento_maximo`` e
+        ``espacamento_minimo`` [m], ``limitado``, ``fluxo_necessario`` e ``fluxo_sugerido`` [lm],
         ``potencia_ponto`` e ``carga_nbr`` [VA], ``simbolo`` e ``posicoes`` [(x, y)] mm.
     """
     padrao_e, padrao_plano = ILUMINACAO_POR_TIPO.get(tipo, ILUMINACAO_POR_TIPO[TIPO_PADRAO])
@@ -318,26 +334,33 @@ def luminarias(pontos, tipo, fluxo, potencia, pe_direito=2.7, iluminancia=None, 
     area, perimetro = area_m2(pontos), perimetro_m(pontos)
     base = lumens.calcular(area, perimetro, iluminancia, float(fluxo), pe_direito, plano, suspensao,
                            fator_utilizacao_informado=fator_utilizacao_informado)
-    necessarias = max(1, math.ceil(base["quantidade_calculada"] - 1e-9))
+    calculadas = max(1, math.ceil(base["quantidade_calculada"] - 1e-9))
     xs, ys = [p[0] for p in pontos], [p[1] for p in pontos]
     comprimento, largura = (max(xs) - min(xs)) / MM_POR_M, (max(ys) - min(ys)) / MM_POR_M
-    alvo = necessarias
+    nx_max, ny_max = lumens.malha_maxima(comprimento, largura, base["altura_util"], espacamento_minimo_fator)
+    alvo = calculadas
     for _ in range(200):
         nx, ny = lumens.malha(alvo, comprimento, largura)
         nx, ny = lumens.ajustar_espacamento(nx, ny, comprimento, largura, base["altura_util"])
+        nx, ny = min(nx, nx_max), min(ny, ny_max)
         posicoes_dentro = _malha_no_poligono(pontos, nx, ny)
-        if len(posicoes_dentro) >= necessarias:
+        if len(posicoes_dentro) >= calculadas or (nx, ny) == (nx_max, ny_max):
             break
         alvo += 1
     if not posicoes_dentro:
         posicoes_dentro = [centro(pontos)]
     quantidade = len(posicoes_dentro)
     carga_nbr = iluminacao_va(area)
+    resultante = lumens.iluminancia_com(quantidade, base)
     return dict(base, **{
         "quantidade": quantidade, "nx": nx, "ny": ny, "plano_trabalho": plano,
-        "iluminancia_resultante": lumens.iluminancia_com(quantidade, base),
+        "iluminancia_resultante": resultante,
         "espacamento_x": comprimento / nx, "espacamento_y": largura / ny,
         "espacamento_maximo": lumens.espacamento_maximo(base["altura_util"]),
+        "espacamento_minimo": lumens.espacamento_minimo(base["altura_util"], espacamento_minimo_fator),
+        "limitado": quantidade < calculadas,
+        "fluxo_necessario": lumens.fluxo_necessario(quantidade, base),
+        "fluxo_sugerido": fluxo_sugerido(lumens.fluxo_necessario(quantidade, base)),
         "potencia_luminaria": float(potencia), "carga_nbr": carga_nbr,
         "potencia_ponto": float(max(float(potencia), math.ceil(carga_nbr / quantidade))),
         "simbolo": simbolo, "posicoes": posicoes_dentro,
@@ -413,6 +436,29 @@ def _livre(s, intervalos, total, passo=50.0, limite=40):
     return s
 
 
+def lado_do_interruptor(contorno, porta, outras_portas=()):
+    """Posição no perímetro (s) do interruptor ao lado da porta, fora do vão.
+
+    Fica a ``DISTANCIA_INTERRUPTOR_MM`` do batente, do lado com mais parede livre
+    (a porta encostada num canto abre para ele: as dobradiças ficam no canto e o
+    interruptor, do lado da fechadura). Um lado que cai em outra porta ou dobra
+    o canto fica de fora; se os dois caem, vale o de mais parede.
+
+    Args:
+        contorno: ``Contorno`` do ambiente. porta: (s do meio, largura) mm.
+        outras_portas: intervalos (s0, s1) das outras portas.
+    """
+    s_porta, largura = porta
+    candidatos = []
+    for sinal in (1.0, -1.0):
+        s = s_porta + sinal * (largura / 2.0 + DISTANCIA_INTERRUPTOR_MM)
+        _, _, _, lado, ao_canto = contorno.ponto(s)
+        _, _, _, lado_porta, _ = contorno.ponto(s_porta)
+        livre = ao_canto >= FOLGA_INTERRUPTOR_CANTO_MM and lado == lado_porta
+        candidatos.append((livre and not _bloqueado(s, outras_portas, contorno.total), ao_canto, s))
+    return max(candidatos)[2]
+
+
 def posicoes(pontos, tipo, portas=(), opcoes=None):
     """Onde ficam os pontos do ambiente.
 
@@ -458,13 +504,8 @@ def posicoes(pontos, tipo, portas=(), opcoes=None):
 
     interruptor = None
     if portas_do_ambiente:
-        s_porta, largura = portas_do_ambiente[0]
-        for sinal in (1.0, -1.0):  # do lado da fechadura que couber, sem cair em outra porta ou num canto
-            s = s_porta + sinal * (largura / 2.0 + DISTANCIA_INTERRUPTOR_MM)
-            x, y, angulo, _, ao_canto = contorno.ponto(s)
-            outras = intervalos[1:]
-            if ao_canto >= 50.0 and not _bloqueado(s, outras, contorno.total):
-                break
+        s = lado_do_interruptor(contorno, portas_do_ambiente[0], intervalos[1:])
+        x, y, angulo, _, _ = contorno.ponto(s)
         interruptor = {"x": x, "y": y, "angulo": angulo}
         intervalos.append((s - FOLGA_INTERRUPTOR_MM, s + FOLGA_INTERRUPTOR_MM))
     else:
@@ -546,7 +587,8 @@ def posicoes(pontos, tipo, portas=(), opcoes=None):
                              simbolo=dados.get("simbolo", "luz_teto"))
         luzes = [{"x": x, "y": y, "potencia": calculo["potencia_ponto"], "simbolo": calculo["simbolo"]}
                  for x, y in calculo["posicoes"]]
-        if calculo["iluminancia_resultante"] < calculo["iluminancia"] - 1e-6:
+        # limitado pelo espaçamento mínimo é o esperado (a prévia mostra o fluxo sugerido); aviso só fora disso
+        if calculo["iluminancia_resultante"] < calculo["iluminancia"] - 1e-6 and not calculo["limitado"]:
             avisos.append(f"luminotécnico: {calculo['iluminancia_resultante']:.0f} lx abaixo dos "
                           f"{calculo['iluminancia']:.0f} lx")
     else:

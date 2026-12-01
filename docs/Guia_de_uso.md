@@ -109,7 +109,7 @@ Cada ponto já vem com potência, tensão, ligação (F+N, F+F, 3F) e altura de 
 ### Automaticamente, por ambiente
 
 1. **Ambientes ▾ > Ambientes** transforma cada espaço do BIM (ou cada retângulo/polilinha fechada selecionada) em um ambiente com nome, tipo, área e perímetro.
-2. **Ambientes ▾ > Pontos automáticos** mostra uma prévia por ambiente com as tomadas pela NBR 5410 (9.5.2), as luminárias pelo luminotécnico, o interruptor junto da porta e, se você pedir, chuveiro e ar-condicionado. Responda as perguntas do lado (porta, pia, chuveiro, ar-condicionado, lâmpada) e confirme.
+2. **Ambientes ▾ > Pontos automáticos** mostra uma prévia por ambiente com as tomadas pela NBR 5410 (9.5.2), as luminárias pelo luminotécnico (com espaçamento mínimo: um ambiente pequeno fica com uma luminária, e a prévia diz quantos lúmens ela precisa ter), o interruptor ao lado da porta (a 15 cm do batente, fora do vão) e, se você pedir, chuveiro e ar-condicionado. Responda as perguntas do lado (porta, pia, chuveiro, ar-condicionado, lâmpada) e confirme.
 
 Os pontos automáticos saem **sem circuito**: o passo seguinte é definir os circuitos.
 
@@ -128,6 +128,10 @@ Coloque o quadro de distribuição com **Quadros ▾ > Quadro de distribuição*
 ## 5. Eletrodutos e eletrocalhas
 
 ### Eletrodutos
+
+**Pelo atalho:** com os pontos e o quadro na planta (e, de preferência, os circuitos definidos), clique em **Fios e rotas ▾ > Fiação automática**. Ela traça os eletrodutos do quadro a todos os pontos do pavimento: pelo teto entre o quadro e as luzes, descendo para interruptores e tomadas, as tomadas baixas ligadas pelo piso e cada interruptor saindo da luz que comanda. Também cria as caixas de passagem, aumenta o diâmetro pela ocupação e escreve os fios de cada trecho. Os eletrodutos que você desenhou ficam e são usados; repetir o botão refaz só os da fiação automática. Depois ajuste à mão o que quiser (passos 1 a 3).
+
+**À mão:**
 
 1. Com nada selecionado, **Eletrodutos ▾ > Eletroduto** abre a ferramenta de linha. Desenhe do quadro até as caixas. O **snap de ligação** prende a ponta direto na caixa do símbolo quando o cursor passa sobre ele.
 2. Selecione as linhas desenhadas e clique de novo em **Eletroduto**. Escolha diâmetro, tipo (flexível ou rígido), material, instalação e altura. A bancada:

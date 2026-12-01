@@ -28,14 +28,16 @@ def _propriedade_enum(obj, nome, opcoes, valor, dica):
     setattr(obj, nome, valor)
 
 
-def marcar(doc, objetos, diametro="3/4", tipo="Flexível", material="PVC", instalacao=regras.TETO, altura=None):
-    """Marca as linhas como eletrodutos, guarda-as no pavimento de inserção e aplica o estilo da instalação.
+def marcar(doc, objetos, diametro="3/4", tipo="Flexível", material="PVC", instalacao=regras.TETO, altura=None,
+           pavimento=None):
+    """Marca as linhas como eletrodutos, guarda-as no pavimento de inserção (ou em ``pavimento``) e aplica o
+    estilo da instalação.
 
     Returns:
         Linhas marcadas.
     """
     linhas = [obj for obj in objetos if hasattr(obj, "Points")]
-    destino = pavimentos.pavimento_para_insercao(doc) if linhas else None
+    destino = pavimento if pavimento is not None else (pavimentos.pavimento_para_insercao(doc) if linhas else None)
     for obj in linhas:
         eletrodutos._preparar_caminho(obj)
         obj.Diametro = str(diametro)

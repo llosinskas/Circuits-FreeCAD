@@ -109,6 +109,20 @@ def forma(xmin, ymin, comprimento, largura):
     return types.SimpleNamespace(isNull=lambda: False, BoundBox=caixa(xmin, ymin, comprimento, largura))
 
 
+class TestEspacamentoMinimo(unittest.TestCase):
+    def test_malha_maxima_pelo_espacamento_minimo(self):
+        # Hu = 1,95 m: 4 m comportam 2 (2 m cada), 3 m só 1; nunca menos de 1
+        self.assertEqual(lum.malha_maxima(4.0, 3.0, 1.95), (2, 1))
+        self.assertEqual(lum.malha_maxima(1.0, 0.5, 1.95), (1, 1))
+        self.assertEqual(lum.malha_maxima(3.9, 3.9, 1.95), (2, 2))  # exatamente no limite
+        self.assertGreater(lum.malha_maxima(4.0, 3.0, 1.95, fator=0)[0], 100)
+
+    def test_fluxo_necessario_inverte_a_iluminancia(self):
+        base = lum.calcular(12.0, 14.0, 150, 1000)
+        fluxo = lum.fluxo_necessario(2, base)
+        self.assertAlmostEqual(lum.iluminancia_com(2, dict(base, fluxo_luminaria=fluxo)), 150)
+
+
 class TestServico(unittest.TestCase):
     def setUp(self):
         falsos = {nome: mock.MagicMock(name=nome) for nome in MODULOS_FREECAD}
