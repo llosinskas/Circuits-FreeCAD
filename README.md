@@ -293,7 +293,7 @@ Depois de gravar, gere o Unifilar de novo para atualizar as fases no diagrama.
 
 1. Desenhe os eletrodutos com **Eletrodutos > Eletroduto** (sem nada selecionado, abre a ferramenta de linha). O snap do Draft pode prender no ponto de inserção de cada símbolo (a caixa).
 2. Selecione as linhas e clique de novo em **Eletroduto**. No formulário, escolha diâmetro, tipo (flexível ou rígido), material (PVC ou aço), instalação (teto ou parede, piso ou aparente) e altura. A bancada, como nas eletrocalhas:
-   - guarda as linhas na pasta *Eletrodutos* do pavimento e deixa tracejado o eletroduto do piso;
+   - guarda as linhas na pasta *Eletrodutos* do pavimento e muda o tipo de linha pela instalação (NBR 5444): teto ou parede com linha cheia, piso com linha pontilhada, aparente com traço e ponto; a espessura cresce com o diâmetro. O tipo acompanha a altura: ao baixar um eletroduto para o piso (**Mudar altura**), ele fica pontilhado; ao trocar a *Instalacao* no painel de propriedades, a altura vai para a padrão dela. A legenda explica os tipos usados;
    - junta a ponta solta a até 30 cm de outro eletroduto (no vértice, ou no meio do trecho, como derivação) e puxa para a caixa os vértices a até 30 cm dela;
    - cria uma **caixa de passagem** em cada derivação embutida sem caixa; no aparente, a derivação leva condulete;
    - escreve o diâmetro (`Ø3/4"`) em cada eletroduto e a sigla das curvas e conduletes (C90, C45, CT, CX), e avisa das pontas soltas.

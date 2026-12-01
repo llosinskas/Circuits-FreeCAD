@@ -37,7 +37,19 @@ def itens_da_legenda(doc, tamanho=TAMANHO_PADRAO):
         legenda, dica = simbolos.INTERRUPTORES[tipo]
         chave = "interruptor_" + {"Simples": "simples", "Paralelo": "paralelo"}.get(tipo, "intermediario")
         itens.append((chave, simbolos.geometria_interruptor(tipo, tamanho), f"{legenda} - {dica}"))
-    return itens + _itens_de_fiacao(doc, tamanho) + _itens_de_verticais(doc, tamanho)
+    return itens + _itens_de_eletrodutos(doc, tamanho) + _itens_de_fiacao(doc, tamanho) + _itens_de_verticais(doc, tamanho)
+
+
+def _itens_de_eletrodutos(doc, tamanho):
+    """Tipos de linha dos eletrodutos usados: teto (cheia), piso (pontilhada), aparente (traço e ponto)."""
+    from freecad.Circuits.core import pecas_eletroduto
+    from freecad.Circuits.services import eletrodutos_planta
+    try:
+        usadas = eletrodutos_planta.instalacoes_usadas(doc)
+    except Exception as erro:
+        App.Console.PrintWarning(f"Legenda sem os eletrodutos: {erro}\n")
+        return []
+    return pecas_eletroduto.itens_de_legenda(usadas, tamanho)
 
 
 def _itens_de_fiacao(doc, tamanho):

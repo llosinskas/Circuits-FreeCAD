@@ -140,8 +140,10 @@ Coloque o quadro de distribuição com **Quadros ▾ > Quadro de distribuição*
 2. Selecione as linhas desenhadas e clique de novo em **Eletroduto**. Escolha diâmetro, tipo (flexível ou rígido), material, instalação e altura. A bancada:
    - junta as pontas próximas e prende os vértices nas caixas;
    - cria caixas de passagem nas derivações embutidas;
-   - escreve o diâmetro (`Ø3/4"`) e as siglas das curvas e conduletes.
+   - escreve o diâmetro (`Ø3/4"`) e as siglas das curvas e conduletes;
+   - desenha a linha pela instalação: **teto ou parede, linha cheia; piso, linha pontilhada; aparente, traço e ponto**. Os diâmetros maiores ficam com a linha mais grossa, e a **Legenda** explica os tipos usados.
 3. Para um trecho em outra altura (por exemplo, descer do teto para o piso), use **Eletrodutos ▾ > Mudar altura** no trecho ou no vértice. A descida, as curvas, o símbolo na planta e o 3D se atualizam sozinhos.
+4. O tipo de linha segue a altura: o eletroduto que desce para o piso fica pontilhado, e o que sobe para o teto fica cheio. Se você trocar a **Instalacao** no painel de propriedades, a altura vai para a padrão dela (2,80 m no teto, −0,05 m no piso). Um eletroduto com trechos no teto e no piso é uma linha só e fica com o tipo da parte mais comprida: para ver os dois tipos, desenhe-o em duas linhas.
 
 ### Eletrocalhas e leitos
 

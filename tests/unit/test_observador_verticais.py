@@ -33,7 +33,7 @@ class TestObservador(unittest.TestCase):
         for nome in ("freecad.Circuits.UI.observador_verticais",):
             sys.modules.pop(nome, None)
         self.m = importlib.import_module("freecad.Circuits.UI.observador_verticais")
-        self.planta = types.SimpleNamespace(ATUALIZANDO=False, ULTIMA_ATUALIZACAO=0.0,
+        self.planta = types.SimpleNamespace(ATUALIZANDO=False, ULTIMA_ATUALIZACAO=0.0, GRAVANDO_INSTALACAO=False,
                                             atualizar_depois_de_editar=mock.Mock())
         self.m.eletrodutos_planta = self.planta
         self.m.rede = types.SimpleNamespace(eh_eletroduto=lambda obj: getattr(obj, "eletroduto", False))
@@ -63,6 +63,37 @@ class TestObservador(unittest.TestCase):
         self.planta.ULTIMA_ATUALIZACAO = self.obs.mudou_em + 1
         self.obs.temporizador.funcao()
         self.planta.atualizar_depois_de_editar.assert_not_called()
+
+    def test_instalacao_trocada_a_mao_leva_a_altura_e_so_entao_refaz(self):
+        self.eletroduto.Name = "Wire"
+        alturas = {"Wire": [2800.0]}
+
+        def aplicar_estilo(obj, pela_instalacao=False):
+            self.assertTrue(pela_instalacao)
+            self.assertTrue(self.planta.ATUALIZANDO)  # o que muda aqui não volta para o observador
+            alturas[obj.Name] = [-50.0]
+
+        self.planta.aplicar_estilo = mock.Mock(side_effect=aplicar_estilo)
+        self.m.rede.alturas_do_eletroduto = lambda obj: list(alturas[obj.Name])
+        doc = types.SimpleNamespace(getObject=lambda nome: self.eletroduto)
+        self.m.App.getDocument = lambda nome: doc
+        self.obs.slotChangedObject(self.eletroduto, "Instalacao")
+        self.obs.temporizador.funcao()
+        self.planta.aplicar_estilo.assert_called_once()
+        self.assertFalse(self.planta.ATUALIZANDO)
+        self.planta.atualizar_depois_de_editar.assert_called_once()  # a altura mudou: refaz 3D e símbolos
+        # já na altura da instalação: só o estilo, sem refazer o resto
+        self.planta.atualizar_depois_de_editar.reset_mock()
+        self.planta.aplicar_estilo = mock.Mock()
+        self.obs.slotChangedObject(self.eletroduto, "Instalacao")
+        self.obs.temporizador.funcao()
+        self.planta.aplicar_estilo.assert_called_once()
+        self.planta.atualizar_depois_de_editar.assert_not_called()
+
+    def test_instalacao_gravada_pela_bancada_nao_e_troca_a_mao(self):
+        self.planta.GRAVANDO_INSTALACAO = True  # marcar, ou a instalação seguindo a altura
+        self.obs.slotChangedObject(self.eletroduto, "Instalacao")
+        self.assertEqual((self.obs.temporizador.iniciado, self.obs.instalacao), (0, set()))
 
 
 if __name__ == "__main__":

@@ -94,10 +94,42 @@ class TestPlanta(unittest.TestCase):
         r = regras.analisar([eletroduto([(0, 0), (3000, 0), (3000, 2000)])], caixas=[(0, 0), (3000, 2000)])
         self.assertEqual([(round(x), round(y), s) for x, y, s in regras.siglas(r)], [(3000, 0, "C90")])
 
-    def test_piso_e_tracejado(self):
-        self.assertTrue(regras.tracejado(regras.PISO))
-        self.assertFalse(regras.tracejado(regras.TETO))
-        self.assertFalse(regras.tracejado(regras.APARENTE))
+    def test_tipo_de_linha_pela_instalacao(self):
+        self.assertEqual(regras.estilo_da_instalacao(regras.TETO), "Solid")  # linha cheia
+        self.assertEqual(regras.estilo_da_instalacao(regras.PISO), "Dotted")  # pontilhada
+        self.assertEqual(regras.estilo_da_instalacao(regras.APARENTE), "Dashdot")  # traço e ponto
+        self.assertEqual(regras.estilo_da_instalacao("outra"), "Solid")
+
+    def test_instalacao_acompanha_a_altura(self):
+        self.assertEqual(regras.instalacao_pela_altura(regras.TETO, -50), regras.PISO)  # desceu para o piso
+        self.assertEqual(regras.instalacao_pela_altura(regras.PISO, 2800), regras.TETO)
+        self.assertEqual(regras.instalacao_pela_altura(regras.TETO, 300), regras.TETO)  # na parede
+        self.assertEqual(regras.instalacao_pela_altura(regras.APARENTE, -50), regras.APARENTE)
+        for instalacao, altura in regras.ALTURA_PADRAO.items():  # a altura padrão é coerente com a instalação
+            self.assertEqual(regras.instalacao_pela_altura(instalacao, altura), instalacao)
+
+    def test_com_lances_no_teto_e_no_piso_vale_o_mais_comprido(self):
+        self.assertEqual(regras.instalacao_predominante(regras.TETO, [(3000, 2800), (1000, -50)]), regras.TETO)
+        self.assertEqual(regras.instalacao_predominante(regras.TETO, [(1000, 2800), (3000, -50)]), regras.PISO)
+        self.assertEqual(regras.instalacao_predominante(regras.PISO, [(2000, -50), (2000, 2800)]), regras.PISO)
+        self.assertEqual(regras.instalacao_predominante(regras.PISO, []), regras.PISO)
+
+    def test_espessura_pelo_diametro(self):
+        self.assertEqual([regras.polegadas(d) for d in ("3/4", "1 1/4", "2", "?")], [0.75, 1.25, 2.0, 0.75])
+        larguras = [regras.largura_da_linha(d) for d in ("1/2", "3/4", "1", "1 1/2", "2", "4")]
+        self.assertEqual(larguras, [2.0, 2.0, 2.5, 3.0, 4.0, 4.0])
+
+    def test_legenda_dos_tipos_de_linha(self):
+        itens = regras.itens_de_legenda({regras.APARENTE, regras.TETO, regras.PISO}, 100.0)
+        self.assertEqual([i[0] for i in itens], ["eletroduto_teto", "eletroduto_piso", "eletroduto_aparente"])
+        cheia, pontilhada, traco_ponto = (i[1] for i in itens)
+        self.assertEqual(cheia, [("linha", 0.0, 0.0, 160.0, 0.0)])
+        tamanhos = [round(l[3] - l[1], 1) for l in pontilhada]
+        self.assertGreater(len(tamanhos), 10)
+        self.assertEqual(set(tamanhos[:-1]), {3.2})  # pontos iguais
+        self.assertEqual([round(l[3] - l[1], 1) for l in traco_ponto][:4], [25.6, 3.2, 25.6, 3.2])
+        self.assertIn("pontilhada", itens[1][2])
+        self.assertEqual(regras.itens_de_legenda(set(), 100.0), [])
 
     def test_altura_padrao_pela_instalacao(self):
         self.assertEqual([regras.ALTURA_PADRAO[i] for i in (regras.TETO, regras.PISO, regras.APARENTE)],

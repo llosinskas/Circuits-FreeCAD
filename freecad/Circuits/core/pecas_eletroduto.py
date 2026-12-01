@@ -18,7 +18,8 @@ O rígido leva luva entre as barras de 3 m; o aparente, abraçadeira a cada
 ``ESPACO_ABRACADEIRA_MM`` e uma na ponta de cada trecho.
 
 Na planta: o diâmetro escrito no trecho mais longo de cada eletroduto, a
-sigla das curvas e conduletes, e o eletroduto do piso tracejado.
+sigla das curvas e conduletes, e o tipo de linha na planta (teto cheia, piso pontilhada,
+aparente traço e ponto: ``ESTILOS``).
 
 Regras usuais de obra e catálogo, não de uma norma: confira com o fabricante.
 Unidades: mm.
@@ -66,9 +67,101 @@ GRUPO = "Eletrodutos"
 GRUPO_FIXACAO = "Fixação"
 
 
-def tracejado(instalacao):
-    """Na planta, o eletroduto embutido no piso é tracejado; o do teto e o aparente, contínuos."""
-    return instalacao == PISO
+# --- Tipo de linha na planta (convenção da NBR 5444) ------------------------------------------------
+# Embutido no teto ou na parede: linha cheia; embutido no piso: pontilhada; aparente: traço e ponto.
+ESTILOS = {TETO: "Solid", PISO: "Dotted", APARENTE: "Dashdot"}
+DESCRICOES = {
+    TETO: "Eletroduto embutido no teto ou na parede: linha cheia",
+    PISO: "Eletroduto embutido no piso: linha pontilhada",
+    APARENTE: "Eletroduto aparente: traço e ponto",
+}
+LIMITE_PISO_MM = 150.0  # eletroduto embutido abaixo desta altura do piso está no piso (contrapiso ou laje)
+# Espessura da linha na planta pelo diâmetro nominal (até, em polegadas): os maiores se destacam.
+LARGURAS_LINHA = ((0.75, 2.0), (1.0, 2.5), (1.5, 3.0))
+LARGURA_LINHA_MAIOR = 4.0
+# Padrão das linhas da legenda, em frações do comprimento: (traço, vazio) repetidos.
+PADROES_LEGENDA = {TETO: None, PISO: ((0.02, 0.06),), APARENTE: ((0.16, 0.06), (0.02, 0.06))}
+
+
+def estilo_da_instalacao(instalacao):
+    """``DrawStyle`` do FreeCAD para a instalação: Solid (teto), Dotted (piso), Dashdot (aparente)."""
+    return ESTILOS.get(instalacao, ESTILOS[TETO])
+
+
+def instalacao_pela_altura(instalacao, altura):
+    """Instalação coerente com a altura do eletroduto [mm do piso].
+
+    O aparente continua aparente; o embutido abaixo de ``LIMITE_PISO_MM`` está no piso e o de
+    cima, no teto ou na parede (descer um eletroduto do teto para o piso o deixa pontilhado).
+    """
+    if instalacao == APARENTE:
+        return APARENTE
+    return PISO if float(altura) < LIMITE_PISO_MM else TETO
+
+
+def instalacao_predominante(instalacao, lances):
+    """Instalação da maior parte do eletroduto, pelos lances [(comprimento, altura)].
+
+    Um eletroduto é uma linha só, com um tipo de linha: com lances no teto e no piso, vale o
+    mais comprido (no empate, o primeiro). Sem lances, a da instalação informada.
+    """
+    total, ordem = {}, []
+    for comprimento, altura in lances:
+        chave = instalacao_pela_altura(instalacao, altura)
+        if chave not in total:
+            ordem.append(chave)
+        total[chave] = total.get(chave, 0.0) + float(comprimento)
+    if not ordem:
+        return instalacao if instalacao in INSTALACOES else TETO
+    return max(ordem, key=lambda chave: (total[chave], -ordem.index(chave)))
+
+
+def polegadas(diametro):
+    """'3/4' -> 0.75; '1 1/4' -> 1.25; '2' -> 2.0; inválido -> 0.75."""
+    total = 0.0
+    try:
+        for parte in str(diametro).replace('"', "").split():
+            numerador, _, denominador = parte.partition("/")
+            total += float(numerador) / float(denominador or 1)
+    except (ValueError, ZeroDivisionError):
+        return 0.75
+    return total or 0.75
+
+
+def largura_da_linha(diametro):
+    """Espessura da linha na planta [px] pelo diâmetro nominal (``LARGURAS_LINHA``)."""
+    valor = polegadas(diametro)
+    for ate, largura in LARGURAS_LINHA:
+        if valor <= ate + 1e-9:
+            return largura
+    return LARGURA_LINHA_MAIOR
+
+
+def _linha_com_padrao(x0, x1, y, padrao):
+    """Segmentos de (x0, y) a (x1, y) com o padrão [(traço, vazio)] em frações do comprimento."""
+    if not padrao:
+        return [(x0, y, x1, y)]
+    comprimento, linhas, x, i = x1 - x0, [], x0, 0
+    while x < x1 - 1e-9:
+        traco, vazio = padrao[i % len(padrao)]
+        fim = min(x + traco * comprimento, x1)
+        linhas.append((x, y, fim, y))
+        x = fim + vazio * comprimento
+        i += 1
+    return linhas
+
+
+def itens_de_legenda(instalacoes, tamanho):
+    """Linhas da legenda para os tipos de linha usados: [(chave, primitivas, descrição)], na ordem
+    de ``INSTALACOES``."""
+    itens = []
+    for instalacao in INSTALACOES:
+        if instalacao not in instalacoes:
+            continue
+        linhas = _linha_com_padrao(0.0, 1.6 * tamanho, 0.0, PADROES_LEGENDA[instalacao])
+        chave = {TETO: "teto", PISO: "piso", APARENTE: "aparente"}[instalacao]
+        itens.append((f"eletroduto_{chave}", [("linha", *l) for l in linhas], DESCRICOES[instalacao]))
+    return itens
 
 
 def especificacao(trecho):

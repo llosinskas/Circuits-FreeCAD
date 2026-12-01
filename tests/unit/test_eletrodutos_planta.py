@@ -75,7 +75,7 @@ class TestServico(unittest.TestCase):
         _esquecer()
         self.patch.stop()
 
-    def test_marcar_grava_as_escolhas_arquiva_e_traceja_o_piso(self):
+    def test_marcar_grava_as_escolhas_arquiva_e_pontilha_o_piso(self):
         teto, piso = Linha("A", [(0, 0), (3000, 0)]), Linha("B", [(0, 0), (0, 3000)])
         doc = types.SimpleNamespace(Objects=[teto, piso])
         def preparar(obj):  # como o real: só cria as propriedades que faltam
@@ -90,8 +90,31 @@ class TestServico(unittest.TestCase):
                                 instalacao=regras.PISO, altura=-50.0)
         self.assertEqual((teto.Diametro, teto.Tipo, teto.Material, teto.Instalacao, teto.Altura3D),
                          ("1", "Rígido", "Aço galvanizado", regras.TETO, 2800.0))
-        self.assertEqual((teto.ViewObject.DrawStyle, piso.ViewObject.DrawStyle), ("Solid", "Dashed"))
+        self.assertEqual((teto.ViewObject.DrawStyle, piso.ViewObject.DrawStyle), ("Solid", "Dotted"))
+        self.assertEqual((teto.ViewObject.LineWidth, piso.ViewObject.LineWidth), (2.5, 2.0))  # 1" mais grosso
         self.assertEqual([c.args for c in self.arquivar.call_args_list], [(doc, teto, self.nivel), (doc, piso, self.nivel)])
+
+    def test_a_altura_manda_no_tipo_de_linha(self):
+        linha = Linha("A", [(0, 0), (3000, 0), (3000, 1000)], Diametro="3/4", Altura3D=-50.0,
+                      Instalacao=regras.TETO, AlturasTrechos=[])
+        self.assertTrue(self.servico.aplicar_estilo(linha))  # o eletroduto desceu para o piso
+        self.assertEqual((linha.Instalacao, linha.ViewObject.DrawStyle), (regras.PISO, "Dotted"))
+        self.assertFalse(self.servico.aplicar_estilo(linha))  # nada mais a mudar
+        linha.AlturasTrechos = [2800.0, -50.0]  # 3 m no teto, 1 m no piso: vale o mais comprido
+        self.servico.aplicar_estilo(linha)
+        self.assertEqual((linha.Instalacao, linha.ViewObject.DrawStyle), (regras.TETO, "Solid"))
+        aparente = Linha("B", [(0, 0), (1000, 0)], Diametro="2", Altura3D=-50.0, Instalacao=regras.APARENTE)
+        self.servico.aplicar_estilo(aparente)
+        self.assertEqual((aparente.Instalacao, aparente.ViewObject.DrawStyle, aparente.ViewObject.LineWidth),
+                         (regras.APARENTE, "Dashdot", 4.0))
+
+    def test_instalacao_trocada_leva_a_altura_padrao(self):
+        linha = Linha("A", [(0, 0), (3000, 0), (3000, 1000)], Diametro="3/4", Altura3D=2800.0,
+                      Instalacao=regras.PISO, AlturasTrechos=[])
+        self.servico.aplicar_estilo(linha, pela_instalacao=True)
+        self.assertEqual((linha.Altura3D, linha.Instalacao, linha.ViewObject.DrawStyle),
+                         (regras.ALTURA_PADRAO[regras.PISO], regras.PISO, "Dotted"))
+        self.assertEqual(linha.AlturasTrechos, [])  # todos os trechos na mesma altura
 
     def test_caminho_le_as_escolhas_com_padroes_para_os_antigos(self):
         antigo = Linha("A", [(0, 0), (1000, 0)], Diametro="3/4", Altura3D=2800.0)

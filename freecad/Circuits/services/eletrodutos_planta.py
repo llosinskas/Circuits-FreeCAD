@@ -1,7 +1,7 @@
 """Eletrodutos na planta com a dinâmica das eletrocalhas (``core.pecas_eletroduto``).
 
 Fluxo do botão Eletroduto com linhas selecionadas: ``marcar`` (diâmetro, tipo,
-material, instalação, altura, pasta do pavimento, tracejado no piso),
+material, instalação, altura, pasta do pavimento, tipo de linha: ``aplicar_estilo``),
 ``encaixar`` (pontas soltas nos outros eletrodutos) e ``rede.conectar`` (nas
 caixas), ``criar_caixas`` (caixa de passagem nas derivações embutidas sem
 caixa) e ``anotar`` (diâmetro de cada eletroduto e siglas das peças, textos com
@@ -43,16 +43,86 @@ def marcar(doc, objetos, diametro="3/4", tipo="Flexível", material="PVC", insta
         obj.Diametro = str(diametro)
         obj.Tipo = tipo
         _propriedade_enum(obj, "Material", regras.MATERIAIS, material, "PVC ou aço galvanizado")
-        _propriedade_enum(obj, "Instalacao", regras.INSTALACOES, instalacao, "Onde o eletroduto passa")
+        _gravar_instalacao(obj, instalacao)
         obj.Altura3D = float(regras.ALTURA_PADRAO[instalacao] if altura is None else altura)
         eletrodutos._preparar_caminho(obj)  # refaz o raio das curvas com o tipo novo
         if pavimentos.pavimento_do_objeto(doc, obj) is None:
             pavimentos.arquivar(doc, obj, destino)
+        aplicar_estilo(obj)
+    return linhas
+
+
+GRAVANDO_INSTALACAO = False  # a bancada grava a Instalacao: o observador não trata como troca feita à mão
+
+
+def _gravar_instalacao(obj, instalacao):
+    global GRAVANDO_INSTALACAO
+    GRAVANDO_INSTALACAO = True
+    try:
+        _propriedade_enum(obj, "Instalacao", regras.INSTALACOES, instalacao, "Onde o eletroduto passa")
+    finally:
+        GRAVANDO_INSTALACAO = False
+
+
+def _comprimento(pontos):
+    return sum(((x2 - x1) ** 2 + (y2 - y1) ** 2) ** 0.5 for (x1, y1), (x2, y2) in zip(pontos, pontos[1:]))
+
+
+def aplicar_estilo(obj, pela_instalacao=False):
+    """Tipo e espessura da linha do eletroduto na planta, com a instalação coerente com a altura.
+
+    Teto ou parede: linha cheia; piso: pontilhada; aparente: traço e ponto
+    (``core.pecas_eletroduto.ESTILOS``); a espessura vem do diâmetro (``largura_da_linha``).
+
+    Por padrão a **altura manda**: o eletroduto embutido abaixo de ``LIMITE_PISO_MM`` passa a
+    "Embutido no piso" (e o de cima, a "teto ou parede"); com lances no teto e no piso, vale o
+    mais comprido (``instalacao_predominante``). Com ``pela_instalacao`` (o usuário trocou a
+    ``Instalacao`` à mão), a **instalação manda**: os trechos fora dela vão para a altura padrão dela.
+
+    Returns:
+        True se mudou alguma coisa no objeto.
+    """
+    if not hasattr(obj, "Points"):
+        return False
+    mudou = False
+    instalacao = _texto(getattr(obj, "Instalacao", regras.TETO) or regras.TETO)
+    alturas = rede.alturas_do_eletroduto(obj)
+    if pela_instalacao and instalacao != regras.APARENTE:
+        if any(regras.instalacao_pela_altura(instalacao, a) != instalacao for a in alturas):
+            rede.gravar_alturas(obj, [regras.ALTURA_PADRAO[instalacao]] * len(alturas))
+            mudou = True
+    else:
+        lances = [(_comprimento(lance["pontos"]), lance["altura"]) for lance in rede.lances_do_eletroduto(obj)]
+        nova = regras.instalacao_predominante(instalacao, lances)
+        if nova != instalacao and hasattr(obj, "Instalacao"):
+            _gravar_instalacao(obj, nova)
+            mudou = True
+        instalacao = nova
+    estilo = regras.estilo_da_instalacao(instalacao)
+    largura = regras.largura_da_linha(_texto(getattr(obj, "Diametro", "3/4")))
+    vista = getattr(obj, "ViewObject", None)
+    if vista is not None:
         try:
-            obj.ViewObject.DrawStyle = "Dashed" if regras.tracejado(instalacao) else "Solid"
+            if getattr(vista, "DrawStyle", None) != estilo:
+                vista.DrawStyle = estilo
+                mudou = True
+            if abs(float(getattr(vista, "LineWidth", 0.0) or 0.0) - largura) > 1e-6:
+                vista.LineWidth = largura
+                mudou = True
         except Exception:
             pass
-    return linhas
+    return mudou
+
+
+def aplicar_estilos(doc):
+    """``aplicar_estilo`` em todos os eletrodutos (linhas) do documento. Devolve quantos mudaram."""
+    return sum(1 for obj in rede.listar_eletrodutos(doc) if aplicar_estilo(obj))
+
+
+def instalacoes_usadas(doc):
+    """Instalações dos eletrodutos (linhas) do documento, para a legenda dos tipos de linha."""
+    return {_texto(getattr(obj, "Instalacao", regras.TETO) or regras.TETO)
+            for obj in rede.listar_eletrodutos(doc) if hasattr(obj, "Points")}
 
 
 def _texto(valor):
@@ -229,6 +299,7 @@ def anotar(doc, resultados=None):
         Quantidade de textos.
     """
     _remover_rotulos(doc)
+    aplicar_estilos(doc)  # o tipo de linha acompanha a instalação e a altura (também nos projetos antigos)
     resultados = resultados if resultados is not None else analisar(doc)
     por_pavimento = {}
     for obj in rede.listar_eletrodutos(doc):
@@ -373,6 +444,7 @@ def atualizar_depois_de_editar(doc, sempre=False):
 
     ATUALIZANDO = True
     try:
+        aplicar_estilos(doc)  # a altura mudou: o eletroduto pode ter ido do teto para o piso
         tem_3d = any(doc.getObject(f"{obj.Name}_3D") is not None for obj in rede.listar_eletrodutos(doc))
         if tem_3d:
             eletrodutos.gerar_tubos(doc, rede.listar_eletrodutos(doc))
