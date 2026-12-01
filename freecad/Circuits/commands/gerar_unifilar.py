@@ -6,7 +6,7 @@ Circuito (manual) -> Unifilar.
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from freecad.Circuits.commands._base import documento_ou_aviso, recursos
+from freecad.Circuits.commands._base import documento_ou_aviso, padronizar, recursos
 from freecad.Circuits.qt import QtWidgets
 from freecad.Circuits.core import balanceamento
 from freecad.Circuits.core import quadro as regras_quadro
@@ -349,12 +349,12 @@ class QuadroCargas:
         )
 
 
-Gui.addCommand("AddCircuito", AddCircuito())
-Gui.addCommand("BalancearFases", BalancearFases())
-Gui.addCommand("GerarMultifilar", GerarMultifilar())
-Gui.addCommand("CircuitosQuadro", CircuitosQuadro())
-Gui.addCommand("MontarCircuitos", MontarCircuitos())
-Gui.addCommand("ComponentesQuadro", ComponentesQuadro())
-Gui.addCommand("GerarUnifilar", GerarUnifilar())
-Gui.addCommand("GerarPlanilha", GerarPlanilha())
-Gui.addCommand("QuadroCargas", QuadroCargas())
+Gui.addCommand("AddCircuito", padronizar(AddCircuito()))
+Gui.addCommand("BalancearFases", padronizar(BalancearFases(), transacao=False))
+Gui.addCommand("GerarMultifilar", padronizar(GerarMultifilar()))
+Gui.addCommand("CircuitosQuadro", padronizar(CircuitosQuadro()))
+Gui.addCommand("MontarCircuitos", padronizar(MontarCircuitos()))
+Gui.addCommand("ComponentesQuadro", padronizar(ComponentesQuadro()))
+Gui.addCommand("GerarUnifilar", padronizar(GerarUnifilar()))
+Gui.addCommand("GerarPlanilha", padronizar(GerarPlanilha()))
+Gui.addCommand("QuadroCargas", padronizar(QuadroCargas(), transacao=False))

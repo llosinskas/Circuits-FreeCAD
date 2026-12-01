@@ -2,7 +2,7 @@
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from freecad.Circuits.commands._base import documento_ou_aviso, recursos
+from freecad.Circuits.commands._base import documento_ou_aviso, padronizar, recursos
 from freecad.Circuits.core import bandejas as regras
 from freecad.Circuits.qt import QtWidgets
 from freecad.Circuits.services import bandejas, eletrodutos, eletrodutos_planta, rede
@@ -128,5 +128,5 @@ class GerarSuportes:
         )
 
 
-Gui.addCommand("InsertCableTray", CableTray())
-Gui.addCommand("GerarSuportes", GerarSuportes())
+Gui.addCommand("InsertCableTray", padronizar(CableTray(), transacao=False))
+Gui.addCommand("GerarSuportes", padronizar(GerarSuportes(), transacao=False))

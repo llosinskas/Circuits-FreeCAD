@@ -24,8 +24,16 @@ O [README](../README.md) descreve cada ferramenta em detalhe. Aqui o foco é a o
 ## 1. Antes de começar
 
 - Use o **FreeCAD 1.1** ou mais novo e escolha a bancada **Engenharia** na lista de bancadas.
-- As barras próprias da bancada são três: **Planta elétrica**, **Quadros e documentos** e **Modelo e biblioteca**. Os botões com seta (▾) abrem uma lista; o botão mostra o último comando usado.
-- Todo comando também está no menu **Elétrica**.
+- As barras próprias da bancada seguem a ordem do trabalho, e todo comando também está no menu **Elétrica**, nos mesmos grupos. Os botões com seta (▾) abrem uma lista; o botão mostra o último comando usado.
+
+  | Barra | Grupos |
+  |---|---|
+  | Planta elétrica | Projeto, Ambientes, Tomadas, Energia, Iluminação, Comandos, Circuitos, Aterramento |
+  | Infraestrutura | Eletrodutos, Eletrocalhas, Verticais (subidas, descidas, prumadas), Fios e rotas |
+  | Quadros e documentos | Quadros, Medição, Dados do quadro, Montar circuitos, Diagramas, Cálculos, Documentos, Folhas |
+  | Modelo e biblioteca | Modelo 3D, BIM e IFC, Biblioteca, Apoiar |
+
+- Todos os botões se comportam igual: sem projeto aberto, os que precisam dele ficam apagados; cada um é um passo só do **Desfazer** (Ctrl+Z); e, se algum falhar no meio, o que ele fez é desfeito e uma janela explica o motivo.
 - Na primeira ativação, a bancada pode pedir para instalar a biblioteca `reportlab` (para os PDFs). Aceite, ou instale depois pelo botão do relatório.
 - Se você atualizou a bancada com o FreeCAD aberto, use **Elétrica > Outros > Reiniciar Bancada**.
 
@@ -94,8 +102,8 @@ Cada ponto já vem com potência, tensão, ligação (F+N, F+F, 3F) e altura de 
 
 ### Automaticamente, por ambiente
 
-1. **Projeto ▾ > Ambientes** transforma cada espaço do BIM (ou cada retângulo/polilinha fechada selecionada) em um ambiente com nome, tipo, área e perímetro.
-2. **Projeto ▾ > Pontos automáticos** mostra uma prévia por ambiente com as tomadas pela NBR 5410 (9.5.2), as luminárias pelo luminotécnico, o interruptor junto da porta e, se você pedir, chuveiro e ar-condicionado. Responda as perguntas do lado (porta, pia, chuveiro, ar-condicionado, lâmpada) e confirme.
+1. **Ambientes ▾ > Ambientes** transforma cada espaço do BIM (ou cada retângulo/polilinha fechada selecionada) em um ambiente com nome, tipo, área e perímetro.
+2. **Ambientes ▾ > Pontos automáticos** mostra uma prévia por ambiente com as tomadas pela NBR 5410 (9.5.2), as luminárias pelo luminotécnico, o interruptor junto da porta e, se você pedir, chuveiro e ar-condicionado. Responda as perguntas do lado (porta, pia, chuveiro, ar-condicionado, lâmpada) e confirme.
 
 Os pontos automáticos saem **sem circuito**: o passo seguinte é definir os circuitos.
 
@@ -115,22 +123,22 @@ Coloque o quadro de distribuição com **Quadros ▾ > Quadro de distribuição*
 
 ### Eletrodutos
 
-1. Com nada selecionado, **Infraestrutura ▾ > Eletroduto** abre a ferramenta de linha. Desenhe do quadro até as caixas. O **snap de ligação** prende a ponta direto na caixa do símbolo quando o cursor passa sobre ele.
+1. Com nada selecionado, **Eletrodutos ▾ > Eletroduto** abre a ferramenta de linha. Desenhe do quadro até as caixas. O **snap de ligação** prende a ponta direto na caixa do símbolo quando o cursor passa sobre ele.
 2. Selecione as linhas desenhadas e clique de novo em **Eletroduto**. Escolha diâmetro, tipo (flexível ou rígido), material, instalação e altura. A bancada:
    - junta as pontas próximas e prende os vértices nas caixas;
    - cria caixas de passagem nas derivações embutidas;
    - escreve o diâmetro (`Ø3/4"`) e as siglas das curvas e conduletes.
-3. Para um trecho em outra altura (por exemplo, descer do teto para o piso), use **Infraestrutura ▾ > Mudar altura** no trecho ou no vértice. A descida, as curvas, o símbolo na planta e o 3D se atualizam sozinhos.
+3. Para um trecho em outra altura (por exemplo, descer do teto para o piso), use **Eletrodutos ▾ > Mudar altura** no trecho ou no vértice. A descida, as curvas, o símbolo na planta e o 3D se atualizam sozinhos.
 
 ### Eletrocalhas e leitos
 
-Desenhe o trajeto com linhas, selecione e clique em **Infraestrutura ▾ > Bandeja/leito**. A bancada faz as curvas, tês, cruzetas e reduções, desenha em linha dupla e gera o 3D. **Infraestrutura ▾ > Suportes** coloca os suportes. Um eletroduto que termina na borda da eletrocalha vira uma saída (`SH` ou `SV`).
+Desenhe o trajeto com linhas, selecione e clique em **Eletrocalhas ▾ > Bandeja/leito**. A bancada faz as curvas, tês, cruzetas e reduções, desenha em linha dupla e gera o 3D. **Eletrocalhas ▾ > Suportes** coloca os suportes. Um eletroduto que termina na borda da eletrocalha vira uma saída (`SH` ou `SV`).
 
 ### Conferências
 
-- **Infraestrutura ▾ > Rota do circuito:** mostra e seleciona por onde passa o cabo de cada circuito.
-- **Infraestrutura ▾ > Ocupação eletrodutos:** confere a taxa de ocupação (53/31/40 %) e oferece aumentar os eletrodutos pequenos.
-- **Circuitos ▾ > Fios por trecho:** escreve os fios de cada eletroduto na planta (`C1 #2,5 F+N+T`).
+- **Fios e rotas ▾ > Rota do circuito:** mostra e seleciona por onde passa o cabo de cada circuito.
+- **Fios e rotas ▾ > Ocupação eletrodutos:** confere a taxa de ocupação (53/31/40 %) e oferece aumentar os eletrodutos pequenos.
+- **Fios e rotas ▾ > Fios por trecho:** escreve os fios de cada eletroduto na planta (`C1 #2,5 F+N+T`).
 
 ### Descida até as caixas
 
@@ -139,7 +147,7 @@ Desenhe o eletroduto no teto (2,80 m, por exemplo) até o símbolo da tomada, me
 - no 3D (**Modelo 3D ▾ > Modelo 3D completo**), o tubo faz a curva de 90° na ponta e desce até o topo da caixa; o eletroduto do piso sobe até a base dela;
 - se o eletroduto só passa sobre a caixa e continua, a descida sai dele sem curva;
 - no rígido, cada curva entra nos quantitativos como *Curva 90° vertical*, e o comprimento vertical entra nos metros de eletroduto;
-- **Infraestrutura ▾ > Editar descidas** lista também essas descidas (*Até a caixa de …*), onde dá para mudar a altura do eletroduto.
+- **Eletrodutos ▾ > Editar descidas** lista também essas descidas (*Até a caixa de …*), onde dá para mudar a altura do eletroduto.
 
 Depois de mudar a altura de um símbolo, gere o Modelo 3D de novo.
 
@@ -213,7 +221,7 @@ Em vez de um DR por circuito, é comum proteger vários circuitos com **um DR s�
 
 **No multifilar,** cada circuito do grupo mostra o DR com o nome do grupo (`DR1`), porque os condutores de todos eles passam pelo mesmo DR.
 
-**Nos componentes do quadro** (botão **Componentes**), o grupo conta um DR só, com essa especificação, e os circuitos dele não contam DR próprio. O tamanho da caixa em módulos DIN já considera isso.
+**Nos componentes do quadro** (**Dados do quadro ▾ > Componentes**), o grupo conta um DR só, com essa especificação, e os circuitos dele não contam DR próprio. O tamanho da caixa em módulos DIN já considera isso.
 
 **No quadro de cargas** (seção 8), a tabela lista os DRs do quadro e os circuitos de cada um.
 
@@ -241,7 +249,7 @@ O IDR aparece na entrada, depois do disjuntor geral e do DPS, com a especificaç
 
 1. **Dados do quadro ▾ > Balancear fases:** redistribui os circuitos entre R, S e T para a carga ficar o mais igual possível. Mostra antes e depois e pergunta antes de gravar. Para prender um circuito numa fase, escreva `*` depois dela (`R*`).
 2. **Dados do quadro ▾ > Quadro de cargas:** monta a planilha *Quadro de cargas* com a carga de cada circuito por fase, o total, o desequilíbrio, os DRs (inclusive os grupos) e os circuitos sem fase. Se faltarem as reservas da NBR 5410, oferece acrescentá-las.
-3. **Componentes:** lista o que vai dentro do quadro (disjuntor geral, DPS, disjuntores, DRs, barramentos e a caixa em módulos DIN) na planilha *Componentes_<quadro>*.
+3. **Dados do quadro ▾ > Componentes:** lista o que vai dentro do quadro (disjuntor geral, DPS, disjuntores, DRs, barramentos e a caixa em módulos DIN) na planilha *Componentes_<quadro>*.
 4. **Modelo 3D ▾ > Quadro 3D:** desenha o quadro em 3D com os componentes montados: a caixa no tamanho comercial (12, 18 ou 24 módulos por fileira), os trilhos DIN, o disjuntor geral, os DPS, o IDR, cada DR seguido dos disjuntores dos circuitos dele, os disjuntores com a alavanca, o barramento de fases em cima, o neutro (azul) e o terra (verde) embaixo e a porta transparente. Selecione o símbolo do quadro na planta (ou a planilha dele); sem seleção, faz todos os quadros ligados a uma planilha. O **Modelo 3D completo** também desenha os quadros assim. Cada peça tem a especificação e os circuitos nas propriedades e as propriedades IFC (disjuntor e DR como `IfcProtectiveDevice`).
 
 ## 9. Diagramas: unifilar e multifilar
@@ -266,7 +274,7 @@ Todos ficam em **Cálculos ▾**. Os formulários mostram poucas perguntas, com 
 
 ### Centro de medição (Enel SP)
 
-Fica em **Quadros ▾**, nesta ordem:
+Fica em **Medição ▾** (barra *Quadros e documentos*), nesta ordem:
 
 1. **Centro de medição** (primeiro clique): cria a planilha *Centro de medição* com os pavimentos do projeto. Num projeto só com o Térreo, as unidades ficam nele; com andares, o mais baixo fica sem unidades. Preencha por andar a cota do piso (B), as unidades (C), a demanda de cada unidade em A (D) e as fases (E).
 2. **Centro de medição** (segundo clique): compara medição agrupada, descentralizada e busway, com o custo de cada uma. **Gravar na planilha** guarda os valores do formulário.
@@ -281,7 +289,7 @@ A **descentralizada** precisa de pelo menos 2 andares com unidades. Se todos cab
 
 ### Prumadas verticais
 
-**Infraestrutura ▾ > Prumadas verticais** projeta as prumadas de energia, dados e telefonia, interfone e iluminação de emergência pelo shaft:
+**Verticais ▾ > Prumadas verticais** projeta as prumadas de energia, dados e telefonia, interfone e iluminação de emergência pelo shaft:
 
 1. Crie antes os pavimentos (e, se quiser, a planilha do centro de medição: as unidades de cada andar vêm dela).
 2. Clique no botão, marque os sistemas, confira a tabela de andares e as quantidades por unidade e veja a prévia de cada trecho.
@@ -307,7 +315,7 @@ O luminotécnico fica em **Iluminação ▾ > Luminotécnico** (com o retângulo
 
 Para imprimir, use os botões de exportação do TechDraw com a folha aberta.
 
-**BIM e IFC:** todo objeto da bancada recebe a classe IFC e as propriedades para a exportação (veja no painel de propriedades, grupos *IFC* e *IFC Attributes*): a tomada é `IfcOutlet`, a luminária `IfcLightFixture`, o interruptor `IfcSwitchingDevice`, a caixa de passagem `IfcJunctionBox`, o quadro `IfcElectricDistributionBoard`, o eletroduto e a eletrocalha `IfcCableCarrierSegment`, o busway `IfcCableSegment`. As propriedades seguem os conjuntos do IFC4 (tensão, potência, fator de potência, polos, diâmetro, largura...) e o conjunto *Circuits_Eletrica* (circuito, quadro, comando, pavimento, altura de montagem); o `Tag` é o circuito (`QD1-C3`). Elas se atualizam sozinhas quando o objeto muda. **Modelo 3D ▾ > Propriedades BIM** grava tudo de uma vez (use em projetos antigos), e **Modelo 3D ▾ > Exportar IFC** grava o arquivo `.ifc`: gere antes o **Modelo 3D completo**, porque no IFC vão os sólidos (as caixas, os tubos, as eletrocalhas, os quadros); os símbolos 2D viram anotações. Para os pavimentos virarem andares no IFC, use níveis da bancada BIM.
+**BIM e IFC:** todo objeto da bancada recebe a classe IFC e as propriedades para a exportação (veja no painel de propriedades, grupos *IFC* e *IFC Attributes*): a tomada é `IfcOutlet`, a luminária `IfcLightFixture`, o interruptor `IfcSwitchingDevice`, a caixa de passagem `IfcJunctionBox`, o quadro `IfcElectricDistributionBoard`, o eletroduto e a eletrocalha `IfcCableCarrierSegment`, o busway `IfcCableSegment`. As propriedades seguem os conjuntos do IFC4 (tensão, potência, fator de potência, polos, diâmetro, largura...) e o conjunto *Circuits_Eletrica* (circuito, quadro, comando, pavimento, altura de montagem); o `Tag` é o circuito (`QD1-C3`). Elas se atualizam sozinhas quando o objeto muda. **BIM e IFC ▾ > Propriedades BIM** grava tudo de uma vez (use em projetos antigos), e **BIM e IFC ▾ > Exportar IFC** grava o arquivo `.ifc`: gere antes o **Modelo 3D completo**, porque no IFC vão os sólidos (as caixas, os tubos, as eletrocalhas, os quadros); os símbolos 2D viram anotações. Para os pavimentos virarem andares no IFC, use níveis da bancada BIM.
 
 ## 12. Problemas comuns
 

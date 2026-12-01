@@ -2,7 +2,7 @@
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from freecad.Circuits.commands._base import documento_ou_aviso, recursos
+from freecad.Circuits.commands._base import documento_ou_aviso, padronizar, recursos
 from freecad.Circuits.qt import QtWidgets
 from freecad.Circuits.services import eletrodutos_planta, rede, roteamento, verticais
 from freecad.Circuits.UI.dialogs.descidas_dialog import CAIXA, DescidasDialog
@@ -396,12 +396,12 @@ class MudarAltura:
         )
 
 
-Gui.addCommand("ConectarEletrodutos", ConectarEletrodutos())
-Gui.addCommand("EditarDescidas", EditarDescidas())
-Gui.addCommand("ListaVerticais", ListaVerticais())
-Gui.addCommand("SimbolosVerticais", SimbolosVerticais())
-Gui.addCommand("DetalharVerticais", DetalharVerticais())
-Gui.addCommand("RotaCircuito", RotaCircuito())
-Gui.addCommand("OcupacaoEletrodutos", OcupacaoEletrodutos())
-Gui.addCommand("IdentificarFios", IdentificarFios())
-Gui.addCommand("MudarAltura", MudarAltura())
+Gui.addCommand("ConectarEletrodutos", padronizar(ConectarEletrodutos()))
+Gui.addCommand("EditarDescidas", padronizar(EditarDescidas(), transacao=False))
+Gui.addCommand("ListaVerticais", padronizar(ListaVerticais()))
+Gui.addCommand("SimbolosVerticais", padronizar(SimbolosVerticais()))
+Gui.addCommand("DetalharVerticais", padronizar(DetalharVerticais()))
+Gui.addCommand("RotaCircuito", padronizar(RotaCircuito(), transacao=False))
+Gui.addCommand("OcupacaoEletrodutos", padronizar(OcupacaoEletrodutos(), transacao=False))
+Gui.addCommand("IdentificarFios", padronizar(IdentificarFios(), transacao=False))
+Gui.addCommand("MudarAltura", padronizar(MudarAltura(), transacao=False))

@@ -2,7 +2,7 @@
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from freecad.Circuits.commands._base import documento_ou_aviso, recursos
+from freecad.Circuits.commands._base import documento_ou_aviso, padronizar, recursos
 from freecad.Circuits.commands.gerar_unifilar import _escolher_quadro
 from freecad.Circuits.core import comando, curto, fator_potencia, formularios
 from freecad.Circuits.core.functions.Predial import demanda, gerador, luminotecnico, pressurizacao, recalque
@@ -326,11 +326,11 @@ class CalcCurto:
         )
 
 
-Gui.addCommand("CalcDemanda", CalcDemanda())
-Gui.addCommand("CalcGerador", CalcGerador())
-Gui.addCommand("DistribuirLuminarias", DistribuirLuminarias())
-Gui.addCommand("CalcPressurizacao", CalcPressurizacao())
-Gui.addCommand("CalcRecalque", CalcRecalque())
-Gui.addCommand("CalcPartidaMotor", CalcPartidaMotor())
-Gui.addCommand("CalcFatorPotencia", CalcFatorPotencia())
-Gui.addCommand("CalcCurto", CalcCurto())
+Gui.addCommand("CalcDemanda", padronizar(CalcDemanda()))
+Gui.addCommand("CalcGerador", padronizar(CalcGerador()))
+Gui.addCommand("DistribuirLuminarias", padronizar(DistribuirLuminarias()))
+Gui.addCommand("CalcPressurizacao", padronizar(CalcPressurizacao(), documento=False, transacao=False))
+Gui.addCommand("CalcRecalque", padronizar(CalcRecalque(), documento=False, transacao=False))
+Gui.addCommand("CalcPartidaMotor", padronizar(CalcPartidaMotor(), documento=False, transacao=False))
+Gui.addCommand("CalcFatorPotencia", padronizar(CalcFatorPotencia(), documento=False, transacao=False))
+Gui.addCommand("CalcCurto", padronizar(CalcCurto(), transacao=False))

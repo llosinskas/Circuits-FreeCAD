@@ -2,7 +2,7 @@
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from freecad.Circuits.commands._base import documento_ou_aviso, recursos
+from freecad.Circuits.commands._base import documento_ou_aviso, padronizar, recursos
 from freecad.Circuits.core import formularios
 from freecad.Circuits.core.functions.Predial import aterramento as calculo
 from freecad.Circuits.qt import QtWidgets
@@ -77,5 +77,5 @@ class CalcAterramento:
         )
 
 
-Gui.addCommand("CondutorAterramento", CondutorAterramento())
-Gui.addCommand("CalcAterramento", CalcAterramento())
+Gui.addCommand("CondutorAterramento", padronizar(CondutorAterramento()))
+Gui.addCommand("CalcAterramento", padronizar(CalcAterramento(), documento=False, transacao=False))

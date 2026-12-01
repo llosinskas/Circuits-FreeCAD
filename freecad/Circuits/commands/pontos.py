@@ -6,7 +6,7 @@ Há um comando por símbolo de ``core.simbolos.CATALOGO``, com o ID
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from freecad.Circuits.commands._base import documento_ou_aviso, recursos
+from freecad.Circuits.commands._base import documento_ou_aviso, padronizar, recursos
 from freecad.Circuits.core.simbolos import CATALOGO
 from freecad.Circuits.objects.ponto import create_ponto
 from freecad.Circuits.qt import QtCore, QtWidgets
@@ -139,7 +139,7 @@ class GerarNotas:
 
 
 for _simbolo in CATALOGO:
-    Gui.addCommand(PREFIXO + _simbolo, InserirPonto(_simbolo))
-Gui.addCommand("LegendaSimbolos", LegendaSimbolos())
-Gui.addCommand("PlanilhaNotas", PlanilhaNotas())
-Gui.addCommand("GerarNotas", GerarNotas())
+    Gui.addCommand(PREFIXO + _simbolo, padronizar(InserirPonto(_simbolo), transacao=False))
+Gui.addCommand("LegendaSimbolos", padronizar(LegendaSimbolos()))
+Gui.addCommand("PlanilhaNotas", padronizar(PlanilhaNotas()))
+Gui.addCommand("GerarNotas", padronizar(GerarNotas()))

@@ -1,7 +1,7 @@
 """Comando para iniciar o projeto de um quadro elétrico."""
 import FreeCADGui as Gui
 
-from freecad.Circuits.commands._base import documento_ou_aviso, recursos
+from freecad.Circuits.commands._base import documento_ou_aviso, padronizar, recursos
 from freecad.Circuits.services.documento import GRUPOS_QUADRO, criar_grupos
 
 
@@ -20,4 +20,4 @@ class NewQuadro:
         )
 
 
-Gui.addCommand("NewQuadro", NewQuadro())
+Gui.addCommand("NewQuadro", padronizar(NewQuadro()))

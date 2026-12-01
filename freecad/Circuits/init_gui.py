@@ -78,6 +78,8 @@ BIM_TOOLS = ["Arch_Wall", "BIM_Door", "Arch_Space", "BIM_Library"]
 BIM_EXTRA_TOOLS = ["BIM_Project", "BIM_Column", "BIM_Beam", "BIM_Slab"]
 
 # --- Comandos da bancada -------------------------------------------------------
+# Organização por etapa de trabalho: projeto e planta → infraestrutura → quadros e documentos →
+# modelo 3D, BIM e biblioteca. Cada lista é um grupo (botão com lista suspensa) e um submenu.
 PROJECT_TOOLS = [
     "newProjetctEletrical",
     "ParametrosProjeto",
@@ -85,11 +87,9 @@ PROJECT_TOOLS = [
     "AdicionarNivelBIM",
     "MoverParaPavimento",
     "AjustarCotas",
-    "GerarAmbientes",
-    "PontosAutomaticos",
-    "newSpreadsheet",
     "ImportQET",
 ]
+ROOM_TOOLS = ["GerarAmbientes", "PontosAutomaticos"]
 OUTLET_TOOLS = ["Ponto_tomada_baixa", "Ponto_tomada_media", "Ponto_tomada_alta", "Ponto_tomada_piso"]
 POWER_TOOLS = ["Ponto_chuveiro", "Ponto_ar_condicionado", "Ponto_ventilador", "Ponto_ponto_forca", "Ponto_campainha"]
 LIGHTING_TOOLS = [
@@ -107,6 +107,7 @@ SWITCH_TOOLS = [
     "Ponto_botao_campainha",
     "Ponto_fotocelula",
 ]
+CIRCUIT_TOOLS = ["DefinirCircuito", "LigarInterruptor", "IdentificarPontos"]
 GROUNDING_TOOLS = [
     "Ponto_haste_aterramento",
     "Ponto_caixa_inspecao",
@@ -114,37 +115,35 @@ GROUNDING_TOOLS = [
     "CondutorAterramento",
     "CalcAterramento",
 ]
+CONDUIT_TOOLS = [
+    "InsertConduit", "Ponto_caixa_passagem", "ConectarEletrodutos", "Add_Node", "MudarAltura", "EditarDescidas",
+]
+TRAY_TOOLS = ["InsertCableTray", "GerarSuportes"]
+VERTICAL_TOOLS = ["SimbolosVerticais", "DetalharVerticais", "ListaVerticais", "ProjetoPrumadas"]
+WIRING_TOOLS = ["Cabo", "IdentificarFios", "RotaCircuito", "OcupacaoEletrodutos"]
+INFRA_TOOLS = CONDUIT_TOOLS + TRAY_TOOLS + VERTICAL_TOOLS + WIRING_TOOLS
 BOARD_SYMBOL_TOOLS = [
     "Ponto_quadro_distribuicao", "Ponto_quadro_comando", "Ponto_quadro_medicao", "Ponto_medicao_agrupada",
-    "Ponto_gerador", "Ponto_qta", "PlanejarMedicao", "GerarCentroMedicao", "InserirColunaMedicao",
-    "MuralMedicao", "InserirBusway",
+    "Ponto_gerador", "Ponto_qta",
 ]
-CIRCUIT_TOOLS = ["DefinirCircuito", "LigarInterruptor", "IdentificarPontos", "IdentificarFios"]
-INFRA_TOOLS = [
-    "InsertConduit", "Ponto_caixa_passagem", "ConectarEletrodutos", "RotaCircuito", "OcupacaoEletrodutos",
-    "Add_Node", "MudarAltura", "ListaVerticais", "SimbolosVerticais", "EditarDescidas", "DetalharVerticais", "Cabo",
-    "InsertCableTray", "GerarSuportes", "ProjetoPrumadas",
-]
-BOARD_DATA_TOOLS = ["GerarPlanilha", "CircuitosQuadro", "AddCircuito", "BalancearFases", "QuadroCargas"]
-BOARD_TOOLS = [
-    "GerarPlanilha", "CircuitosQuadro", "AddCircuito", "BalancearFases", "QuadroCargas", "MontarCircuitos",
-    "ComponentesQuadro",
-    "GerarUnifilar", "GerarMultifilar",
-]
+METERING_TOOLS = ["PlanejarMedicao", "GerarCentroMedicao", "InserirColunaMedicao", "MuralMedicao", "InserirBusway"]
+BOARD_DATA_TOOLS = ["GerarPlanilha", "CircuitosQuadro", "AddCircuito", "newSpreadsheet", "BalancearFases",
+                    "QuadroCargas", "ComponentesQuadro"]
 DIAGRAM_TOOLS = ["GerarUnifilar", "GerarMultifilar"]
+BOARD_TOOLS = BOARD_DATA_TOOLS + ["MontarCircuitos"] + DIAGRAM_TOOLS
 CALC_TOOLS = ["CalcDemanda", "CalcGerador", "CalcCurto", "CalcFatorPotencia", "CalcPartidaMotor", "CalcPressurizacao",
               "CalcRecalque"]
 DOCUMENT_TOOLS = [
-    "GerarQuantitativos",
     "LegendaSimbolos",
     "PlanilhaNotas",
     "GerarNotas",
-    "PintarSketches",
+    "GerarQuantitativos",
     "GenerateReport",
+    "PintarSketches",
 ]
 SHEET_TOOLS = ["NovaFolha", "InserirNaFolha", "CorteNaFolha", "DetalheNaFolha", "OrganizarFolha", "AtualizarFolhas"]
-MODEL_3D_TOOLS = ["Gerar3DCompleto", "Quadro3D", "Generate3DSwitches", "Generate3DConduits", "Gerar3D", "PropriedadesBIM",
-                  "ExportarIFC"]
+MODEL_3D_TOOLS = ["Gerar3DCompleto", "Quadro3D", "Generate3DSwitches", "Generate3DConduits", "Gerar3D"]
+BIM_EXPORT_TOOLS = ["PropriedadesBIM", "ExportarIFC"]
 LIBRARY_TOOLS = ["InsertEquipaments", "InsertComponent", "CreateModel", "ListElements"]
 
 # Só no menu: comandos antigos, incompletos ou de uso raro.
@@ -162,37 +161,43 @@ EXTRA_TOOLS = [
 
 # Botões com lista suspensa: ID do grupo -> (legenda, dica, comandos).
 # O botão mostra o ícone do último comando usado; a seta abre os demais.
+# Os IDs ficam gravados nas barras personalizadas dos usuários: não mude os que já existem.
 GROUPS = {
-    "Grupo_Projeto": ("Projeto", "Novo projeto, pavimentos, ambientes, pontos automáticos, planilha de circuitos e importação do QElectroTech", PROJECT_TOOLS),
+    "Grupo_Projeto": ("Projeto", "Novo projeto, parâmetros, pavimentos e níveis do BIM, cotas e importação do QElectroTech", PROJECT_TOOLS),
+    "Grupo_Ambientes": ("Ambientes", "Ambientes a partir da arquitetura e pontos automáticos pela NBR 5410", ROOM_TOOLS),
     "Grupo_Tomadas": ("Tomadas", "Tomadas baixa, média, alta e de piso", OUTLET_TOOLS),
     "Grupo_Energia": ("Energia", "Chuveiro, ar-condicionado, ventilador, ponto de força e campainha", POWER_TOOLS),
     "Grupo_Iluminacao": ("Iluminação", "Luz de teto, arandela, tubular, embutida, de emergência e o luminotécnico", LIGHTING_TOOLS),
     "Grupo_Interruptores": (
         "Comandos", "Interruptor simples, paralelo e intermediário, botão de campainha e fotocélula", SWITCH_TOOLS
     ),
+    "Grupo_Circuitos": ("Circuitos", "Definir o circuito dos pontos, ligar interruptores e identificar os pontos", CIRCUIT_TOOLS),
     "Grupo_Aterramento": (
         "Aterramento", "Haste, caixa de inspeção, BEP, condutor de cobre nu e resistência de aterramento",
         GROUNDING_TOOLS,
     ),
-    "Grupo_Quadros": ("Quadros", "Quadro de distribuição, de comando, de medição, medição agrupada, gerador e QTA, na planta; centro de medição Enel (busway ou medição agrupada)", BOARD_SYMBOL_TOOLS),
-    "Grupo_DadosQuadro": ("Dados do quadro", "Planilha de dados do quadro, planilha de circuitos, circuito digitado em formulário, balanceamento das fases e quadro de cargas", BOARD_DATA_TOOLS),
-    "Grupo_Circuitos": ("Circuitos", "Definir o circuito dos pontos, ligar interruptores e identificar na planta", CIRCUIT_TOOLS),
     "Grupo_Infra": (
-        "Infraestrutura",
-        "Eletroduto, caixa de passagem, conexão às caixas, divisão de trecho, verticais, fiação, "
-        "bandejas e leitos com conexões e suportes",
-        INFRA_TOOLS,
+        "Eletrodutos", "Eletroduto, caixa de passagem, conexão às caixas, divisão de trecho, altura e descidas",
+        CONDUIT_TOOLS,
     ),
+    "Grupo_Eletrocalhas": ("Eletrocalhas", "Eletrocalhas e leitos com conexões, e os suportes", TRAY_TOOLS),
+    "Grupo_Verticais": (
+        "Verticais", "Símbolos e detalhes de subida e descida, lista de verticais e prumadas do edifício",
+        VERTICAL_TOOLS,
+    ),
+    "Grupo_Fiacao": ("Fios e rotas", "Fiação nos pontos, fios por trecho, rota dos circuitos e ocupação dos eletrodutos", WIRING_TOOLS),
+    "Grupo_Quadros": ("Quadros", "Quadro de distribuição, de comando, de medição, medição agrupada, gerador e QTA, na planta", BOARD_SYMBOL_TOOLS),
+    "Grupo_Medicao": ("Medição", "Centro de medição Enel: planejar, gerar, colunas, mural e busway", METERING_TOOLS),
+    "Grupo_DadosQuadro": ("Dados do quadro", "Planilha do quadro, planilha de circuitos, circuito por formulário, balanceamento das fases, quadro de cargas e componentes", BOARD_DATA_TOOLS),
     "Grupo_Diagramas": ("Diagramas", "Diagramas unifilar e multifilar de cada quadro", DIAGRAM_TOOLS),
     "Grupo_Calculos": ("Cálculos", "Demanda do quadro, gerador diesel, curto-circuito, fator de potência, partida de motor, pressurização de escada e bomba de recalque", CALC_TOOLS),
-    "Grupo_Documentos": ("Documentos", "Quantitativos, legenda de símbolos, notas, Sketches em preto e relatório em PDF", DOCUMENT_TOOLS),
+    "Grupo_Documentos": ("Documentos", "Legenda de símbolos, notas, quantitativos, relatório em PDF e Sketches em preto", DOCUMENT_TOOLS),
     "Grupo_Folhas": (
         "Folhas", "Folhas de desenho com carimbo: planta, diagramas, cortes e detalhes arrumados na escala",
         SHEET_TOOLS,
     ),
-    "Grupo_3D": (
-        "Modelo 3D", "Modelo 3D completo num clique, ou só caixas, eletrodutos ou tomadas TUG antigas; propriedades BIM e IFC", MODEL_3D_TOOLS,
-    ),
+    "Grupo_3D": ("Modelo 3D", "Modelo 3D completo num clique, quadro com os componentes, ou só caixas e eletrodutos", MODEL_3D_TOOLS),
+    "Grupo_BIM": ("BIM e IFC", "Propriedades BIM dos objetos e exportação IFC", BIM_EXPORT_TOOLS),
     "Grupo_Biblioteca": ("Biblioteca", "Equipamentos e componentes da biblioteca; criar e importar modelos", LIBRARY_TOOLS),
 }
 
@@ -202,29 +207,33 @@ ELECTRIC_TOOLBARS = [
         _tr("Workbench", "Planta elétrica"),
         [
             "Grupo_Projeto",
+            "Grupo_Ambientes",
             "Grupo_Tomadas",
             "Grupo_Energia",
             "Grupo_Iluminacao",
             "Grupo_Interruptores",
             "Grupo_Circuitos",
-            "Grupo_Infra",
             "Grupo_Aterramento",
         ],
+    ),
+    (
+        _tr("Workbench", "Infraestrutura"),
+        ["Grupo_Infra", "Grupo_Eletrocalhas", "Grupo_Verticais", "Grupo_Fiacao"],
     ),
     (
         _tr("Workbench", "Quadros e documentos"),
         [
             "Grupo_Quadros",
+            "Grupo_Medicao",
             "Grupo_DadosQuadro",
             "MontarCircuitos",
-            "ComponentesQuadro",
             "Grupo_Diagramas",
             "Grupo_Calculos",
             "Grupo_Documentos",
             "Grupo_Folhas",
         ],
     ),
-    (_tr("Workbench", "Modelo e biblioteca"), ["Grupo_3D", "Grupo_Biblioteca", "ApoiarProjeto"]),
+    (_tr("Workbench", "Modelo e biblioteca"), ["Grupo_3D", "Grupo_BIM", "Grupo_Biblioteca", "ApoiarProjeto"]),
 ]
 TOOLBARS = ELECTRIC_TOOLBARS + [
     (_tr("Workbench", "Desenho"), DRAWING_TOOLS),
@@ -234,22 +243,29 @@ TOOLBARS = ELECTRIC_TOOLBARS + [
 ]
 MENU = "&Elétrica"
 MENU_DESENHO = "&Desenho 2D"
+# O menu segue a mesma ordem das barras: uma etapa de trabalho por bloco.
 MENUS = [
     ([MENU, "Projeto"], PROJECT_TOOLS),
+    ([MENU, "Ambientes"], ROOM_TOOLS),
     ([MENU, "Tomadas"], OUTLET_TOOLS),
     ([MENU, "Pontos de energia"], POWER_TOOLS),
     ([MENU, "Iluminação"], LIGHTING_TOOLS),
     ([MENU, "Comandos e campainha"], SWITCH_TOOLS),
+    ([MENU, "Circuitos"], CIRCUIT_TOOLS),
     ([MENU, "Aterramento"], GROUNDING_TOOLS),
-    ([MENU, "Quadros e medição"], BOARD_SYMBOL_TOOLS),
-    ([MENU, "Circuitos e comandos"], CIRCUIT_TOOLS),
     ([MENU, "Alinhar e escalar símbolos"], ALIGN_TOOLS),
-    ([MENU, "Eletrodutos, bandejas e fiação"], INFRA_TOOLS),
+    ([MENU, "Eletrodutos"], CONDUIT_TOOLS),
+    ([MENU, "Eletrocalhas e leitos"], TRAY_TOOLS),
+    ([MENU, "Verticais e prumadas"], VERTICAL_TOOLS),
+    ([MENU, "Fiação e ocupação"], WIRING_TOOLS),
+    ([MENU, "Quadros na planta"], BOARD_SYMBOL_TOOLS),
+    ([MENU, "Centro de medição"], METERING_TOOLS),
     ([MENU, "Quadros e diagramas"], BOARD_TOOLS),
-    ([MENU, "Cálculos prediais"], CALC_TOOLS),
+    ([MENU, "Cálculos"], CALC_TOOLS),
     ([MENU, "Documentos"], DOCUMENT_TOOLS),
     ([MENU, "Folhas de desenho"], SHEET_TOOLS),
     ([MENU, "Modelo 3D"], MODEL_3D_TOOLS),
+    ([MENU, "BIM e IFC"], BIM_EXPORT_TOOLS),
     ([MENU, "Biblioteca"], LIBRARY_TOOLS),
     ([MENU, "Outros"], EXTRA_TOOLS),
     ([MENU], ["ApoiarProjeto"]),

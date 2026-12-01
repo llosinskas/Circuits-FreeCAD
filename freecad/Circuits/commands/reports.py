@@ -4,7 +4,7 @@ import os
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from freecad.Circuits.commands._base import recursos
+from freecad.Circuits.commands._base import padronizar, recursos
 from freecad.Circuits.qt import QtWidgets
 from freecad.Circuits.UI.dialogs import dependencias
 from freecad.Circuits.services import quantitativos
@@ -105,5 +105,5 @@ class GerarQuantitativos:
         )
 
 
-Gui.addCommand("GenerateReport", GenerateReport())
-Gui.addCommand("GerarQuantitativos", GerarQuantitativos())
+Gui.addCommand("GenerateReport", padronizar(GenerateReport(), transacao=False))
+Gui.addCommand("GerarQuantitativos", padronizar(GerarQuantitativos(), transacao=False))

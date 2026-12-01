@@ -5,7 +5,7 @@ import sys
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from freecad.Circuits.commands._base import documento_ou_aviso, recursos
+from freecad.Circuits.commands._base import documento_ou_aviso, padronizar, recursos
 from freecad.Circuits.services import estilo
 
 _PACOTE = "freecad.Circuits"
@@ -90,7 +90,7 @@ class ApoiarProjeto:
         )
 
 
-Gui.addCommand("GetSpaces", GetSpaces())
-Gui.addCommand("ApoiarProjeto", ApoiarProjeto())
-Gui.addCommand("PintarSketches", PintarSketches())
-Gui.addCommand("ReiniciarBancada", ReiniciarBancada())
+Gui.addCommand("GetSpaces", padronizar(GetSpaces(), transacao=False))
+Gui.addCommand("ApoiarProjeto", padronizar(ApoiarProjeto(), documento=False, transacao=False))
+Gui.addCommand("PintarSketches", padronizar(PintarSketches()))
+Gui.addCommand("ReiniciarBancada", padronizar(ReiniciarBancada(), documento=False, transacao=False))

@@ -5,7 +5,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from freecad.Circuits import ELECTRIC_LIBRARY_PATH
-from freecad.Circuits.commands._base import documento_ou_aviso, recursos
+from freecad.Circuits.commands._base import documento_ou_aviso, padronizar, recursos
 from freecad.Circuits.qt import QtWidgets
 from freecad.Circuits.services import biblioteca, novo_projeto, parametros, planilhas
 from freecad.Circuits.UI.dialogs.novo_projeto_dialog import NovoProjetoDialog
@@ -174,9 +174,9 @@ class listElements:
         )
 
 
-Gui.addCommand("newProjetctEletrical", newProjetctEletrical())
-Gui.addCommand("newSpreadsheet", newSpreadsheet())
-Gui.addCommand("AddSpreadsheet", addCircuit())
-Gui.addCommand("ListElements", listElements())
-Gui.addCommand("CreateModel", CreateModel())
-Gui.addCommand("ParametrosProjeto", ParametrosProjeto())
+Gui.addCommand("newProjetctEletrical", padronizar(newProjetctEletrical(), documento=False, transacao=False))
+Gui.addCommand("newSpreadsheet", padronizar(newSpreadsheet()))
+Gui.addCommand("AddSpreadsheet", padronizar(addCircuit(), transacao=False))
+Gui.addCommand("ListElements", padronizar(listElements(), transacao=False))
+Gui.addCommand("CreateModel", padronizar(CreateModel(), documento=False, transacao=False))
+Gui.addCommand("ParametrosProjeto", padronizar(ParametrosProjeto()))

@@ -1,7 +1,7 @@
 """Comandos para alinhar, distribuir e mudar a escala dos símbolos da planta."""
 import FreeCADGui as Gui
 
-from freecad.Circuits.commands._base import documento_ou_aviso, recursos
+from freecad.Circuits.commands._base import documento_ou_aviso, padronizar, recursos
 from freecad.Circuits.qt import QtWidgets
 from freecad.Circuits.objects.ponto import escala_padrao
 from freecad.Circuits.services import alinhamento, escala
@@ -102,6 +102,6 @@ class EscalaSimbolos:
         )
 
 
-Gui.addCommand("AlinharPontos", AlinharPontos())
-Gui.addCommand("EscalaSimbolos", EscalaSimbolos())
-Gui.addCommand("DistribuirPontos", DistribuirPontos())
+Gui.addCommand("AlinharPontos", padronizar(AlinharPontos()))
+Gui.addCommand("EscalaSimbolos", padronizar(EscalaSimbolos()))
+Gui.addCommand("DistribuirPontos", padronizar(DistribuirPontos()))

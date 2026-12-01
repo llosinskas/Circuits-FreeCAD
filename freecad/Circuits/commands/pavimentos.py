@@ -2,7 +2,7 @@
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from freecad.Circuits.commands._base import documento_ou_aviso, recursos
+from freecad.Circuits.commands._base import documento_ou_aviso, padronizar, recursos
 from freecad.Circuits.qt import QtWidgets
 from freecad.Circuits.services import pavimentos as servico
 from freecad.Circuits.UI.dialogs.pavimento_dialog import DefinirPavimentoDialog
@@ -127,7 +127,7 @@ class MoverParaPavimento:
         )
 
 
-Gui.addCommand("DefinirPavimento", DefinirPavimento())
-Gui.addCommand("AdicionarNivelBIM", AdicionarNivelBIM())
-Gui.addCommand("MoverParaPavimento", MoverParaPavimento())
-Gui.addCommand("AjustarCotas", AjustarCotas())
+Gui.addCommand("DefinirPavimento", padronizar(DefinirPavimento()))
+Gui.addCommand("AdicionarNivelBIM", padronizar(AdicionarNivelBIM()))
+Gui.addCommand("MoverParaPavimento", padronizar(MoverParaPavimento()))
+Gui.addCommand("AjustarCotas", padronizar(AjustarCotas()))

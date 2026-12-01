@@ -4,7 +4,7 @@ import os
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from freecad.Circuits.commands._base import documento_ou_aviso, recursos
+from freecad.Circuits.commands._base import documento_ou_aviso, padronizar, recursos
 from freecad.Circuits.qt import QtWidgets
 from freecad.Circuits.services import bim
 
@@ -83,5 +83,5 @@ class ExportarIFC:
             "(caixas, eletrodutos, eletrocalhas, quadros e colunas em 3D, prumadas).")
 
 
-Gui.addCommand("PropriedadesBIM", PropriedadesBIM())
-Gui.addCommand("ExportarIFC", ExportarIFC())
+Gui.addCommand("PropriedadesBIM", padronizar(PropriedadesBIM(), transacao=False))
+Gui.addCommand("ExportarIFC", padronizar(ExportarIFC()))

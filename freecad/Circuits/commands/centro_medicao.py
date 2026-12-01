@@ -2,7 +2,7 @@
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from freecad.Circuits.commands._base import documento_ou_aviso, recursos
+from freecad.Circuits.commands._base import documento_ou_aviso, padronizar, recursos
 from freecad.Circuits.core import centro_medicao as regras
 from freecad.Circuits.core import formularios
 from freecad.Circuits.qt import QtWidgets
@@ -342,8 +342,8 @@ class InserirBusway:
         )
 
 
-Gui.addCommand("PlanejarMedicao", PlanejarMedicao())
-Gui.addCommand("InserirColunaMedicao", InserirColunaMedicao())
-Gui.addCommand("InserirBusway", InserirBusway())
-Gui.addCommand("GerarCentroMedicao", GerarCentroMedicao())
-Gui.addCommand("MuralMedicao", MuralMedicao())
+Gui.addCommand("PlanejarMedicao", padronizar(PlanejarMedicao()))
+Gui.addCommand("InserirColunaMedicao", padronizar(InserirColunaMedicao(), transacao=False))
+Gui.addCommand("InserirBusway", padronizar(InserirBusway(), transacao=False))
+Gui.addCommand("GerarCentroMedicao", padronizar(GerarCentroMedicao(), transacao=False))
+Gui.addCommand("MuralMedicao", padronizar(MuralMedicao(), transacao=False))

@@ -2,7 +2,7 @@
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from freecad.Circuits.commands._base import documento_ou_aviso, recursos
+from freecad.Circuits.commands._base import documento_ou_aviso, padronizar, recursos
 from freecad.Circuits.objects.prumada import andares_do_texto
 from freecad.Circuits.qt import QtWidgets
 from freecad.Circuits.services import alinhamento, pavimentos
@@ -95,4 +95,4 @@ class ProjetoPrumadas:
         )
 
 
-Gui.addCommand("ProjetoPrumadas", ProjetoPrumadas())
+Gui.addCommand("ProjetoPrumadas", padronizar(ProjetoPrumadas(), transacao=False))

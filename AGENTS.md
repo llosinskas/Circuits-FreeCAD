@@ -152,33 +152,48 @@ Regras gerais:
 
 ## Barras e legendas
 
-As barras ficam em `init_gui.py`. As três barras próprias são enxutas: os comandos parecidos ficam em **grupos**, botões com lista suspensa definidos em `GROUPS` e registrados por `commands/grupos.py`. O botão do grupo mostra o ícone do último comando usado; a seta abre os outros.
+As barras ficam em `init_gui.py`. As quatro barras próprias são enxutas: os comandos parecidos ficam em **grupos**, botões com lista suspensa definidos em `GROUPS` e registrados por `commands/grupos.py`. O botão do grupo mostra o ícone do último comando usado; a seta abre os outros.
 
 | Barra | Botões (▾ = grupo) |
 |---|---|
-| Planta elétrica | Projeto ▾, Tomadas ▾, Energia ▾, Iluminação ▾, Comandos ▾, Circuitos ▾, Infraestrutura ▾, Aterramento ▾ |
-| Quadros e documentos | Quadros ▾, Dados do quadro ▾, `MontarCircuitos`, `ComponentesQuadro`, Diagramas ▾ (nesta ordem de uso), Cálculos ▾, Documentos ▾, Folhas ▾ |
-| Modelo e biblioteca | Modelo 3D ▾, Biblioteca ▾, `ApoiarProjeto` (Apoiar) |
+| Planta elétrica | Projeto ▾, Ambientes ▾, Tomadas ▾, Energia ▾, Iluminação ▾, Comandos ▾, Circuitos ▾, Aterramento ▾ |
+| Infraestrutura | Eletrodutos ▾, Eletrocalhas ▾, Verticais ▾, Fios e rotas ▾ |
+| Quadros e documentos | Quadros ▾, Medição ▾, Dados do quadro ▾, `MontarCircuitos`, Diagramas ▾, Cálculos ▾, Documentos ▾, Folhas ▾ (nesta ordem de uso) |
+| Modelo e biblioteca | Modelo 3D ▾, BIM e IFC ▾, Biblioteca ▾, `ApoiarProjeto` (Apoiar) |
 | Desenho, Modificador, Snap, Arquitetura | só os comandos nativos de uso frequente em planta; *Desenho* começa com `Draft_SelectPlane` (plano de trabalho); *Modificador* termina com `AlinharPontos`, `DistribuirPontos` e `EscalaSimbolos` |
+
+As barras e o menu **Elétrica** seguem a ordem do trabalho (projeto e planta → infraestrutura → quadros e documentos → modelo, BIM e biblioteca); cada lista de `init_gui.py` é um grupo e um submenu. Os IDs dos grupos ficam nas barras personalizadas dos usuários: os antigos não mudam (o `Grupo_Infra` virou "Eletrodutos"), e os novos são `Grupo_Ambientes`, `Grupo_Eletrocalhas`, `Grupo_Verticais`, `Grupo_Fiacao`, `Grupo_Medicao` e `Grupo_BIM`.
 
 | Grupo | Comandos |
 |---|---|
-| `Grupo_Projeto` | `newProjetctEletrical`, `ParametrosProjeto`, `DefinirPavimento`, `AdicionarNivelBIM`, `MoverParaPavimento`, `AjustarCotas`, `GerarAmbientes`, `PontosAutomaticos`, `newSpreadsheet`, `ImportQET` |
+| `Grupo_Projeto` | `newProjetctEletrical`, `ParametrosProjeto`, `DefinirPavimento`, `AdicionarNivelBIM`, `MoverParaPavimento`, `AjustarCotas`, `ImportQET` |
+| `Grupo_Ambientes` | `GerarAmbientes`, `PontosAutomaticos` |
 | `Grupo_Tomadas` | `Ponto_tomada_baixa`, `_media`, `_alta`, `_piso` |
 | `Grupo_Energia` | `Ponto_chuveiro`, `_ar_condicionado`, `_ventilador`, `_ponto_forca`, `_campainha` |
 | `Grupo_Iluminacao` | `Ponto_luz_teto`, `_arandela`, `_fluorescente`, `_embutida`, `_emergencia`; `DistribuirLuminarias` |
 | `Grupo_Interruptores` (legenda "Comandos") | `InsertSwitch`, `InsertSwitchParalelo`, `InsertSwitchIntermediario`, `Ponto_botao_campainha`, `Ponto_fotocelula` |
+| `Grupo_Circuitos` | `DefinirCircuito`, `LigarInterruptor`, `IdentificarPontos` |
 | `Grupo_Aterramento` | `Ponto_haste_aterramento`, `_caixa_inspecao`, `_bep`; `CondutorAterramento`, `CalcAterramento` |
-| `Grupo_Quadros` | `Ponto_quadro_distribuicao`, `_quadro_comando`, `_quadro_medicao`, `_medicao_agrupada`, `_gerador`, `_qta`; `PlanejarMedicao`, `GerarCentroMedicao`, `InserirColunaMedicao`, `MuralMedicao`, `InserirBusway` |
-| `Grupo_DadosQuadro` | `GerarPlanilha`, `CircuitosQuadro`, `AddCircuito`, `BalancearFases`, `QuadroCargas` |
-| `Grupo_Circuitos` | `DefinirCircuito`, `LigarInterruptor`, `IdentificarPontos`, `IdentificarFios` |
-| `Grupo_Infra` (legenda "Infraestrutura") | `InsertConduit`, `Ponto_caixa_passagem`, `ConectarEletrodutos`, `RotaCircuito`, `OcupacaoEletrodutos`, `Add_Node`, `MudarAltura`, `ListaVerticais`, `SimbolosVerticais`, `EditarDescidas`, `DetalharVerticais`, `Cabo`, `InsertCableTray`, `GerarSuportes`, `ProjetoPrumadas` |
+| `Grupo_Infra` (legenda "Eletrodutos") | `InsertConduit`, `Ponto_caixa_passagem`, `ConectarEletrodutos`, `Add_Node`, `MudarAltura`, `EditarDescidas` |
+| `Grupo_Eletrocalhas` | `InsertCableTray`, `GerarSuportes` |
+| `Grupo_Verticais` | `SimbolosVerticais`, `DetalharVerticais`, `ListaVerticais`, `ProjetoPrumadas` |
+| `Grupo_Fiacao` (legenda "Fios e rotas") | `Cabo`, `IdentificarFios`, `RotaCircuito`, `OcupacaoEletrodutos` |
+| `Grupo_Quadros` | `Ponto_quadro_distribuicao`, `_quadro_comando`, `_quadro_medicao`, `_medicao_agrupada`, `_gerador`, `_qta` |
+| `Grupo_Medicao` | `PlanejarMedicao`, `GerarCentroMedicao`, `InserirColunaMedicao`, `MuralMedicao`, `InserirBusway` |
+| `Grupo_DadosQuadro` | `GerarPlanilha`, `CircuitosQuadro`, `AddCircuito`, `newSpreadsheet`, `BalancearFases`, `QuadroCargas`, `ComponentesQuadro` |
 | `Grupo_Diagramas` | `GerarUnifilar`, `GerarMultifilar` |
 | `Grupo_Calculos` | `CalcDemanda`, `CalcGerador`, `CalcCurto`, `CalcFatorPotencia`, `CalcPartidaMotor`, `CalcPressurizacao`, `CalcRecalque` |
-| `Grupo_Documentos` | `GerarQuantitativos`, `LegendaSimbolos`, `PlanilhaNotas`, `GerarNotas`, `PintarSketches`, `GenerateReport` |
+| `Grupo_Documentos` | `LegendaSimbolos`, `PlanilhaNotas`, `GerarNotas`, `GerarQuantitativos`, `GenerateReport`, `PintarSketches` |
 | `Grupo_Folhas` | `NovaFolha`, `InserirNaFolha`, `CorteNaFolha`, `DetalheNaFolha`, `OrganizarFolha`, `AtualizarFolhas` |
-| `Grupo_3D` | `Gerar3DCompleto`, `Quadro3D`, `Generate3DSwitches`, `Generate3DConduits`, `Gerar3D`, `PropriedadesBIM`, `ExportarIFC` |
+| `Grupo_3D` | `Gerar3DCompleto`, `Quadro3D`, `Generate3DSwitches`, `Generate3DConduits`, `Gerar3D` |
+| `Grupo_BIM` | `PropriedadesBIM`, `ExportarIFC` |
 | `Grupo_Biblioteca` | `InsertEquipaments`, `InsertComponent`, `CreateModel`, `ListElements` |
+
+**Comportamento padrão dos comandos** (`commands._base.padronizar`, aplicado em todo `Gui.addCommand`; `tests/unit/test_padroes.py` cobra):
+- `documento=True` (o padrão): `IsActive` só com documento aberto, então o botão fica apagado sem ele; `Activated` sem documento só avisa (`aviso_sem_documento`, o mesmo texto do `documento_ou_aviso`). `documento=False` só em `newProjetctEletrical`, `ImportQET`, `CreateModel`, `ApoiarProjeto`, `ReiniciarBancada` e nos cálculos que só mostram resultado (`CalcFatorPotencia`, `CalcPartidaMotor`, `CalcPressurizacao`, `CalcRecalque`, `CalcAterramento`).
+- `transacao=True` (o padrão): o `Activated` roda numa transação com o nome do botão (`MenuText`), então o comando inteiro é um passo do Desfazer. `transacao=False` nos que abrem a própria transação (abrir uma dentro de outra fecha a de fora no FreeCAD: conferido no 1.0.2 e no 1.1.0), nas inserções com o mouse (`Ponto_*`, interruptores, tomada TUG, biblioteca; a inserção continua depois do `Activated`) e nos que só leem (rota, quantitativos, relatório, cálculos avulsos).
+- erro: exceção no `Activated` desfaz a transação aberta pelo padrão, escreve o traceback no console e mostra `QMessageBox.critical` com a mensagem; o FreeCAD não vê a exceção.
+- Conferido no FreeCAD 1.0.2 e 1.1.0 (botões apagados sem documento, Alinhar desfeito num Ctrl+Z, erro no meio da legenda desfeito com a janela, smoke sem comando abortado).
 
 - **Apoiar:** `ApoiarProjeto` abre `ApoiarDialog` com o QR code do LivePix (`Resources/Icons/apoiar_qrcode.png`, gerado com o segno a partir de `URL_APOIO`; se o endereço mudar, gere a imagem de novo e confira a leitura) e os botões *Abrir no navegador* e *Copiar link*; fica direto no menu **Elétrica** e na barra *Modelo e biblioteca*. O README mostra o botão `apoiar_botao.svg` e o QR code com caminhos relativos, que o Gerenciador de Addons também carrega.
 - **Menus:** todo comando da bancada está no menu **Elétrica**, e todo comando nativo, inclusive os que saíram das barras, no menu **Desenho 2D**.
@@ -273,7 +288,7 @@ Os comandos se encontram pelos objetos do documento, não por estado em Python:
 **Novo comando**
 1. Coloque a lógica em `services/`, ou em `core/` se não precisar do FreeCAD.
 2. Crie a classe em `commands/` com `Activated` e `GetResources`, usando `recursos()` e `documento_ou_aviso()` de `commands/_base.py`.
-3. Registre no fim do módulo com `Gui.addCommand("MeuId", MinhaClasse())`.
+3. Registre no fim do módulo com `Gui.addCommand("MeuId", padronizar(MinhaClasse()))`; passe `documento=False` se ele funciona sem documento e `transacao=False` se abre a própria transação, começa uma inserção com o mouse ou só lê.
 4. Acrescente o ID em uma lista de `init_gui.py`, de preferência a de um grupo existente (veja "Barras e legendas"). Se o módulo for novo, importe-o em `Initialize`.
 
 **Novo cálculo ou tabela de norma:** função pura em `core/functions/` ou dados em `core/tables/`, com teste em `tests/unit/`. Documente unidades no docstring.

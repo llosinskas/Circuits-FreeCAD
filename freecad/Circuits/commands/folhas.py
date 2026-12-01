@@ -2,7 +2,7 @@
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from freecad.Circuits.commands._base import documento_ou_aviso, recursos
+from freecad.Circuits.commands._base import documento_ou_aviso, padronizar, recursos
 from freecad.Circuits.core import folhas as regras
 from freecad.Circuits.qt import QtWidgets
 from freecad.Circuits.services import folhas
@@ -240,9 +240,9 @@ class AtualizarFolhas:
                         "lugar e a escala de cada vista (os cortes se atualizam sozinhos)")
 
 
-Gui.addCommand("NovaFolha", NovaFolha())
-Gui.addCommand("InserirNaFolha", InserirNaFolha())
-Gui.addCommand("CorteNaFolha", CorteNaFolha())
-Gui.addCommand("DetalheNaFolha", DetalheNaFolha())
-Gui.addCommand("OrganizarFolha", OrganizarFolha())
-Gui.addCommand("AtualizarFolhas", AtualizarFolhas())
+Gui.addCommand("NovaFolha", padronizar(NovaFolha()))
+Gui.addCommand("InserirNaFolha", padronizar(InserirNaFolha()))
+Gui.addCommand("CorteNaFolha", padronizar(CorteNaFolha()))
+Gui.addCommand("DetalheNaFolha", padronizar(DetalheNaFolha()))
+Gui.addCommand("OrganizarFolha", padronizar(OrganizarFolha()))
+Gui.addCommand("AtualizarFolhas", padronizar(AtualizarFolhas()))

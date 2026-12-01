@@ -2,7 +2,7 @@
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from freecad.Circuits.commands._base import documento_ou_aviso, recursos
+from freecad.Circuits.commands._base import documento_ou_aviso, padronizar, recursos
 from freecad.Circuits.qt import QtWidgets
 from freecad.Circuits.services import caixas_3d, eletrodutos, modelo_3d, quadro_3d, rede
 
@@ -145,7 +145,7 @@ class Generate3DSwitches:
         )
 
 
-Gui.addCommand("Quadro3D", Quadro3D())
-Gui.addCommand("Gerar3DCompleto", Modelo3DCompleto())
-Gui.addCommand("Generate3DConduits", Generate3DConduits())
-Gui.addCommand("Generate3DSwitches", Generate3DSwitches())
+Gui.addCommand("Quadro3D", padronizar(Quadro3D(), transacao=False))
+Gui.addCommand("Gerar3DCompleto", padronizar(Modelo3DCompleto(), transacao=False))
+Gui.addCommand("Generate3DConduits", padronizar(Generate3DConduits()))
+Gui.addCommand("Generate3DSwitches", padronizar(Generate3DSwitches()))

@@ -1,7 +1,7 @@
 """Comandos para dar circuito e comando de interruptor aos pontos da planta."""
 import FreeCADGui as Gui
 
-from freecad.Circuits.commands._base import documento_ou_aviso, recursos
+from freecad.Circuits.commands._base import documento_ou_aviso, padronizar, recursos
 from freecad.Circuits.core.identificacao import proximo_circuito
 from freecad.Circuits.qt import QtWidgets
 from freecad.Circuits.services import identificacao, planilhas
@@ -103,6 +103,6 @@ class IdentificarPontos:
         )
 
 
-Gui.addCommand("DefinirCircuito", DefinirCircuito())
-Gui.addCommand("LigarInterruptor", LigarInterruptor())
-Gui.addCommand("IdentificarPontos", IdentificarPontos())
+Gui.addCommand("DefinirCircuito", padronizar(DefinirCircuito()))
+Gui.addCommand("LigarInterruptor", padronizar(LigarInterruptor()))
+Gui.addCommand("IdentificarPontos", padronizar(IdentificarPontos()))

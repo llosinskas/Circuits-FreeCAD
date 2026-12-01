@@ -10,7 +10,7 @@ import xml.etree.ElementTree as ET
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from freecad.Circuits.commands._base import recursos
+from freecad.Circuits.commands._base import padronizar, recursos
 from freecad.Circuits.qt import QtWidgets
 from freecad.Circuits.services.eletrodutos import subdividir_linha
 from freecad.Circuits.services.qet_import import criar_planilha_fios
@@ -98,5 +98,5 @@ class Add_Node:
         )
 
 
-Gui.addCommand("ImportQET", ImportQET())
-Gui.addCommand("Add_Node", Add_Node())
+Gui.addCommand("ImportQET", padronizar(ImportQET(), documento=False))
+Gui.addCommand("Add_Node", padronizar(Add_Node()))

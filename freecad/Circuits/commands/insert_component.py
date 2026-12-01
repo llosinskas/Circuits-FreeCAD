@@ -3,7 +3,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from freecad.Circuits import ELECTRIC_LIBRARY_PATH, LIBRARY_PATH
-from freecad.Circuits.commands._base import documento_ou_aviso, recursos
+from freecad.Circuits.commands._base import documento_ou_aviso, padronizar, recursos
 from freecad.Circuits.objects.lighting import create_lighting
 from freecad.Circuits.objects.outlet import create_outlet
 from freecad.Circuits.objects.switch import create_switch
@@ -310,13 +310,13 @@ def _valores_do_eletroduto(obj):
     return {chave: dados[chave] for chave in ("diametro", "tipo", "material", "instalacao", "altura")}
 
 
-Gui.addCommand("InsertComponent", InsertComponent())
-Gui.addCommand("InsertTugs", Tugs())
-Gui.addCommand("InsertEquipaments", Equipaments())
-Gui.addCommand("InsertWire", Wire())
-Gui.addCommand("InsertConduit", Conduit())
-Gui.addCommand("InsertSwitch", InsertSwitch())
-Gui.addCommand("InsertSwitchParalelo", InsertSwitchParalelo())
-Gui.addCommand("InsertSwitchIntermediario", InsertSwitchIntermediario())
-Gui.addCommand("InsertLighting", InsertLighting())
-Gui.addCommand("InsertOutlet", InsertOutlet())
+Gui.addCommand("InsertComponent", padronizar(InsertComponent(), transacao=False))
+Gui.addCommand("InsertTugs", padronizar(Tugs(), transacao=False))
+Gui.addCommand("InsertEquipaments", padronizar(Equipaments(), transacao=False))
+Gui.addCommand("InsertWire", padronizar(Wire(), transacao=False))
+Gui.addCommand("InsertConduit", padronizar(Conduit(), transacao=False))
+Gui.addCommand("InsertSwitch", padronizar(InsertSwitch(), transacao=False))
+Gui.addCommand("InsertSwitchParalelo", padronizar(InsertSwitchParalelo(), transacao=False))
+Gui.addCommand("InsertSwitchIntermediario", padronizar(InsertSwitchIntermediario(), transacao=False))
+Gui.addCommand("InsertLighting", padronizar(InsertLighting(), transacao=False))
+Gui.addCommand("InsertOutlet", padronizar(InsertOutlet(), transacao=False))

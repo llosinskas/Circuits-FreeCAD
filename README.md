@@ -65,8 +65,8 @@ O [Guia de uso](docs/Guia_de_uso.md) mostra este caminho passo a passo, com o qu
 5. **Circuitos > Definir circuito** e **Ligar interruptor**: agrupe os pontos em circuitos e ligue cada interruptor às suas luminárias.
 6. **Quadros**: coloque na planta o quadro de distribuição, o de comando e a medição. Com o quadro selecionado, **Dados do quadro > Planilha do quadro** cria os dados dele e a planilha de circuitos.
 7. **Montar circuitos**: soma os pontos de cada circuito, dimensiona cabo e disjuntor pela NBR 5410 e grava na planilha de circuitos do quadro. Desenhe e conecte os eletrodutos antes (passo 8) para a queda de tensão e o agrupamento entrarem no cálculo.
-8. **Infraestrutura > Eletroduto** e **Conectar às caixas**: desenhe a rede de eletrodutos e prenda-a nas caixas. Em áreas técnicas e prumadas, **Bandeja/leito** e **Suportes**. Depois dos circuitos, **Ocupação eletrodutos** confere o diâmetro de cada eletroduto pelos cabos que passam nele, e **Rota do circuito** mostra o caminho de cada cabo até o quadro.
-9. **Componentes** e **Unifilar**: lista o que vai dentro de cada quadro e desenha o diagrama.
+8. **Eletrodutos > Eletroduto** e **Conectar às caixas**: desenhe a rede de eletrodutos e prenda-a nas caixas. Em áreas técnicas e prumadas, **Bandeja/leito** e **Suportes**. Depois dos circuitos, **Ocupação eletrodutos** confere o diâmetro de cada eletroduto pelos cabos que passam nele, e **Rota do circuito** mostra o caminho de cada cabo até o quadro.
+9. **Dados do quadro ▾ > Componentes** e **Diagramas ▾ > Unifilar**: lista o que vai dentro de cada quadro e desenha o diagrama.
 10. **Cálculos > Demanda**: grava a demanda do quadro, que aparece no unifilar.
 11. **Documentos**: quantitativos, legenda, notas e relatório PDF.
 12. **Folhas**: monte as pranchas finais com carimbo, planta, diagramas, cortes e detalhes (veja "Folhas de desenho").
@@ -81,7 +81,7 @@ O [Guia de uso](docs/Guia_de_uso.md) mostra este caminho passo a passo, com o qu
 | Energia | Chuveiro, ar-condicionado, ventilador, ponto de força, campainha |
 | Iluminação | Luz de teto, arandela, luminária tubular, luz embutida, luz de emergência |
 | Comandos | Interruptor simples, paralelo, intermediário, botão de campainha, fotocélula |
-| Infraestrutura | Caixa de passagem (além das ferramentas de eletroduto, bandeja e suportes) |
+| Eletrodutos (barra *Infraestrutura*) | Caixa de passagem (além das ferramentas de eletroduto, altura e descidas) |
 | Aterramento | Haste de aterramento, caixa de inspeção, BEP |
 | Quadros | Quadro de distribuição (QD), de comando (QC), de medição (QM), medição agrupada (CM), grupo gerador (GMG) e quadro de transferência (QTA) |
 
@@ -105,8 +105,8 @@ Para símbolos já colocados, selecione-os e use **Alinhar**, **Distribuir** ou 
 
 ### Ambientes e pontos automáticos
 
-1. **Projeto ▾ > Ambientes** transforma em polilinha cada espaço da bancada BIM (**Arquitetura > Espaço**) ou, com uma seleção, cada retângulo, polilinha ou face fechada selecionada. A polilinha vai para a pasta *Ambientes* do pavimento, com nome, tipo (sugerido pelo nome: "Cozinha 01" vira Cozinha, "WC" vira Banheiro), área e perímetro. Se o tipo vier errado, corrija na propriedade *TipoAmbiente*.
-2. **Projeto ▾ > Pontos automáticos** mostra antes uma prévia por ambiente, com o tipo (que dá para trocar ali), portas, tomadas, potências, iluminação e equipamentos, e só gera os pontos se você confirmar. Ao lado da tabela, para o ambiente selecionado, ele pergunta:
+1. **Ambientes ▾ > Ambientes** transforma em polilinha cada espaço da bancada BIM (**Arquitetura > Espaço**) ou, com uma seleção, cada retângulo, polilinha ou face fechada selecionada. A polilinha vai para a pasta *Ambientes* do pavimento, com nome, tipo (sugerido pelo nome: "Cozinha 01" vira Cozinha, "WC" vira Banheiro), área e perímetro. Se o tipo vier errado, corrija na propriedade *TipoAmbiente*.
+2. **Ambientes ▾ > Pontos automáticos** mostra antes uma prévia por ambiente, com o tipo (que dá para trocar ali), portas, tomadas, potências, iluminação e equipamentos, e só gera os pontos se você confirmar. Ao lado da tabela, para o ambiente selecionado, ele pergunta:
    - **Porta:** as portas do projeto (BIM), a parede dela (com a posição em % da parede) ou "Sem porta". As paredes aparecem pelo lado na planta, por exemplo *Parede 2 – da direita, 3,00 m*.
    - **Pia / bancada** (cozinha, copa, área de serviço, lavanderia): as tomadas de 600 VA vão acima dela, no mínimo duas (NBR 5410 9.5.2.2.1 b). **Lavatório** (banheiro): a tomada de 600 VA junto a ele.
    - **Chuveiro** (banheiro), com a potência: no canto mais longe da porta.
@@ -130,7 +130,7 @@ Para símbolos já colocados, selecione-os e use **Alinhar**, **Distribuir** ou 
 
 ### Prumadas verticais: energia, dados, interfone e emergência
 
-O botão **Prumadas verticais** (grupo **Infraestrutura ▾**) projeta as prumadas do edifício pelo shaft, do pavimento mais baixo (centro de medição, DG de telecomunicações, portaria e central de iluminação de emergência) a cada andar:
+O botão **Prumadas verticais** (grupo **Verticais ▾**, na barra *Infraestrutura*) projeta as prumadas do edifício pelo shaft, do pavimento mais baixo (centro de medição, DG de telecomunicações, portaria e central de iluminação de emergência) a cada andar:
 
 - **Formulário:** escolha os sistemas, confira os andares e as unidades (vêm dos pavimentos do projeto e da planilha do centro de medição) e as quantidades por unidade: alimentador (seção e condutores), cabos UTP, cabos de interfone e circuitos de emergência. A prévia mostra cada trecho.
 - **Cálculo:** em cada trecho, os cabos dos andares de cima e os eletrodutos pela taxa de ocupação da NBR 5410 (40 % com três cabos ou mais). A energia vai num eletroduto por unidade ou numa eletrocalha vertical; dados e interfone em eletrodutos do tamanho escolhido, quantos forem precisos.
@@ -140,7 +140,7 @@ O botão **Prumadas verticais** (grupo **Infraestrutura ▾**) projeta as prumad
 
 ### Centro de medição Enel SP: busway ou medição agrupada
 
-Pela especificação Enel 0018 (conexão coletiva, versão 2 de 2025), no grupo **Quadros ▾**:
+Pela especificação Enel 0018 (conexão coletiva, versão 2 de 2025), no grupo **Medição ▾**:
 
 1. **Centro de medição**: no primeiro clique cria a planilha *Centro de medição* com os pavimentos do projeto (o mais baixo sem unidades; num projeto só com o Térreo, as unidades ficam nele). Preencha unidades, demanda por unidade (A) e fases de cada andar, e troque os preços de referência (colunas G a I) pelas suas cotações. No segundo clique, informe a tensão, o uso (queda de 2 % residencial ou 1 % comercial), a distância do QDC à prumada e a demanda do edifício. A janela compara:
    - **Medição agrupada**: agrupamentos de caixas P com a CDPM (até 30 caixas e 300 A cada), o tamanho do centro de medição abrigado e o cabo de cada unidade do térreo até o andar.
@@ -158,7 +158,7 @@ Os k e as medidas dos busways e das caixas MEC e os preços são valores típico
 
 ### BIM e IFC
 
-Todo objeto da bancada recebe a classe IFC e as propriedades para a exportação: `IfcType` (tomada `IfcOutlet`, luminária `IfcLightFixture`, interruptor `IfcSwitchingDevice`, caixa `IfcJunctionBox`, quadro e colunas de medição `IfcElectricDistributionBoard`, disjuntores e DR do quadro 3D `IfcProtectiveDevice`, eletroduto e eletrocalha `IfcCableCarrierSegment`, busway `IfcCableSegment`...), `PredefinedType`, `ObjectType` e `Tag` (o circuito, `QD1-C3`) e `IfcProperties` com os conjuntos do IFC4 (`Pset_ElectricalDeviceCommon`, `Pset_OutletTypeCommon`, `Pset_LightFixtureTypeCommon`, `Pset_CableCarrierSegmentTypeConduitSegment`...) e o conjunto *Circuits_Eletrica* (circuito, quadro, comando, pavimento, altura de montagem, potência). O 3D gerado de cada símbolo, eletroduto ou eletrocalha recebe as mesmas propriedades, e elas se atualizam sozinhas quando o objeto muda. **Modelo 3D > Propriedades BIM** grava tudo de uma vez, e **Modelo 3D > Exportar IFC** grava o arquivo com o exportador da bancada BIM (precisa do IfcOpenShell). Para os pavimentos virarem andares (`IfcBuildingStorey`), use níveis da bancada BIM.
+Todo objeto da bancada recebe a classe IFC e as propriedades para a exportação: `IfcType` (tomada `IfcOutlet`, luminária `IfcLightFixture`, interruptor `IfcSwitchingDevice`, caixa `IfcJunctionBox`, quadro e colunas de medição `IfcElectricDistributionBoard`, disjuntores e DR do quadro 3D `IfcProtectiveDevice`, eletroduto e eletrocalha `IfcCableCarrierSegment`, busway `IfcCableSegment`...), `PredefinedType`, `ObjectType` e `Tag` (o circuito, `QD1-C3`) e `IfcProperties` com os conjuntos do IFC4 (`Pset_ElectricalDeviceCommon`, `Pset_OutletTypeCommon`, `Pset_LightFixtureTypeCommon`, `Pset_CableCarrierSegmentTypeConduitSegment`...) e o conjunto *Circuits_Eletrica* (circuito, quadro, comando, pavimento, altura de montagem, potência). O 3D gerado de cada símbolo, eletroduto ou eletrocalha recebe as mesmas propriedades, e elas se atualizam sozinhas quando o objeto muda. **BIM e IFC > Propriedades BIM** grava tudo de uma vez, e **BIM e IFC > Exportar IFC** grava o arquivo com o exportador da bancada BIM (precisa do IfcOpenShell). Para os pavimentos virarem andares (`IfcBuildingStorey`), use níveis da bancada BIM.
 
 ### Pavimentos
 
@@ -280,7 +280,7 @@ Depois de gravar, gere o Unifilar de novo para atualizar as fases no diagrama.
 
 ## Eletrodutos, fios e verticais
 
-1. Desenhe os eletrodutos com **Infraestrutura > Eletroduto** (sem nada selecionado, abre a ferramenta de linha). O snap do Draft pode prender no ponto de inserção de cada símbolo (a caixa).
+1. Desenhe os eletrodutos com **Eletrodutos > Eletroduto** (sem nada selecionado, abre a ferramenta de linha). O snap do Draft pode prender no ponto de inserção de cada símbolo (a caixa).
 2. Selecione as linhas e clique de novo em **Eletroduto**. No formulário, escolha diâmetro, tipo (flexível ou rígido), material (PVC ou aço), instalação (teto ou parede, piso ou aparente) e altura. A bancada, como nas eletrocalhas:
    - guarda as linhas na pasta *Eletrodutos* do pavimento e deixa tracejado o eletroduto do piso;
    - junta a ponta solta a até 30 cm de outro eletroduto (no vértice, ou no meio do trecho, como derivação) e puxa para a caixa os vértices a até 30 cm dela;
@@ -313,14 +313,14 @@ O botão **Fiação** desenha na planta os traços de fase, neutro e terra ao la
 
 ### Rota dos cabos e diâmetro dos eletrodutos
 
-- **Infraestrutura > Rota do circuito** segue o cabo de cada circuito do quadro até os pontos, pelos eletrodutos e pelas eletrocalhas (a ponta do eletroduto que chega na borda de uma eletrocalha entra nela), seleciona tudo por onde ele passa e mostra o caminho de cada ponto (`QD1 → Eletroduto 3 → calha Bandeja → Eletroduto 7 → T4`). Selecione pontos (o circuito deles), um quadro (todos os circuitos dele) ou um eletroduto (os circuitos que passam nele); sem seleção, escolha o circuito numa lista.
-- **Infraestrutura > Ocupação eletrodutos** conta os condutores de cada trecho (fases, neutro, terra e retornos de todos os circuitos que passam ali) e confere o diâmetro pela taxa de ocupação da NBR 5410 (6.2.11.1.6): no máximo 53 % da seção interna com um cabo, 31 % com dois e 40 % com três ou mais. Vale o trecho mais cheio de cada eletroduto. Grava a planilha *Ocupação dos eletrodutos* (desenhado, cabos, condutores, circuitos, área, ocupação, sugerido) e oferece aumentar os eletrodutos pequenos para o diâmetro sugerido, refazendo os rótulos `Ø`; se você recusar, eles ficam selecionados. O flexível corrugado tem seção livre menor que o rígido.
+- **Fios e rotas > Rota do circuito** segue o cabo de cada circuito do quadro até os pontos, pelos eletrodutos e pelas eletrocalhas (a ponta do eletroduto que chega na borda de uma eletrocalha entra nela), seleciona tudo por onde ele passa e mostra o caminho de cada ponto (`QD1 → Eletroduto 3 → calha Bandeja → Eletroduto 7 → T4`). Selecione pontos (o circuito deles), um quadro (todos os circuitos dele) ou um eletroduto (os circuitos que passam nele); sem seleção, escolha o circuito numa lista.
+- **Fios e rotas > Ocupação eletrodutos** conta os condutores de cada trecho (fases, neutro, terra e retornos de todos os circuitos que passam ali) e confere o diâmetro pela taxa de ocupação da NBR 5410 (6.2.11.1.6): no máximo 53 % da seção interna com um cabo, 31 % com dois e 40 % com três ou mais. Vale o trecho mais cheio de cada eletroduto. Grava a planilha *Ocupação dos eletrodutos* (desenhado, cabos, condutores, circuitos, área, ocupação, sugerido) e oferece aumentar os eletrodutos pequenos para o diâmetro sugerido, refazendo os rótulos `Ø`; se você recusar, eles ficam selecionados. O flexível corrugado tem seção livre menor que o rígido.
 - Nas eletrocalhas a norma não dá uma taxa: a planilha mostra a área ocupada sobre a seção útil (largura × aba) e a largura de uma camada única de cabos, com 40 % só como referência.
-- **Circuitos > Fios por trecho** escreve ao lado de cada eletroduto (do lado oposto ao `Ø`) os fios que passam nele, uma linha por circuito: `C1 #2,5 F+N+T`, `C3 #1,5 F+2R`; na eletrocalha, os circuitos e o total de cabos. Trechos do mesmo eletroduto com os mesmos fios levam um texto só. Os textos vão para a pasta *Fiação* do pavimento; repetir o comando apaga e escreve de novo.
+- **Fios e rotas > Fios por trecho** escreve ao lado de cada eletroduto (do lado oposto ao `Ø`) os fios que passam nele, uma linha por circuito: `C1 #2,5 F+N+T`, `C3 #1,5 F+2R`; na eletrocalha, os circuitos e o total de cabos. Trechos do mesmo eletroduto com os mesmos fios levam um texto só. Os textos vão para a pasta *Fiação* do pavimento; repetir o comando apaga e escreve de novo.
 
 ### Mudar a altura no meio do eletroduto (como no Revit)
 
-- **Infraestrutura > Mudar altura**: selecione o eletroduto inteiro, um ou mais trechos dele (as arestas) ou um vértice, e digite a altura do piso até o eletroduto, em metros. Com um vértice, escolha se a altura muda dali até o fim ou do início até ali.
+- **Eletrodutos > Mudar altura**: selecione o eletroduto inteiro, um ou mais trechos dele (as arestas) ou um vértice, e digite a altura do piso até o eletroduto, em metros. Com um vértice, escolha se a altura muda dali até o fim ou do início até ali.
 - Onde a altura muda, o eletroduto **sobe ou desce naquele vértice**: duas curvas de 90° e a vertical no 3D, o símbolo de subida/descida na planta, a vertical nos quantitativos. Cada lance passa a mostrar a altura no rótulo: `Ø3/4" +2,80`, `Ø3/4" +0,30`.
 - Para mudar no meio de um trecho, crie antes um vértice com **Add Node**.
 - O símbolo mostra o **sentido**: seguindo o eletroduto a partir do quadro, ele **desce** (seta para dentro do círculo, `Ø3/4" desce 2,50 m`) ou **sobe** (seta para fora). Sem quadro ligado pela rede, vale o sentido em que o eletroduto foi desenhado.
@@ -329,12 +329,12 @@ O botão **Fiação** desenha na planta os traços de fase, neutro e terra ao la
 
 ### Subidas, descidas e detalhes das verticais
 
-- **Infraestrutura > Subidas e descidas** desenha na planta o símbolo de cada vertical, com o texto ao lado (`Ø3/4" desce 2,50 m`, `EL 200x50 sobe 0,50 m`):
+- **Verticais > Subidas e descidas** desenha na planta o símbolo de cada vertical, com o texto ao lado (`Ø3/4" desce 2,50 m`, `EL 200x50 sobe 0,50 m`):
   - eletroduto: círculo com seta; a seta aponta para o círculo quando desce, para fora quando sobe, e para os dois lados onde um eletroduto do teto encontra um do piso;
   - eletrocalha e leito: a seção da bandeja com a diagonal e a seta.
   
   Entram as descidas até as caixas, os encontros de eletrodutos em alturas diferentes e os trechos verticais das bandejas. Para não desenhar o símbolo em toda caixa, mude *Símbolo de descida em cada caixa* para `N` em **Projeto > Parâmetros**.
-- **Infraestrutura > Detalhar verticais** desenha ao lado da planta um detalhe em elevação por tipo de vertical (V1, V2...): piso, laje, cotas de altura, trecho horizontal, caixa ou curvas verticais em arco (CVE e CVI; raio de 6 diâmetros no eletroduto e igual à largura na eletrocalha), a quantidade e onde ficam. Verticais iguais (mesmo diâmetro ou seção, sentido e alturas) dividem o mesmo detalhe.
+- **Verticais > Detalhar verticais** desenha ao lado da planta um detalhe em elevação por tipo de vertical (V1, V2...): piso, laje, cotas de altura, trecho horizontal, caixa ou curvas verticais em arco (CVE e CVI; raio de 6 diâmetros no eletroduto e igual à largura na eletrocalha), a quantidade e onde ficam. Verticais iguais (mesmo diâmetro ou seção, sentido e alturas) dividem o mesmo detalhe.
 
 O encontro de dois eletrodutos em alturas diferentes entra nos quantitativos como eletroduto vertical.
 
@@ -348,7 +348,7 @@ Ligue no mesmo ponto da planta dois eletrodutos com alturas diferentes (por exem
 - **Planta:** o símbolo de subida ou descida é desenhado no ponto.
 - **Quantitativos:** a vertical entra como eletroduto, e cada curva do rígido como "Curva 90° vertical".
 
-Para mudar uma descida depois, use **Infraestrutura ▾ > Editar descidas**. A tabela mostra cada descida (pavimento, posição, eletrodutos e diâmetro) com a altura de cima e a de baixo, que você pode mudar. Clicar numa linha seleciona os eletrodutos dela. Na coluna *Ligação*, **Caixa de passagem** troca as curvas por uma caixa no ponto. Mudar a altura muda o eletroduto inteiro, inclusive a outra ponta dele. O 3D e os símbolos que já existiam são refeitos.
+Para mudar uma descida depois, use **Eletrodutos ▾ > Editar descidas**. A tabela mostra cada descida (pavimento, posição, eletrodutos e diâmetro) com a altura de cima e a de baixo, que você pode mudar. Clicar numa linha seleciona os eletrodutos dela. Na coluna *Ligação*, **Caixa de passagem** troca as curvas por uma caixa no ponto. Mudar a altura muda o eletroduto inteiro, inclusive a outra ponta dele. O 3D e os símbolos que já existiam são refeitos.
 
 ### Prumadas entre pavimentos (pelo teto ou pelo piso)
 
@@ -370,7 +370,7 @@ Para levar um eletroduto ou uma eletrocalha de um pavimento a outro, desenhe o t
 ## Bandejas e leitos
 
 1. Desenhe o trajeto com linhas (o botão **Bandeja/leito** sem nada selecionado abre a ferramenta de linha). Um ramal que sai do meio de outra bandeja é desenhado com a ponta sobre ela.
-2. Selecione as linhas e clique em **Infraestrutura > Bandeja/leito**: escolha eletrocalha perfurada, lisa ou leito para cabos, largura, aba, altura de instalação (do piso à base) e tampa.
+2. Selecione as linhas e clique em **Eletrocalhas > Bandeja/leito**: escolha eletrocalha perfurada, lisa ou leito para cabos, largura, aba, altura de instalação (do piso à base) e tampa.
    - **Junções automáticas:** a ponta de uma bandeja a até 30 cm de outra é levada até ela: para o vértice mais próximo (vira curva ou cruzeta) ou, sem vértice perto, para o meio do trecho (vira tê). Não é preciso acertar o encontro com o snap.
    - **Cruzamentos:** duas bandejas na mesma altura que se cruzam viram cruzeta; em alturas diferentes, uma passa sob a outra.
 3. A bancada guarda as linhas na pasta *Bandejas e leitos* do pavimento, desenha a bandeja em linha dupla na planta, gera o modelo 3D (fundo e abas, ou longarinas e travessas no leito) com as peças montadas, e escreve na planta a sigla de cada conexão. As curvas são em arco, com raio igual à largura da bandeja; os tês e as cruzetas têm o fundo quadrado na largura da principal, fechado nos lados sem ramal e dos dois lados de um ramal mais estreito. Os trechos retos são recortados para as peças encaixarem:
@@ -386,7 +386,7 @@ Para levar um eletroduto ou uma eletrocalha de um pavimento a outro, desenhe o t
 
 Para subir ou descer, desenhe os trechos com alturas diferentes e com as pontas no mesmo ponto: a bancada conta as duas curvas verticais, o trecho vertical (que entra nos metros e no 3D) e os suportes de parede dele. As siglas de um mesmo ponto aparecem juntas, por exemplo `T + R` ou `C90 + CVE + CVI`.
 
-**Infraestrutura > Suportes** coloca um suporte suspenso a 50 cm de cada conexão e os intermediários com vão de até 1,5 m (eletrocalha) ou 2,0 m (leito). Cada suporte é um perfilado 38x38 sob a bandeja e dois tirantes de 3/8" até a laje (altura de piso a piso do pavimento); aparece como um traço na planta e no modelo 3D. Repetir o comando refaz os suportes.
+**Eletrocalhas > Suportes** coloca um suporte suspenso a 50 cm de cada conexão e os intermediários com vão de até 1,5 m (eletrocalha) ou 2,0 m (leito). Cada suporte é um perfilado 38x38 sob a bandeja e dois tirantes de 3/8" até a laje (altura de piso a piso do pavimento); aparece como um traço na planta e no modelo 3D. Repetir o comando refaz os suportes.
 
 Nos quantitativos, entram no total e em cada pavimento:
 
@@ -532,9 +532,18 @@ Os botões com seta (▾) abrem uma lista; o botão mostra o último item usado.
 
 | Barra | Botões |
 |---|---|
-| Planta elétrica | Projeto ▾, Tomadas ▾, Energia ▾, Iluminação ▾, Comandos ▾, Circuitos ▾, Infraestrutura ▾, Aterramento ▾ |
-| Quadros e documentos | Quadros ▾, Dados do quadro ▾, Montar circuitos, Componentes, Diagramas ▾ (Unifilar e Multifilar), Cálculos ▾, Documentos ▾, Folhas ▾ |
-| Modelo e biblioteca | Modelo 3D ▾, Biblioteca ▾ |
+| Planta elétrica | Projeto ▾, Ambientes ▾, Tomadas ▾, Energia ▾, Iluminação ▾, Comandos ▾, Circuitos ▾, Aterramento ▾ |
+| Infraestrutura | Eletrodutos ▾, Eletrocalhas ▾, Verticais ▾ (subidas, descidas e prumadas), Fios e rotas ▾ (fiação, fios por trecho, rota, ocupação) |
+| Quadros e documentos | Quadros ▾, Medição ▾, Dados do quadro ▾ (planilhas, fases, quadro de cargas, componentes), Montar circuitos, Diagramas ▾, Cálculos ▾, Documentos ▾, Folhas ▾ |
+| Modelo e biblioteca | Modelo 3D ▾, BIM e IFC ▾, Biblioteca ▾, Apoiar |
+
+As barras seguem a ordem do trabalho: planta, infraestrutura, quadros e documentos, modelo. O menu **Elétrica** tem os mesmos grupos na mesma ordem.
+
+**Comportamento padrão de todos os botões:**
+
+- sem projeto aberto, os botões que precisam dele ficam apagados (só Novo projeto, Importar QET, os cálculos avulsos e Apoiar funcionam sem documento);
+- cada botão que muda o projeto é um passo só do **Desfazer** (Ctrl+Z), com o nome do botão;
+- se um botão falhar no meio, o que ele tinha feito é desfeito e uma janela mostra o motivo (o detalhe fica em *Ver > Painéis > Visualização de relatório*).
 
 As barras *Desenho*, *Modificador*, *Snap* e *Arquitetura* trazem as ferramentas do FreeCAD mais usadas em planta. O primeiro botão de *Desenho* é o **plano de trabalho** (`Draft_SelectPlane`): mostra o plano atual e troca para planta (topo), frente, lateral, a vista atual ou a face selecionada, para desenhar em elevação ou corte. Todos os comandos estão nos menus **Elétrica** e **Desenho 2D**. O texto embaixo dos ícones pode ser desligado pela preferência `LegendaBotoes` em `BaseApp/Preferences/Mod/Circuits`.
 

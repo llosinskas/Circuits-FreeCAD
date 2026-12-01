@@ -2,7 +2,7 @@
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from freecad.Circuits.commands._base import documento_ou_aviso, recursos
+from freecad.Circuits.commands._base import documento_ou_aviso, padronizar, recursos
 from freecad.Circuits.qt import QtWidgets
 from freecad.Circuits.services import cabos, pavimentos, tomadas
 
@@ -73,6 +73,6 @@ class Cabo:
         )
 
 
-Gui.addCommand("ComponentEletric", ComponentEletric())
-Gui.addCommand("Gerar3D", Gerar3D())
-Gui.addCommand("Cabo", Cabo())
+Gui.addCommand("ComponentEletric", padronizar(ComponentEletric(), transacao=False))
+Gui.addCommand("Gerar3D", padronizar(Gerar3D()))
+Gui.addCommand("Cabo", padronizar(Cabo()))
