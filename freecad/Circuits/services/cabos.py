@@ -12,7 +12,6 @@ from freecad.Circuits.services.estilo import pintar_sketch
 from freecad.Circuits.services.tomadas import escala_da_tomada
 
 ALTURA_SIMBOLO = 100
-DESLOCAMENTO = App.Vector(50, 50, 0)
 
 
 def _linha(sketch, x1, y1, x2, y2):
@@ -22,7 +21,7 @@ def _linha(sketch, x1, y1, x2, y2):
 def _novo_sketch(doc, posicao):
     sketch = doc.addObject("Sketcher::SketchObject", "Cabo")
     pintar_sketch(sketch)
-    sketch.Placement = App.Placement(posicao + DESLOCAMENTO, App.Rotation(0, 0, 0))
+    sketch.Placement = App.Placement(posicao, App.Rotation(0, 0, 0))
     return sketch
 
 
@@ -41,7 +40,7 @@ def _desenhar_simbolo_planta(doc, posicao, condutores_, h, grupo, origem):
         _linha(sketch, x1, y1, x2, y2)
     for cx, cy, r in desenho["circulos"]:
         sketch.addGeometry(Part.Circle(App.Vector(cx, cy, 0), App.Vector(0, 0, 1), r), False)
-    try:  # sem os vértices do Sketch, que pareceriam a bolinha do neutro
+    try:  # sem os vértices do Sketch, que pareceriam marcas a mais
         sketch.ViewObject.PointSize = 1
     except Exception:
         pass
@@ -134,17 +133,15 @@ def desenhar_cabos_planta(doc, pontos=None):
 
 
 def desenhar_cabo_unifilar(doc, fases, terra, neutro, h, posicao, grupo):
-    """Condutores no diagrama unifilar: um traço oblíquo por condutor cruzando a linha em ``posicao``,
-    com as mesmas marcas da planta (``core.simbolos_diagrama.marcas_condutores``: fase, neutro com
-    bolinha, terra de proteção com barra)."""
-    from freecad.Circuits.core import simbolos_diagrama
+    """Marcas do cabo no diagrama unifilar, as mesmas da planta (``core.simbologia.fiacao``).
 
-    sketch = _novo_sketch(doc, posicao)
-    lista = simbolos_diagrama.lista_do_circuito(fases, neutro, terra)
-    forma = simbolos_diagrama.marcas_condutores(0.0, 0.0, lista, 0.7 * h, 0.45 * h)
-    for x1, y1, x2, y2 in forma["linhas"]:
+    Um traço por condutor, centrados em ``posicao`` e cruzando a linha do diagrama: fases
+    (traço simples), neutro (L invertido) e terra (T). Sem a linha da fiação: ela é a do diagrama.
+    """
+    lista = ["F"] * max(1, min(3, int(fases))) + (["N"] if neutro else []) + (["T"] if terra else [])
+    desenho = fiacao(lista, h)
+    meio = h / 2.0 * (len(lista) + 1) / 2.0  # o meio dos traços
+    sketch = _novo_sketch(doc, posicao - App.Vector(meio, 0, 0))
+    for x1, y1, x2, y2 in desenho["linhas"][1:]:  # a primeira é a linha da fiação
         _linha(sketch, x1, y1, x2, y2)
-    for cx, cy, raio in forma["circulos"]:
-        sketch.addGeometry(Part.Circle(App.Vector(cx, cy, 0), App.Vector(0, 0, 1), raio), False)
     grupo.addObject(sketch)
-    return sketch

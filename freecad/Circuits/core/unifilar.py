@@ -1,43 +1,40 @@
 """Geometria de um circuito do diagrama unifilar, sem FreeCAD.
 
-Os símbolos são os da série ABNT de símbolos gráficos para diagramas (NBR 12523 para
-manobra e proteção; ``core.simbolos_diagrama``), e os condutores têm os mesmos traços
-da planta (NBR 5444). Cada circuito sai do barramento (x = 0) para a direita, numa
-linha horizontal:
+Cada circuito sai do barramento (x = 0) para a direita, numa linha horizontal:
 
-    ───/×───/o─(○)───/ /o /┬──────►  C1  Tomadas sala
-     disjuntor   DR     condutores
+    ──●⌒●──[DR]──┼┤││──────►  C1  Tomadas sala
+      disjuntor   condutores
 
-- **Disjuntor:** contato aberto com o ``×`` no contato fixo. Em cima, a proteção
-  (``C16A``); embaixo, as fases (``R``).
-- **DR:** contato de interruptor (``o``) e o toroide que a linha atravessa, ligados
-  por tracejado; embaixo, ``DR``; em cima, a sensibilidade (``30mA``).
-- **Condutores:** um traço oblíquo por condutor, na ordem fase, neutro (bolinha) e
-  terra de proteção (barra). Em cima, a seção (``#2,5``); embaixo, a potência.
+- **Disjuntor:** dois terminais (círculos) e o arco por cima, como o geral do
+  quadro. Em cima, a proteção (``C16A``); embaixo, as fases (``R``).
+- **DR:** retângulo interrompendo a linha, com ``DR`` dentro e a
+  sensibilidade em cima (``30mA``).
+- **Condutores:** traços sobre a linha na convenção da planta: um traço reto
+  por fase, neutro em L invertido (barra para a esquerda no topo) e terra (PE) em T. Em cima, a seção
+  (``#2,5``); embaixo, a potência.
 - **Seta** na ponta e, depois dela, o número e a descrição do circuito.
 
 **DR por grupo** (coluna ``Grupo_DR``): os circuitos do grupo são desenhados juntos,
 na posição do primeiro deles; um ramo sai do barramento, passa pelo DR do grupo e
 chega a um sub-barramento vertical, de onde sai cada circuito, sem DR próprio:
 
-    ──/o─(○)──┬──/×──/ /o /┬──►  C1
-      DR1     └──/×──/ /o /┬──►  C2
+    ──[DR]──┬──●⌒●──┼┤││──►  C1
+     DR1    └──●⌒●──┼┤││──►  C2
 
 Todas as medidas são múltiplos de ``h`` (a altura do texto do diagrama).
 """
 from freecad.Circuits.core import quadro as regras_quadro
-from freecad.Circuits.core import simbolos_diagrama as sd
 
 # Posições ao longo da linha, em alturas de texto.
-X_DISJUNTOR = 1.0  # terminal do disjuntor
-LARGURA_DISJUNTOR = 1.0  # do terminal ao contato fixo
-RAIO_TERMINAL = 0.08  # pontos de ligação no barramento e no sub-barramento
-X_DR = 2.6
-LARGURA_DR = 0.8  # contato do DR (o toroide vem depois)
-ALTURA_DR = 0.9  # espaço do DR acima e abaixo da linha (textos)
-X_CONDUTORES = 5.2
-ALTURA_TRACO = 0.7  # comprimento dos traços dos condutores
-PASSO_TRACO = 0.45  # distância entre os traços dos condutores
+X_DISJUNTOR = 1.0  # primeiro terminal
+LARGURA_DISJUNTOR = 1.0
+RAIO_TERMINAL = 0.08
+X_DR = 2.8
+LARGURA_DR = 1.3
+ALTURA_DR = 0.9
+X_CONDUTORES = 5.0
+ALTURA_TRACO = 0.6  # altura dos traços dos condutores
+PASSO_TRACO = 0.5  # distância entre os traços dos condutores
 COMPRIMENTO = 8.5  # até a ponta da seta
 TAMANHO_SETA = 0.35
 ALTURA_TEXTO = 0.4  # textos do circuito, em alturas de texto do diagrama
@@ -84,43 +81,59 @@ def geometria(h, dr=False, fases=1, neutro=True, terra=True):
         ângulo inicial, ângulo final) em graus], ``circulos`` [(cx, cy, raio)] e
         ``textos`` {nome: (x, y)}, os pontos de inserção dos textos.
     """
+    linhas, arcos, circulos = [], [], []
     a = X_DISJUNTOR * h
-    disjuntor = sd.disjuntor(a, 0.0, LARGURA_DISJUNTOR * h)
-    partes = [{"linhas": [(0.0, 0.0, a, 0.0)]}, disjuntor]
-    x = disjuntor["fim"][0]
+    b = (X_DISJUNTOR + LARGURA_DISJUNTOR) * h
+    r = RAIO_TERMINAL * h
 
-    textos_dr = {"dr": ((X_DR + 0.3) * h, -0.9 * h), "sensibilidade": (X_DR * h, ALTURA_DR * h)}
-    if dr:  # contato de interruptor e o toroide; a linha continua depois dele
-        e = X_DR * h
-        simbolo = sd.interruptor_dr(e, 0.0, h, LARGURA_DR * h)
-        partes += [{"linhas": [(x, 0.0, e, 0.0)]}, simbolo]
-        textos_dr = simbolo["textos"]
-        x = simbolo["fim"][0]
+    # Disjuntor: terminais e arco
+    linhas.append((0.0, 0.0, a - r, 0.0))
+    circulos += [(a, 0.0, r), (b, 0.0, r)]
+    arcos.append(((a + b) / 2, 0.0, (b - a) / 2, 0.0, 180.0))
+    x = b + r
+
+    # DR: a linha é interrompida pelo retângulo
+    if dr:
+        e, d = X_DR * h, (X_DR + LARGURA_DR) * h
+        meia = ALTURA_DR * h / 2
+        linhas.append((x, 0.0, e, 0.0))
+        linhas += [(e, -meia, d, -meia), (e, meia, d, meia), (e, -meia, e, meia), (d, -meia, d, meia)]
+        x = d
 
     fim = COMPRIMENTO * h
-    partes.append({"linhas": [(x, 0.0, fim, 0.0)]})
+    linhas.append((x, 0.0, fim, 0.0))
 
-    # Condutores: um traço oblíquo por condutor (fase, neutro, terra), como na planta
+    # Condutores, um traço a cada PASSO_TRACO, na ordem e com as marcas da planta (core.simbologia.fiacao):
+    # fases (traço simples), neutro (L invertido: barra para a esquerda no topo) e terra (T)
     base = X_CONDUTORES * h
-    partes.append(sd.marcas_condutores(base, 0.0, sd.lista_do_circuito(fases, neutro, terra),
-                                       ALTURA_TRACO * h, PASSO_TRACO * h))
+    t, passo = ALTURA_TRACO * h, PASSO_TRACO * h
+    xc = base
+    for _ in range(max(1, min(3, int(fases)))):
+        linhas.append((xc, -t / 2, xc, t / 2))
+        xc += passo
+    if neutro:
+        linhas += [(xc, -t / 2, xc, t / 2), (xc - t / 3, t / 2, xc, t / 2)]
+        xc += passo
+    if terra:
+        linhas += [(xc, -t / 2, xc, t / 2), (xc - t / 3, t / 2, xc + t / 3, t / 2)]
+        xc += passo
 
     # Seta
     s = TAMANHO_SETA * h
-    partes.append({"linhas": [(fim, 0.0, fim - s, s * 0.6), (fim, 0.0, fim - s, -s * 0.6)]})
-    forma = sd.juntar(*partes)
+    linhas += [(fim, 0.0, fim - s, s * 0.6), (fim, 0.0, fim - s, -s * 0.6)]
 
+    meio_disjuntor = (a + b) / 2
     textos = {
-        "protecao": (a - 0.1 * h, 0.85 * h),
-        "fases": (a + 0.3 * h, -0.8 * h),
-        "dr": textos_dr["dr"],
-        "sensibilidade": textos_dr["sensibilidade"],
+        "protecao": (a - 0.2 * h, 0.75 * h),
+        "fases": (meio_disjuntor - 0.2 * h, -0.8 * h),
+        "dr": ((X_DR + 0.3) * h, -0.2 * h),
+        "sensibilidade": (X_DR * h, ALTURA_DR * h / 2 + 0.25 * h),
         "secao": (base - 0.2 * h, 0.75 * h),
         "potencia": (base - 0.2 * h, -0.85 * h),
         "numero": (fim + 0.4 * h, 0.15 * h),
         "descricao": (fim + 0.4 * h, -0.6 * h),
     }
-    return {"linhas": forma["linhas"], "arcos": forma["arcos"], "circulos": forma["circulos"], "textos": textos}
+    return {"linhas": linhas, "arcos": arcos, "circulos": circulos, "textos": textos}
 
 
 def textos(circuito):
@@ -185,20 +198,21 @@ def geometria_grupo_dr(h, passo, quantidade):
         Como ``geometria``, mais ``inicio_circuitos``: x [mm] onde começam os
         circuitos do grupo (no sub-barramento), cada um em y = −i·passo.
     """
-    e = X_DR_GRUPO * h
+    e, d = X_DR_GRUPO * h, (X_DR_GRUPO + LARGURA_DR) * h
+    meia = ALTURA_DR * h / 2
     sub = X_SUB_BARRAMENTO * h
-    simbolo = sd.interruptor_dr(e, 0.0, h, LARGURA_DR * h)
-    linhas = [(0.0, 0.0, e, 0.0), (simbolo["fim"][0], 0.0, sub, 0.0)]
+    linhas = [(0.0, 0.0, e, 0.0),
+              (e, -meia, d, -meia), (e, meia, d, meia), (e, -meia, e, meia), (d, -meia, d, meia),
+              (d, 0.0, sub, 0.0)]
     if quantidade > 1:
         linhas.append((sub, 0.0, sub, -(quantidade - 1) * passo))
     textos = {
-        "dr": simbolo["textos"]["dr"],
-        "nome": (e, -1.5 * h),
-        "especificacao": (e - 0.7 * h, -2.15 * h),  # embaixo do nome: em cima fica o texto do DPS
+        "dr": ((X_DR_GRUPO + 0.3) * h, -0.2 * h),
+        "nome": (e, -meia - 0.75 * h),
+        "especificacao": (e - 0.7 * h, -meia - 1.4 * h),  # embaixo do nome: em cima fica o texto do DPS
     }
     circulos = [(sub, -i * passo, RAIO_TERMINAL * h) for i in range(quantidade)] if quantidade > 1 else []
-    return {"linhas": linhas + simbolo["linhas"], "arcos": simbolo["arcos"], "circulos": circulos + simbolo["circulos"],
-            "textos": textos, "inicio_circuitos": sub}
+    return {"linhas": linhas, "arcos": [], "circulos": circulos, "textos": textos, "inicio_circuitos": sub}
 
 
 def textos_grupo_dr(nome, membros):
@@ -207,8 +221,8 @@ def textos_grupo_dr(nome, membros):
     return {"dr": "DR", "especificacao": dr["especificacao"], "nome": nome}
 
 
-X_IDR = 15.6  # DR geral (IDR) na entrada: depois do DPS (15) e antes do barramento (18)
-LARGURA_IDR = 0.8  # contato do IDR (o toroide vem depois)
+X_IDR = 15.9  # DR geral (IDR) na entrada: depois do DPS (15) e antes do barramento (18)
+LARGURA_IDR = 1.4
 ALTURA_IDR = 1.0
 X_SAIDA_GERAL = 13.0  # segundo terminal do disjuntor geral
 X_BARRAMENTO = 18.0
@@ -222,21 +236,21 @@ def entrada_com_idr(h, idr):
     Args:
         idr: de ``core.quadro.idr_geral`` (ou None, sem IDR).
     Returns:
-        {'linhas', 'arcos', 'circulos' (o símbolo do DR, ``core.simbolos_diagrama.interruptor_dr``),
-        'textos': [(x, y, texto, altura)]}.
+        {'linhas': [(x1, y1, x2, y2)], 'textos': [(x, y, texto, altura)]}.
     """
     y = Y_ENTRADA_QUADRO * h
     inicio, fim = X_SAIDA_GERAL * h, X_BARRAMENTO * h
     if not idr:
-        return {"linhas": [(inicio, y, fim, y)], "arcos": [], "circulos": [], "textos": []}
-    simbolo = sd.interruptor_dr(X_IDR * h, y, h, LARGURA_IDR * h)
-    linhas = [(inicio, y, X_IDR * h, y), (simbolo["fim"][0], y, fim, y)] + simbolo["linhas"]
+        return {"linhas": [(inicio, y, fim, y)], "textos": []}
+    e, d = X_IDR * h, (X_IDR + LARGURA_IDR) * h
+    meia = ALTURA_IDR * h / 2
+    linhas = [(inicio, y, e, y), (d, y, fim, y),
+              (e, y - meia, d, y - meia), (e, y + meia, d, y + meia), (e, y - meia, e, y + meia),
+              (d, y - meia, d, y + meia)]
     altura = ALTURA_TEXTO * h
-    tx, ty = simbolo["textos"]["dr"]
-    sx, sy = simbolo["textos"]["sensibilidade"]
-    textos = [(tx - 0.1 * h, ty, "IDR", altura),
-              (sx - 0.6 * h, sy, idr["especificacao"], altura)]  # em cima: embaixo fica o DPS
-    return {"linhas": linhas, "arcos": simbolo["arcos"], "circulos": simbolo["circulos"], "textos": textos}
+    textos = [(e + 0.25 * h, y - 0.2 * h, "IDR", altura),
+              (e - 0.6 * h, y + meia + 0.25 * h, idr["especificacao"], altura)]  # em cima: embaixo fica o DPS
+    return {"linhas": linhas, "textos": textos}
 
 
 def condutores_do_circuito(circuito):
@@ -254,6 +268,15 @@ Y_SAIDA_TRANSFERENCIA = -2.0  # altura da saída do QTA, em alturas de texto
 Y_ENTRADA_QUADRO = 2.5  # entrada do diagrama do quadro (linha do disjuntor geral), em alturas de texto
 
 
+def _senoide(cx, cy, raio):
+    meio = raio / 3
+    return [(cx - meio, cy, meio, 0.0, 180.0), (cx + meio, cy, meio, 180.0, 360.0)]
+
+
+def _disjuntor(x, y, h):
+    """Terminais e arco de um disjuntor de ``x`` a ``x + h``, como o geral do quadro."""
+    r = RAIO_TERMINAL * h
+    return ([(x, y, r), (x + h, y, r)], [(x + h / 2, y, h / 2, 0.0, 180.0)])
 
 
 def transferencia(dados, cargas, h, destino=None, saida_ate=None):
@@ -279,16 +302,17 @@ def transferencia(dados, cargas, h, destino=None, saida_ate=None):
     texto = ALTURA_TEXTO * h
     y_rede, y_gerador, x_barra = 0.0, -4 * h, 9 * h
     for y in (y_rede, y_gerador):
-        disjuntor = sd.disjuntor(2 * h, y, h)
-        contator = sd.contato(6 * h, y, 1.0 * h, sd.CONTATOR)
-        linhas += [(0.0, y, 2 * h, y), (disjuntor["fim"][0], y, 6 * h, y), (contator["fim"][0], y, x_barra, y)]
-        linhas += disjuntor["linhas"] + contator["linhas"]
-        arcos += contator["arcos"]
+        linhas.append((0.0, y, 2 * h - r, y))
+        terminais, arco = _disjuntor(2 * h, y, h)
+        circulos += terminais
+        arcos += arco
+        linhas.append((3 * h + r, y, 6 * h, y))
+        linhas.append((6 * h, y, 7.1 * h, y + 0.5 * h))  # contato aberto do contator
+        linhas.append((7.2 * h, y, x_barra, y))
     # Gerador: círculo com a senoide, ligado à linha do gerador
     raio = 0.9 * h
-    simbolo = sd.gerador(-raio, y_gerador, raio)
-    circulos += simbolo["circulos"]
-    arcos += simbolo["arcos"]
+    circulos.append((-raio, y_gerador, raio))
+    arcos += _senoide(-raio, y_gerador, raio)
     # Barra de saída do QTA e intertravamento mecânico (tracejado entre os contatos)
     linhas.append((x_barra, y_rede, x_barra, y_gerador))
     y = y_rede - 0.6 * h

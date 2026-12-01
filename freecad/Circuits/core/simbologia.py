@@ -36,8 +36,8 @@ def tamanho_efetivo(tamanho, escala=1.0):
 
 
 # --- Fiação na planta (estilo NBR 5444) ------------------------------------------------------------
-# Cada condutor é um traço oblíquo que cruza a linha da fiação; a marca na ponta de cima diz a função:
-# fase: traço simples; neutro: bolinha; retorno: bandeirinha inclinada; terra (PE): barra em T.
+# Cada condutor é um traço que cruza a linha da fiação; a marca na ponta de cima diz a função:
+# fase: traço simples; neutro: L invertido; retorno: bandeirinha inclinada; terra (PE): barra em T.
 ORDEM_CONDUTORES = ("F", "N", "R", "T")
 NOMES_CONDUTORES = {"F": "Fase", "N": "Neutro", "R": "Retorno", "T": "Terra (PE)"}
 
@@ -58,8 +58,7 @@ def lista_de_condutores(texto):
 
 
 def fiacao(condutores, altura):
-    """Desenho da fiação: a linha e um traço oblíquo por condutor, com a marca da função (NBR 5444;
-    os mesmos traços dos diagramas, ``core.simbolos_diagrama.marca_condutor``).
+    """Desenho da fiação: a linha e um traço por condutor, com a marca da função.
 
     Args:
         condutores: lista de 'F', 'N', 'R', 'T' (``lista_de_condutores``).
@@ -67,18 +66,23 @@ def fiacao(condutores, altura):
     Returns:
         {'linhas': [(x1, y1, x2, y2)], 'circulos': [(cx, cy, r)]}, com a linha em y = 0, de x = 0 até o fim.
     """
-    from freecad.Circuits.core import simbolos_diagrama
-
     h = float(altura)
     passo = h / 2.0
+    marca = h / 5.0
     linhas, circulos = [], []
     if not condutores:
         return {"linhas": linhas, "circulos": circulos}
     linhas.append((0.0, 0.0, passo * (len(condutores) + 1), 0.0))
     for i, condutor in enumerate(condutores):
-        marca = simbolos_diagrama.marca_condutor(passo * (i + 1), 0.0, condutor, h, h / 5.0)
-        linhas += marca["linhas"]
-        circulos += marca["circulos"]
+        x = passo * (i + 1)
+        topo = h / 2.0
+        linhas.append((x, -h / 2.0, x, topo))
+        if condutor == "N":  # L invertido: barra para a esquerda no topo
+            linhas.append((x - marca, topo, x, topo))
+        elif condutor == "R":
+            linhas.append((x, topo, x + marca, topo - marca))
+        elif condutor == "T":
+            linhas.append((x - marca, topo, x + marca, topo))
     return {"linhas": linhas, "circulos": circulos}
 
 
@@ -89,8 +93,8 @@ def itens_de_legenda_fiacao(usados, tamanho):
         usados: letras presentes ('F', 'N', 'R', 'T'), em qualquer ordem.
         tamanho: tamanho do símbolo na legenda.
     """
-    descricoes = {"F": "condutor fase: traço simples", "N": "condutor neutro: traço com bolinha",
-                  "R": "condutor retorno: traço com bandeirinha", "T": "condutor terra (PE): traço com barra"}
+    descricoes = {"F": "condutor fase: traço simples", "N": "condutor neutro: traço em L invertido",
+                  "R": "condutor retorno: traço com bandeirinha", "T": "condutor terra (PE): traço em T"}
     itens = []
     for letra in ORDEM_CONDUTORES:
         if letra not in usados:

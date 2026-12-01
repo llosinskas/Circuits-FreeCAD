@@ -1,5 +1,4 @@
 """Diagrama multifilar na vertical (core.multifilar)."""
-import math
 import unittest
 
 from tests import ROOT  # noqa: F401  (configura o caminho do pacote)
@@ -33,34 +32,46 @@ class TestMultifilar(unittest.TestCase):
                          ["R", "S", "PE"])  # a fase T não existe num quadro bifásico
 
     def test_barramentos_na_vertical_e_circuitos_na_horizontal(self):
-        forma = m.geometria(QUADRO, [circuito("1", "R")], H)
+        forma = m.geometria(QUADRO, [circuito("1", "R"), circuito("2", "R")], H)
         barras = [l for l in forma["linhas"] if l[0] == l[2] and l[1] == 0.0 and l[3] < 0]
         self.assertEqual(sorted(l[0] for l in barras), [i * m.PASSO_BARRA * H for i in range(5)])
         y = -m.X_PRIMEIRO * H
-        x_fim = 4 * m.PASSO_BARRA * H + m.X_FIM * H
-        self.assertIn((m.X_DISJUNTOR * H + 4 * m.PASSO_BARRA * H + m.RAIO_POLO * 2 * H, y, x_fim, y),
-                      forma["linhas"])  # fase R depois do polo (contato com ×) até o retângulo
+        x_ultima = 4 * m.PASSO_BARRA * H
+        depois_do_polo = (m.X_DISJUNTOR + m.RAIO_POLO * 2) * H + 0.08 * H
+        # C2 à direita: fase R depois do polo até o retângulo
+        self.assertIn((x_ultima + depois_do_polo, y, x_ultima + m.X_FIM * H, y), forma["linhas"])
+        # C1 à esquerda, espelhado: do retângulo até o polo
+        self.assertIn((-m.X_FIM * H, y, -depois_do_polo, y), forma["linhas"])
+
+    def test_circuitos_alternados_entre_a_esquerda_e_a_direita(self):
+        self.assertEqual([m.lado_do_circuito(i) for i in range(4)], [m.ESQUERDA, m.DIREITA, m.ESQUERDA, m.DIREITA])
+        forma = m.geometria(QUADRO, [circuito(str(n), "R") for n in (1, 2, 3, 4)], H)
+        x_ultima = 4 * m.PASSO_BARRA * H
+        esquerda, direita = [c for c in forma["cargas"] if c[2] <= 0], [c for c in forma["cargas"] if c[0] >= x_ultima]
+        self.assertEqual((len(esquerda), len(direita)), (2, 2))
+        self.assertEqual({c[2] for c in esquerda}, {-m.X_FIM * H})  # espelho: mesma distância dos barramentos
+        self.assertEqual({c[0] for c in direita}, {x_ultima + m.X_FIM * H})
+        self.assertEqual([c[1] for c in esquerda], [c[1] for c in direita])  # C1 e C2 na mesma altura...
+        self.assertLess(esquerda[1][1], esquerda[0][3])  # ...e C3 embaixo de C1
+        self.assertAlmostEqual(forma["esquerda"], -(m.X_FIM + m.LARGURA_CARGA) * H)
+        numeros = {t[2]: t[0] for t in forma["textos"] if t[2] in ("C1", "C2", "C3", "C4")}
+        self.assertTrue(numeros["C1"] < 0 and numeros["C3"] < 0 and numeros["C2"] > x_ultima and numeros["C4"] > x_ultima)
 
     def test_um_polo_por_fase_e_ligacao_em_cada_barramento(self):
         forma = m.geometria(QUADRO, [circuito("1", "R"), circuito("2", "RST", neutro="False")], H)
-        L = 2 * m.RAIO_POLO * H
-        moveis = [l for l in forma["linhas"] if abs(math.hypot(l[2] - l[0], l[3] - l[1]) - L / math.cos(
-            math.radians(30))) < 1e-6]  # o contato móvel aberto de cada polo
-        horizontais = [l for l in moveis if abs(l[2] - l[0] - L) < 1e-6]
-        verticais = [l for l in moveis if abs(l[1] - l[3] - L) < 1e-6]
-        self.assertEqual(len(horizontais), 4)  # 1 + 3 polos dos circuitos
-        self.assertEqual(len(verticais), 3)  # disjuntor geral tripolar
-        self.assertEqual(forma["arcos"], [])
+        self.assertEqual(len([a for a in forma["arcos"] if a[3] == 0.0]), 4)  # 1 + 3 polos dos circuitos
+        self.assertEqual(len([a for a in forma["arcos"] if a[3] == -90.0]), 3)  # disjuntor geral tripolar
         ligacoes = [c for c in forma["circulos"] if c[2] == m.RAIO_LIGACAO * H]
         self.assertEqual(len(ligacoes), 3 + 4)  # R, N, PE do primeiro; R, S, T, PE do segundo
 
     def test_dr_interrompe_fases_e_neutro_mas_nao_o_terra(self):
-        forma = m.geometria(QUADRO, [circuito("1", "R", dr="True")], H)
-        x_dr = 4 * m.PASSO_BARRA * H + m.X_DR * H
-        cortados = {l[1] for l in forma["linhas"]  # trechos de condutor que param na entrada do DR
-                    if l[1] == l[3] and l[2] > l[0] and abs(l[2] - (x_dr - m.LARGURA_DR * H / 2)) < 1e-6}
+        forma = m.geometria(QUADRO, [circuito("1", "R", dr="True"), circuito("2", "R", dr="True")], H)
         y = -m.X_PRIMEIRO * H
-        self.assertEqual(cortados, {y, y - m.PASSO_CONDUTOR * H})  # R e N, não o PE
+        for x_entrada in (4 * m.PASSO_BARRA * H + (m.X_DR - m.LARGURA_DR / 2) * H,  # C2, à direita
+                          -(m.X_DR + m.LARGURA_DR / 2) * H):  # C1, à esquerda (vem do retângulo)
+            cortados = {l[1] for l in forma["linhas"]  # trechos de condutor que param na entrada do DR
+                        if l[1] == l[3] and l[2] > l[0] and abs(l[2] - x_entrada) < 1e-6}
+            self.assertEqual(cortados, {y, y - m.PASSO_CONDUTOR * H})  # R e N, não o PE
         self.assertIn("DR", textos(forma))
         self.assertIn("30mA", textos(forma))
 
@@ -81,17 +92,17 @@ class TestMultifilar(unittest.TestCase):
         cortadas = {l[0] for l in com["linhas"] if l[0] == l[2] and l[0] in barras and abs(l[3] - topo) < 1e-6}
         self.assertEqual(cortadas, {i * m.PASSO_BARRA * H for i in range(4)})  # R, S, T, N; o PE passa
         self.assertNotIn(x_pe, cortadas)
-        self.assertEqual(len(com["circulos"]) - len(sem["circulos"]), 4)  # o "o" de cada contato do IDR
-        self.assertEqual(len(com["arcos"]) - len(sem["arcos"]), 2)  # as pontas do toroide
+        self.assertEqual(len(com["linhas"]) - len(sem["linhas"]), 4 + 4)  # um trecho a mais por condutor e 4 lados
 
     def test_cada_circuito_termina_num_retangulo_com_numero_e_descricao(self):
-        forma = m.geometria(QUADRO, [circuito("1", "R"), circuito("2", "RST", descricao="Motor da bomba de recalque")],
-                            H)
-        self.assertEqual(len(forma["cargas"]), 2)
+        forma = m.geometria(QUADRO, [circuito("1", "R"), circuito("2", "R"),
+                                     circuito("3", "RST", descricao="Motor da bomba de recalque")], H)
+        self.assertEqual(len(forma["cargas"]), 3)
+        forma["cargas"] = [forma["cargas"][0], forma["cargas"][2]]  # C1 e C3, do mesmo lado
         x1, topo, x2, base = forma["cargas"][1]
         self.assertGreater(x2 - x1, m.LARGURA_CARGA * H)  # alargado para a descrição
         dentro = [t for t in forma["textos"] if x1 < t[0] < x2 and base < t[1] < topo]
-        self.assertEqual([t[2] for t in dentro], ["C2", "Motor da bomba de recalque"])
+        self.assertEqual([t[2] for t in dentro], ["C3", "Motor da bomba de recalque"])
         self.assertLess(forma["cargas"][1][1], forma["cargas"][0][3])  # um embaixo do outro
 
     def test_textos_do_circuito_e_do_quadro(self):
@@ -103,7 +114,9 @@ class TestMultifilar(unittest.TestCase):
     def test_circuitos_um_embaixo_do_outro(self):
         um = m.geometria(QUADRO, [circuito("1", "R")], H)
         dois = m.geometria(QUADRO, [circuito("1", "R"), circuito("2", "R")], H)
-        self.assertAlmostEqual(dois["altura"] - um["altura"], m.altura_do_circuito(3, H))
+        tres = m.geometria(QUADRO, [circuito("1", "R"), circuito("2", "R"), circuito("3", "R")], H)
+        self.assertAlmostEqual(dois["altura"], um["altura"])  # o 2º vai para o outro lado, na mesma altura
+        self.assertAlmostEqual(tres["altura"] - um["altura"], m.altura_do_circuito(3, H))
 
 
 if __name__ == "__main__":

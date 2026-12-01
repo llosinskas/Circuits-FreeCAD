@@ -37,20 +37,7 @@ def itens_da_legenda(doc, tamanho=TAMANHO_PADRAO):
         legenda, dica = simbolos.INTERRUPTORES[tipo]
         chave = "interruptor_" + {"Simples": "simples", "Paralelo": "paralelo"}.get(tipo, "intermediario")
         itens.append((chave, simbolos.geometria_interruptor(tipo, tamanho), f"{legenda} - {dica}"))
-    return itens + _itens_de_fiacao(doc, tamanho) + _itens_de_verticais(doc, tamanho) + _itens_de_diagramas(doc, tamanho)
-
-
-MARCAS_DE_DIAGRAMA = ("quadro_origem", "multifilar_de", "diagrama_gerador")
-ESCALA_DIAGRAMAS = 0.7  # o DR (contato e toroide) cabe antes do texto, que começa em 2 × tamanho
-
-
-def _itens_de_diagramas(doc, tamanho):
-    """Símbolos dos diagramas (NBR 12523: disjuntor, DR, contator, DPS, medidor, terra), quando o projeto tem
-    unifilar, multifilar ou o diagrama do gerador."""
-    if not any(hasattr(obj, marca) for obj in doc.Objects for marca in MARCAS_DE_DIAGRAMA):
-        return []
-    from freecad.Circuits.core import simbolos_diagrama
-    return simbolos_diagrama.itens_de_legenda(tamanho * ESCALA_DIAGRAMAS)
+    return itens + _itens_de_fiacao(doc, tamanho) + _itens_de_verticais(doc, tamanho)
 
 
 def _itens_de_fiacao(doc, tamanho):

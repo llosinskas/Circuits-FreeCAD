@@ -1,13 +1,11 @@
-"""Desenho de um circuito do unifilar: disjuntor, DR, condutores (símbolos ABNT) e textos."""
+"""Desenho de um circuito do unifilar: disjuntor com arco, DR, condutores e textos."""
 import importlib
-import math
 import sys
 import types
 import unittest
 from unittest import mock
 
 from tests import ROOT  # noqa: F401  (configura o caminho do pacote)
-from freecad.Circuits.core import simbolos_diagrama as sd
 from freecad.Circuits.core import unifilar as u
 
 TOMADA = {"N_circuito": "2", "Destino": "Tomadas sala", "Potencia": "1200", "Cabo": "2.5", "Disjuntor": "16",
@@ -16,40 +14,25 @@ TOMADA = {"N_circuito": "2", "Destino": "Tomadas sala", "Potencia": "1200", "Cab
 
 
 class TestGeometria(unittest.TestCase):
-    def test_disjuntor_e_contato_com_x(self):
+    def test_disjuntor_tem_dois_terminais_e_o_arco(self):
         g = u.geometria(100)
-        self.assertEqual(g["linhas"][0], (0.0, 0.0, 100.0, 0.0))  # do barramento ao terminal do disjuntor
-        self.assertIn(sd.disjuntor(100.0, 0.0, 100.0)["linhas"][0], g["linhas"])  # contato móvel aberto
-        cruz = sd.disjuntor(100.0, 0.0, 100.0)["linhas"][1:]
-        self.assertTrue(all(l in g["linhas"] for l in cruz))  # o × no contato fixo
-        self.assertEqual(g["arcos"], [])  # nada do arco antigo
-        self.assertEqual(len(g["circulos"]), 1)  # só a bolinha do neutro
+        self.assertEqual(g["circulos"], [(100.0, 0.0, 8.0), (200.0, 0.0, 8.0)])
+        self.assertEqual(g["arcos"], [(150.0, 0.0, 50.0, 0.0, 180.0)])  # meia volta por cima, entre os terminais
+        self.assertEqual(g["linhas"][0], (0.0, 0.0, 92.0, 0.0))  # do barramento até o primeiro terminal
 
-    def test_dr_com_contato_toroide_e_ligacao(self):
+    def test_dr_interrompe_a_linha(self):
         sem, com = u.geometria(100), u.geometria(100, dr=True)
-        self.assertEqual(len(com["circulos"]) - len(sem["circulos"]), 2)  # o "o" do contato e o toroide
-        toroide = max(com["circulos"], key=lambda c: c[2])
-        self.assertAlmostEqual(toroide[2], sd.RAIO_TOROIDE * 100)
-        self.assertEqual(toroide[1], 0.0)
-        # a linha atravessa o toroide: há um trecho horizontal passando pelo centro dele
-        self.assertTrue(any(l[1] == l[3] == 0.0 and min(l[0], l[2]) <= toroide[0] <= max(l[0], l[2])
-                            for l in com["linhas"]))
-        # o texto "DR" fica embaixo do toroide e a sensibilidade em cima
-        self.assertLess(com["textos"]["dr"][1], 0)
-        self.assertGreater(com["textos"]["sensibilidade"][1], 0)
+        self.assertEqual(len(com["linhas"]) - len(sem["linhas"]), 5)  # um trecho a mais e os 4 lados
+        horizontais = [l for l in com["linhas"] if l[1] == l[3] == 0.0]
+        self.assertFalse(any(l[0] < u.X_DR * 100 + 1 < l[2] for l in horizontais))  # nada passa por dentro
 
-    def test_um_traco_obliquo_por_condutor(self):
+    def test_um_traco_por_condutor(self):
         def tracos(**opcoes):
             g = u.geometria(100, **opcoes)
-            comprimento = u.ALTURA_TRACO * 100
-            return [l for l in g["linhas"] if abs(math.hypot(l[2] - l[0], l[3] - l[1]) - comprimento) < 1e-6
-                    and l[0] >= u.X_CONDUTORES * 100 - comprimento]
+            return [l for l in g["linhas"] if l[0] == l[2] and l[0] >= u.X_CONDUTORES * 100 - 1]
         self.assertEqual(len(tracos(fases=1, neutro=True, terra=True)), 3)
         self.assertEqual(len(tracos(fases=3, neutro=False, terra=True)), 4)
         self.assertEqual(len(tracos(fases=2, neutro=False, terra=False)), 2)
-        # neutro com bolinha, igual à planta
-        self.assertEqual(len(u.geometria(100, neutro=True, terra=False)["circulos"]), 1)
-        self.assertEqual(len(u.geometria(100, neutro=False, terra=True)["circulos"]), 0)
 
     def test_seta_e_texto_depois_da_ponta(self):
         g = u.geometria(100)
@@ -111,13 +94,11 @@ class TestGrupoDR(unittest.TestCase):
         sub = u.X_SUB_BARRAMENTO * 100
         self.assertEqual(g["inicio_circuitos"], sub)
         self.assertIn((sub, 0.0, sub, -1000), g["linhas"])  # do primeiro ao terceiro circuito
-        ligacoes = [c for c in g["circulos"] if c[0] == sub]
-        self.assertEqual(len(ligacoes), 3)  # um ponto de ligação por circuito
-        self.assertEqual(len(g["circulos"]), 5)  # e o "o" do contato e o toroide do DR
+        self.assertEqual(len(g["circulos"]), 3)  # um ponto de ligação por circuito
         self.assertEqual(g["linhas"][0], (0.0, 0.0, u.X_DR_GRUPO * 100, 0.0))
         um = u.geometria_grupo_dr(100, 500, 1)
         self.assertFalse(any(l[0] == l[2] == sub for l in um["linhas"]))  # sem sub-barramento com um só
-        self.assertFalse(any(c[0] == sub for c in um["circulos"]))
+        self.assertEqual(um["circulos"], [])
 
     def test_textos_do_dr_do_grupo(self):
         membros = [_grupo(1, "R", 18, 20), _grupo(3, "R", 12, 16)]
@@ -129,18 +110,15 @@ class TestGrupoDR(unittest.TestCase):
 
 class TestIDR(unittest.TestCase):
     def test_sem_idr_a_linha_vai_direto_ao_barramento(self):
-        self.assertEqual(u.entrada_com_idr(10, None), {"linhas": [(130, 25, 180, 25)], "arcos": [], "circulos": [],
-                                                       "textos": []})
+        self.assertEqual(u.entrada_com_idr(10, None), {"linhas": [(130, 25, 180, 25)], "textos": []})
 
     def test_idr_interrompe_a_linha_depois_do_dps(self):
         idr = {"especificacao": "4P 63 A, 30mA"}
         e = u.entrada_com_idr(10, idr)
-        horizontais = sorted(l for l in e["linhas"] if l[1] == l[3] == 25)
-        self.assertEqual(horizontais[0], (130, 25, u.X_IDR * 10, 25))
-        self.assertEqual(horizontais[-1][2], 180)  # chega ao barramento
+        horizontais = [l for l in e["linhas"] if l[1] == l[3] == 25]
+        self.assertEqual(horizontais, [(130, 25, u.X_IDR * 10, 25), ((u.X_IDR + u.LARGURA_IDR) * 10, 25, 180, 25)])
         self.assertGreater(u.X_IDR, 15)  # depois do DPS
-        self.assertEqual(len(e["circulos"]), 2)  # o "o" do contato e o toroide
-        self.assertLess(max(max(l[0], l[2]) for l in e["linhas"]), 180.0 + 1e-9)
+        self.assertEqual(len(e["linhas"]), 6)
         self.assertEqual([t[2] for t in e["textos"]], ["IDR", "4P 63 A, 30mA"])
 
 
@@ -173,7 +151,7 @@ class TestServico(unittest.TestCase):
         doc.addObject.assert_called_once_with("Sketcher::SketchObject", "Circuito")
         g = u.geometria(100, dr=True, fases=1, neutro=True, terra=True)
         self.assertEqual(sketch.addGeometry.call_count, len(g["linhas"]) + len(g["arcos"]) + len(g["circulos"]))
-        self.assertEqual(part.ArcOfCircle.call_count, 0)  # sem o arco antigo do disjuntor
+        self.assertEqual(part.ArcOfCircle.call_count, 1)
         grupo.addObject.assert_called_once_with(sketch)
         self.assertEqual(sorted(c.args[0] for c in texto.call_args_list), sorted(u.textos(TOMADA).values()))
 

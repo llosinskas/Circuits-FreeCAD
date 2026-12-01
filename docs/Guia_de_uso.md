@@ -268,10 +268,10 @@ O IDR aparece na entrada, depois do disjuntor geral e do DPS, com a especificaç
 ## 9. Diagramas: unifilar e multifilar
 
 - **Diagramas ▾ > Unifilar** desenha um diagrama por quadro: entrada, medição (se houver), disjuntor geral, DPS, barramentos, os circuitos com disjuntor, DR, condutores, seção, potência e descrição, os grupos de DR (seção 7) e as barras de neutro e de terra.
-- **Diagramas ▾ > Multifilar** desenha cada condutor separado, com os barramentos R, S, T, N e PE na vertical.
+- **Diagramas ▾ > Multifilar** desenha cada condutor separado, com os barramentos R, S, T, N e PE na vertical e os circuitos distribuídos dos dois lados: C1, C3, C5... à esquerda e C2, C4... à direita.
+- Os símbolos seguem a prática brasileira: disjuntor com dois terminais e o arco, DR como retângulo, DPS com a seta para a terra. Nos condutores, a fase é um traço simples, o neutro um L invertido e o terra (PE) um T, as mesmas marcas da fiação na planta.
 - Depois de mudar a planilha de circuitos, gere o diagrama de novo: ele é recriado no mesmo lugar.
 - Os diagramas ficam na pasta do quadro (*Térreo > Quadros e medição*).
-- Os símbolos seguem a ABNT (NBR 12523 e a série NBR 12519 a 12523, a mesma da IEC 60617): disjuntor com `×`, DR com o toroide, DPS com a seta até a terra, medidor `kWh` e os condutores com os traços da planta (NBR 5444). Gere a **Legenda** depois dos diagramas para ela trazer esses símbolos.
 
 ## 10. Cálculos
 
