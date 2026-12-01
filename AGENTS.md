@@ -24,7 +24,7 @@ Circuits/                        pasta dentro de Mod/, raiz do repositório
 ├── tests/unit/                  testes sem FreeCAD
 ├── tests/plano/                 testes de especificação das próximas etapas (falham até a etapa existir; hoje só os pré-requisitos)
 ├── tests/gui/smoke_gui.py       regressão com o FreeCAD real
-├── docs/                        Guia_de_uso.md (passo a passo para o usuário), planos e guias antigos
+├── docs/                        Guia_de_uso.md (passo a passo para o usuário), Roteiro_apresentacao.md (apresentação em partes), planos e guias antigos
 ├── Planejamento.md              roadmap antigo; o atual é docs/Plano_proximas_etapas.md (e docs/Plano_industrial.md)
 └── freecad/Circuits/
     ├── __init__.py              caminhos e metadados (sem FreeCAD nem Qt)
