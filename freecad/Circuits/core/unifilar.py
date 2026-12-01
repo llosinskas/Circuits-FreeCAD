@@ -6,7 +6,8 @@ Cada circuito sai do barramento (x = 0) para a direita, numa linha horizontal:
       disjuntor   condutores
 
 - **Disjuntor:** dois terminais (círculos) e o arco por cima, como o geral do
-  quadro. Em cima, a proteção (``C16A``); embaixo, as fases (``R``).
+  quadro, com um traço por polo cruzando o arco (um no monopolar, dois no
+  bipolar, três no tripolar). Em cima, a proteção (``C16A``); embaixo, as fases (``R``).
 - **DR:** retângulo interrompendo a linha, com ``DR`` dentro e a
   sensibilidade em cima (``30mA``).
 - **Condutores:** traços sobre a linha na convenção da planta: um traço reto
@@ -29,6 +30,8 @@ from freecad.Circuits.core import quadro as regras_quadro
 X_DISJUNTOR = 1.0  # primeiro terminal
 LARGURA_DISJUNTOR = 1.0
 RAIO_TERMINAL = 0.08
+ALTURA_POLO = 0.36  # traços dos polos sobre o arco do disjuntor (monopolar, bipolar, tripolar)
+PASSO_POLO = 0.18
 X_DR = 2.8
 LARGURA_DR = 1.3
 ALTURA_DR = 0.9
@@ -68,6 +71,15 @@ def potencia_texto(potencia):
     return f"{valor:g} W" if valor > 0 else ""
 
 
+def polos_do_disjuntor(centro, raio, fases, h):
+    """Indicação dos polos sobre o arco do disjuntor: um traço por fase, cruzando o topo do arco
+    (1 monopolar, 2 bipolar, 3 tripolar), como no disjuntor geral do quadro."""
+    n = max(1, min(3, int(fases)))
+    passo, meia = PASSO_POLO * h, ALTURA_POLO * h / 2
+    return [(centro + (i - (n - 1) / 2) * passo, raio - meia, centro + (i - (n - 1) / 2) * passo, raio + meia)
+            for i in range(n)]
+
+
 def geometria(h, dr=False, fases=1, neutro=True, terra=True):
     """Primitivas do circuito, na origem do barramento.
 
@@ -90,6 +102,7 @@ def geometria(h, dr=False, fases=1, neutro=True, terra=True):
     linhas.append((0.0, 0.0, a - r, 0.0))
     circulos += [(a, 0.0, r), (b, 0.0, r)]
     arcos.append(((a + b) / 2, 0.0, (b - a) / 2, 0.0, 180.0))
+    linhas += polos_do_disjuntor((a + b) / 2, (b - a) / 2, fases, h)
     x = b + r
 
     # DR: a linha é interrompida pelo retângulo
@@ -124,7 +137,7 @@ def geometria(h, dr=False, fases=1, neutro=True, terra=True):
 
     meio_disjuntor = (a + b) / 2
     textos = {
-        "protecao": (a - 0.2 * h, 0.75 * h),
+        "protecao": (a - 0.2 * h, 0.95 * h),  # acima dos traços dos polos
         "fases": (meio_disjuntor - 0.2 * h, -0.8 * h),
         "dr": ((X_DR + 0.3) * h, -0.2 * h),
         "sensibilidade": (X_DR * h, ALTURA_DR * h / 2 + 0.25 * h),
@@ -306,6 +319,7 @@ def transferencia(dados, cargas, h, destino=None, saida_ate=None):
         terminais, arco = _disjuntor(2 * h, y, h)
         circulos += terminais
         arcos += arco
+        linhas += [(x1, y + y1, x2, y + y2) for x1, y1, x2, y2 in polos_do_disjuntor(2.5 * h, h / 2, 3, h)]  # tripolar
         linhas.append((3 * h + r, y, 6 * h, y))
         linhas.append((6 * h, y, 7.1 * h, y + 0.5 * h))  # contato aberto do contator
         linhas.append((7.2 * h, y, x_barra, y))

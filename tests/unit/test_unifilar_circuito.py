@@ -20,6 +20,17 @@ class TestGeometria(unittest.TestCase):
         self.assertEqual(g["arcos"], [(150.0, 0.0, 50.0, 0.0, 180.0)])  # meia volta por cima, entre os terminais
         self.assertEqual(g["linhas"][0], (0.0, 0.0, 92.0, 0.0))  # do barramento até o primeiro terminal
 
+    def test_um_traco_por_polo_sobre_o_arco(self):
+        def polos(fases):
+            g = u.geometria(100, fases=fases)
+            return [l for l in g["linhas"] if l[0] == l[2] and l[0] < u.X_CONDUTORES * 100 - 1]
+        self.assertEqual([len(polos(n)) for n in (1, 2, 3)], [1, 2, 3])  # mono, bi, tripolar
+        (mono,) = polos(1)
+        self.assertEqual(mono, (150.0, 32.0, 150.0, 68.0))  # no meio, cruzando o topo do arco (raio 50)
+        tri = polos(3)
+        self.assertEqual([l[0] for l in tri], [132.0, 150.0, 168.0])  # centrados no arco
+        self.assertTrue(all(l[3] < u.geometria(100)["textos"]["protecao"][1] for l in tri))  # abaixo da proteção
+
     def test_dr_interrompe_a_linha(self):
         sem, com = u.geometria(100), u.geometria(100, dr=True)
         self.assertEqual(len(com["linhas"]) - len(sem["linhas"]), 5)  # um trecho a mais e os 4 lados
