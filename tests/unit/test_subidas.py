@@ -13,7 +13,7 @@ PAVIMENTOS = [("Térreo", 0.0), ("1º Pavimento", 3000.0), ("2º Pavimento", 600
 
 
 def dados(tipo=s.ELETRODUTO, **extra):
-    return dict(s.PADROES, Tipo=tipo, PavimentoOrigem="Térreo", PavimentoDestino="3º Pavimento", **extra)
+    return dict(dict(s.PADROES, Tipo=tipo, PavimentoOrigem="Térreo", PavimentoDestino="3º Pavimento"), **extra)
 
 
 class TestTrecho(unittest.TestCase):
@@ -134,6 +134,67 @@ class TestPecasEMateriais(unittest.TestCase):
         linhas = s.resumo(dados(s.BUSWAY), self.t)
         self.assertEqual(linhas[0], "BW 630 A: 11,80 m (sobe, 3 laje(s) atravessada(s))")
         self.assertEqual(len(linhas), 1 + 4)
+
+
+class TestRota(unittest.TestCase):
+    """O circuito sobe pela subida: quadro no Térreo, tomada no 1º Pavimento (core.rede com ligações)."""
+
+    def setUp(self):
+        from freecad.Circuits.core import rede
+        self.rede = rede
+        self.caminhos = [
+            {"pontos": [(0, 0), (3000, 0)], "altura": 2800, "diametro": "1", "nome": "E_terreo", "pavimento": "Térreo"},
+            # no 1º, um eletroduto nos mesmos X, Y do Térreo: não pode se juntar com o de baixo
+            {"pontos": [(0, 0), (3000, 0), (3000, 2000)], "altura": 2800, "diametro": "3/4", "nome": "E_primeiro",
+             "pavimento": "1º Pavimento"},
+        ]
+        self.caixas = [
+            {"id": "Q", "nome": "QD1", "x": 0, "y": 0, "altura": 1500, "tipo": "quadro", "refs": {"QD1"},
+             "pavimento": "Térreo"},
+            {"id": "T", "nome": "Tomada", "x": 3000, "y": 2000, "altura": 300, "tipo": "ponto", "circuito": "1",
+             "comando": "", "quadro": "", "pavimento": "1º Pavimento"},
+        ]
+        t = s.trecho(PAVIMENTOS[:2], "Térreo", "1º Pavimento", 2800, 2800)
+        self.ligacao = s.ligacao(dados(PavimentoDestino="1º Pavimento"), t, (3000, 0), "Subida")
+
+    def info(self, *_):
+        return {"secao": 2.5, "fases": 1, "neutro": True, "terra": True}
+
+    def test_ligacao_da_subida(self):
+        self.assertEqual(self.ligacao["tipo"], "eletroduto")
+        self.assertEqual([p[0] for p in self.ligacao["pontos"]], ["Térreo", "1º Pavimento"])
+        self.assertEqual(self.ligacao["comprimentos"], [3000.0])
+        self.assertIsNone(s.ligacao(dados(s.BUSWAY), s.trecho(PAVIMENTOS, "Térreo", "3º Pavimento", 0, 0), (0, 0), "B"))
+
+    def test_sem_a_subida_o_quadro_nao_chega(self):
+        r = self.rede.analisar(self.caminhos, self.caixas, self.info, ligacoes=[dict(self.ligacao, pontos=[])])
+        self.assertEqual(r["circuitos"], [])
+        self.assertTrue(any("nenhum quadro" in a for a in r["avisos"]))
+
+    def test_o_circuito_sobe_pela_subida(self):
+        r = self.rede.analisar(self.caminhos, self.caixas, self.info, ligacoes=[self.ligacao])
+        (circuito,) = r["circuitos"]
+        # 3 m no Térreo + 3 m de subida + 2 m no 1º (da subida à tomada) + a descida no quadro (1,3 m) e no ponto (2,5 m)
+        self.assertAlmostEqual(circuito["comprimento"], (3000 + 3000 + 2000 + 1300 + 2500) / 1000.0)
+        self.assertEqual(circuito["pavimento"], "Térreo")
+        (rota,) = r["rotas"]
+        self.assertEqual([nome for nome, _ in rota["infraestrutura"]], ["E_terreo", "Subida", "E_primeiro"])
+        vertical = [t for t in r["trechos"] if t.get("vertical")]
+        self.assertEqual([(t["dono"], t["comprimento"], len(t["condutores"])) for t in vertical], [("Subida", 3.0, 3)])
+        self.assertEqual({t["pavimento"] for t in r["trechos"] if t["dono"] == "E_primeiro"}, {"1º Pavimento"})
+        self.assertEqual(set(r["fios_por_pavimento"]), {"Térreo"})  # no pavimento do quadro
+
+    def test_grupos_de_pavimentos(self):
+        nomes = [n for n, _ in PAVIMENTOS]
+        self.assertEqual(s.grupos_de_pavimentos(nomes, [self.ligacao]),
+                         [["Térreo", "1º Pavimento"], ["2º Pavimento"], ["3º Pavimento"]])
+        self.assertEqual(s.grupos_de_pavimentos(nomes, []), [[n] for n in nomes])
+
+    def test_juntar_mantem_o_pavimento_de_cada_trecho(self):
+        r = self.rede.analisar(self.caminhos, self.caixas, self.info, ligacoes=[self.ligacao])
+        total = self.rede.juntar([dict(r, pavimento="Térreo")])
+        self.assertIn("1º Pavimento", {t["pavimento"] for t in total["trechos"]})
+        self.assertEqual(set(total["fios_por_pavimento"]), {"Térreo"})
 
 
 class TestServico(unittest.TestCase):

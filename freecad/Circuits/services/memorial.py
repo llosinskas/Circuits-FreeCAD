@@ -208,6 +208,11 @@ def _luminotecnico(doc, avisos):
     return luminotecnico.calculos(doc) or None
 
 
+def _spda(doc, avisos):
+    from freecad.Circuits.services import spda
+    return spda.dados_do_memorial(doc)
+
+
 def _aterramento(doc, avisos):
     from freecad.Circuits.services import aterramento
     return {"levantamento": aterramento.levantamento(doc), "calculo": aterramento.ler_calculo(doc)}
@@ -223,7 +228,7 @@ def coletar(doc):
         "rotulos_parametros": {chave: valor[1] for chave, valor in regras_parametros.CAMPOS.items()},
     }
     for chave, funcao in (("ambientes", _ambientes), ("luminotecnico", _luminotecnico), ("quadros", _quadros),
-                          ("curto", _curto), ("aterramento", _aterramento), ("gerador", _gerador),
+                          ("curto", _curto), ("aterramento", _aterramento), ("spda", _spda), ("gerador", _gerador),
                           ("centro_medicao", _centro), ("murais", _murais), ("prumadas", _prumadas),
                           ("ocupacao", _ocupacao)):
         try:

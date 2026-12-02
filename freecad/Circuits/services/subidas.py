@@ -179,3 +179,31 @@ def materiais(doc):
         if itens:
             componentes.append((pav, itens))
     return verticais, componentes
+
+
+def ligacoes(doc, com_eletrocalhas=True):
+    """Subidas de eletroduto (e de eletrocalha, com ``com_eletrocalhas``) como ligações entre pavimentos
+    para a rede dos circuitos (``core.subidas.ligacao``); o busway fica de fora."""
+    lista = []
+    for obj in listar(doc):
+        try:
+            t = obj.Proxy.trecho(obj)
+            dados = obj.Proxy.dados(obj)
+        except Exception:
+            continue
+        if dados["Tipo"] == regras.ELETROCALHA and not com_eletrocalhas:
+            continue
+        lig = regras.ligacao(dados, t, (obj.Placement.Base.x, obj.Placement.Base.y), obj.Name)
+        if lig is not None:
+            lista.append(lig)
+    return lista
+
+
+def pontos_por_pavimento(doc):
+    """{pavimento: [(x, y)]} das subidas de eletroduto e de eletrocalha em cada pavimento que tocam: a
+    ponta de eletroduto ou o terminal de eletrocalha ali chega à subida (não é ponta solta nem prumada)."""
+    resultado = {}
+    for lig in ligacoes(doc):
+        for pavimento, ponto, _ in lig["pontos"]:
+            resultado.setdefault(pavimento, []).append(ponto)
+    return resultado

@@ -379,6 +379,19 @@ def scenario(doc):
     run("SubidaVertical")
     Gui.Selection.clearSelection()
     subidas_servico = importlib.import_module("freecad.Circuits.services.subidas")
+    # SPDA pelo contorno da cobertura (janela aceita com os padrões: classe III em malha)
+    spda_dialogo = locate("freecad.Circuits.UI.dialogs.spda_dialog:SPDADialog")
+    spda_dialogo.exec_ = lambda self: 1
+    contorno_spda = Draft.make_rectangle(15000, 10000, placement=App.Placement(App.Vector(20000, 0, 0), App.Rotation()))
+    doc.recompute()
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(contorno_spda)
+    run("ProjetoSPDA")
+    Gui.Selection.clearSelection()
+    spda_servico = importlib.import_module("freecad.Circuits.services.spda")
+    result["steps"]["spda"] = [
+        (o.Label, o.Descidas, o.Shape.isValid(), len([d for d in doc.Objects if getattr(d, "spda_planta_de", None) == o.Name]))
+        for o in spda_servico.listar(doc)]
     result["steps"]["subida_vertical"] = [
         (o.Label, round(o.Comprimento), o.Lajes, o.Shape.isValid(),
          len([s for s in doc.Objects if getattr(s, "subida_planta_de", None) == o.Name and s.TypeId == "Part::Feature"]))

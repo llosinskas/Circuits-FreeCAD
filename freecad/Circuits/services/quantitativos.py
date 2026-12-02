@@ -195,6 +195,15 @@ def _prumadas_verticais(doc):
         return []
 
 
+def _spda(doc):
+    """(pavimento, itens) dos SPDAs (``services.spda``, grupo "SPDA")."""
+    try:
+        from freecad.Circuits.services import spda
+        return spda.materiais_por_pavimento(doc)
+    except Exception:
+        return []
+
+
 def _subidas(doc):
     """(verticais de eletroduto, [(pavimento, componentes)]) das subidas verticais (``services.subidas``)."""
     try:
@@ -250,7 +259,8 @@ def levantar_por_pavimento(doc, fiacao=None):
     prumadas_eletroduto, prumadas_eletrocalha = _prumadas(doc)
     subidas_eletroduto, subidas_componentes = _subidas(doc)
     for pavimento, itens in (_componentes_por_quadro(doc) + _bandejas(doc) + _pecas_eletrodutos(doc)
-                             + prumadas_eletrocalha + _busway(doc) + _prumadas_verticais(doc) + subidas_componentes):
+                             + prumadas_eletrocalha + _busway(doc) + _prumadas_verticais(doc) + subidas_componentes
+                             + _spda(doc)):
         de(pavimento)["componentes"].extend(itens)
     condutores, conectores = _aterramento(doc)
     for pavimento, secao, comprimento in condutores:
@@ -289,7 +299,8 @@ def levantar(doc):
     prumadas_eletroduto, prumadas_eletrocalha = _prumadas(doc)
     subidas_eletroduto, subidas_componentes = _subidas(doc)
     componentes = componentes + [item for _, itens in (_bandejas(doc) + _pecas_eletrodutos(doc) + prumadas_eletrocalha
-                                                       + _busway(doc) + _prumadas_verticais(doc) + subidas_componentes)
+                                                       + _busway(doc) + _prumadas_verticais(doc) + subidas_componentes
+                                                       + _spda(doc))
                                 for item in itens]
     linhas = regras.montar(
         coletar_pontos(doc), coletar_eletrodutos(doc), componentes,

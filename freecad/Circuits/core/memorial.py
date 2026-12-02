@@ -18,6 +18,7 @@ import math
 from freecad.Circuits.core import nbr5410, quadro as regras_quadro, quadro_cargas
 from freecad.Circuits.core import centro_medicao as regras_centro
 from freecad.Circuits.core import curto as regras_curto
+from freecad.Circuits.core import spda as regras_spda
 from freecad.Circuits.core.functions.Predial import aterramento as regras_aterramento
 from freecad.Circuits.core.functions.Predial import demanda as regras_demanda
 from freecad.Circuits.core.functions.Predial import luminotecnico as regras_luminotecnico
@@ -457,6 +458,63 @@ def _secao_luminotecnico(dados):
 # --- aterramento --------------------------------------------------------------------------------------
 
 RESISTIVIDADE_ADOTADA = 100.0  # Ω·m, quando o cálculo não foi gravado
+
+
+def _secao_spda(dados):
+    """SPDA externo (NBR 5419): frequência de descargas, captação, descidas e aterramento.
+
+    Returns:
+        (título, blocos, avisos), ou (None, [], []) sem SPDA no projeto.
+    """
+    lista = dados.get("spda") or []
+    if not lista:
+        return None, [], []
+    blocos, avisos = [], []
+    for indice, r in enumerate(lista, start=1):
+        d, s = r["dados"], r["secoes"]
+        classe = d["classe"]
+        if len(lista) > 1:
+            blocos.append(("subtitulo", f"SPDA {indice}"))
+        blocos.append(("paragrafo",
+                       f"SPDA externo classe {classe} (NBR 5419-3), com captação por "
+                       f"{'malha' if d['metodo'] == regras_spda.MALHA_CAPTACAO else 'captores tipo Franklin'} em "
+                       f"{d['material'].lower()} {s['captacao']} mm², descidas em {d['material'].lower()} "
+                       f"{s['descida']} mm² e eletrodo de aterramento em anel de {s['aterramento_material'].lower()} "
+                       f"{s['aterramento']} mm², a {br(d['afastamento_anel'] / 1000.0)} m da fachada e "
+                       f"{br(d['profundidade_anel'] / 1000.0)} m de profundidade. A classe é escolha do projetista, "
+                       "pela análise de risco da NBR 5419-2."))
+        h, l, w = r["altura"], max(r["comprimento"], r["largura"]), min(r["comprimento"], r["largura"])
+        blocos += [
+            ("subtitulo", "Frequência de descargas na estrutura (NBR 5419-2, anexo A)"),
+            ("formula", f"Ad = L·W + 2·3H·(L + W) + π·(3H)² = {br(l)}·{br(w)} + 2·3·{br(h)}·({br(l)} + {br(w)}) + "
+                        f"π·(3·{br(h)})² = {br(r['ad'], 0)} m²"),
+            ("formula", f"Nd = Ng·Ad·Cd·10⁻⁶ = {br(d['ng'], 1)}·{br(r['ad'], 0)}·{br_g(r['cd'])}·10⁻⁶ = "
+                        f"{br(r['nd'], 4)} descargas/ano"),
+        ]
+        linhas = [["Raio da esfera rolante", f"{br_g(regras_spda.RAIO_ESFERA[classe])} m"],
+                  ["Malha de captação", f"{br_g(regras_spda.MALHA[classe])} × {br_g(regras_spda.MALHA[classe])} m"],
+                  ["Espaçamento máximo das descidas", f"{br_g(regras_spda.ESPACAMENTO_DESCIDAS[classe])} m"],
+                  ["Altura da estrutura", f"{br(h)} m"], ["Perímetro da cobertura", f"{br(r['perimetro'], 1)} m"]]
+        if d["metodo"] == regras_spda.CAPTORES:
+            linhas += [["Captores", f"{len(r['captores'])} de {br(d['altura_captor'] / 1000.0)} m"],
+                       ["Raio protegido na cobertura √(h·(2R − h))", f"{br(r['raio_captor'] / 1000.0)} m"]]
+        linhas += [["Cabo de captação", f"{br(r['captacao_m'], 1)} m"],
+                   ["Terminais aéreos", str(len(r["minicaptores"]))],
+                   ["Descidas", f"{len(r['descidas'])} ({br(r['descida_m'], 1)} m)"],
+                   ["Anel de aterramento", f"{br(r['anel_m'], 1)} m"],
+                   ["Hastes", f"{len(r['hastes'])} de {br(d['comprimento_haste'] / 1000.0, 1)} m"],
+                   ["Caixas de inspeção", str(len(r["descidas"]))]]
+        blocos += [("subtitulo", "Captação, descidas e aterramento (NBR 5419-3)"),
+                   ("tabela", ["Item", "Valor"], linhas, [3, 1.6])]
+        ok = r["re"] >= r["l1"]
+        blocos.append(("formula", f"re = √(A/π) = √({br(r['area_anel'], 1)}/π) = {br(r['re'])} m "
+                                  f"{'≥' if ok else '<'} l1 = {br(r['l1'])} m: "
+                                  f"{'ATENDE' if ok else 'NÃO ATENDE sem eletrodos adicionais'}"))
+        if not ok:
+            blocos.append(("aviso", f"Eletrodos verticais de pelo menos {br(r['comprimento_haste_minimo'] / 1000.0)} m "
+                                    "em cada descida, (l1 − re)/2 (5.4.2.2)."))
+        avisos += r["avisos"]
+    return "SPDA - proteção contra descargas atmosféricas", blocos, avisos
 
 
 def _secao_aterramento(dados, parametros):
@@ -974,7 +1032,7 @@ def montar(dados):
     Args:
         dados: de ``services.memorial.coletar``: ``projeto``, ``contagem``, ``parametros``,
             ``rotulos_parametros``, ``ambientes``, ``luminotecnico``, ``quadros``, ``curto``,
-            ``aterramento``, ``gerador``, ``centro_medicao``, ``murais``, ``ocupacao``, ``avisos``.
+            ``aterramento``, ``spda``, ``gerador``, ``centro_medicao``, ``murais``, ``ocupacao``, ``avisos``.
         Blocos: ``paragrafo``, ``formula``, ``lista``, ``aviso``, ``subtitulo``, ``tabela`` e ``desenho``
         (geometria em mm de ``core.centro_medicao.mural``: linhas, círculos, textos e limites).
     """
@@ -1003,6 +1061,10 @@ def montar(dados):
     if titulo:
         secoes.append((titulo, blocos))
         avisos += avisos_terra
+    titulo, blocos, avisos_spda = _secao_spda(dados)
+    if titulo:
+        secoes.append((titulo, blocos))
+        avisos += avisos_spda
     secao = _secao_gerador(dados)
     if secao:
         secoes.append(secao)

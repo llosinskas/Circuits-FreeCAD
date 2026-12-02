@@ -31,8 +31,28 @@ def _cotas(doc):
     return {pav.Label: pavimentos.elevacao(pav) for pav in pavimentos.listar(doc)}
 
 
+def _nas_subidas(doc):
+    """{pavimento: [(x, y)]} das subidas verticais (``services.subidas``), ou {} se não der para ler."""
+    try:
+        from freecad.Circuits.services import subidas
+        return subidas.pontos_por_pavimento(doc)
+    except Exception:
+        return {}
+
+
+def _perto(p, pontos):
+    return any(abs(p["x"] - x) <= regras.TOLERANCIA_PRUMADA_MM and abs(p["y"] - y) <= regras.TOLERANCIA_PRUMADA_MM
+               for x, y in pontos)
+
+
 def _pontas(doc):
-    """Pontas soltas de eletrodutos e terminais de eletrocalhas, em todos os pavimentos."""
+    """Pontas soltas de eletrodutos e terminais de eletrocalhas, em todos os pavimentos, menos as que chegam
+    a uma subida vertical (a subida já é a ligação entre os pavimentos)."""
+    nas_subidas = _nas_subidas(doc)
+    return [p for p in _todas_as_pontas(doc) if not _perto(p, nas_subidas.get(p["pavimento"], []))]
+
+
+def _todas_as_pontas(doc):
     pontas = []
     for pav, resultado in eletrodutos_planta.analisar(doc).items():
         pontas += [dict(p, tipo="eletroduto", pavimento=pav) for p in resultado.get("pontas_soltas", [])]
@@ -51,11 +71,14 @@ def prumadas(doc):
 
 
 def pontas_de_prumada(doc, tipo=None):
-    """{pavimento: [(x, y)]} das pontas que viraram prumada (para não contar terminal nem avisar)."""
+    """{pavimento: [(x, y)]} das pontas que viraram prumada ou chegam a uma subida vertical (para não contar
+    terminal nem avisar)."""
     resultado = {}
     for item in prumadas(doc):
         if item["nivel"] in (regras.TETO, regras.PISO) and tipo in (None, item["tipo"]):
             resultado.setdefault(item["pavimento"], []).append((item["x"], item["y"]))
+    for pav, pontos in _nas_subidas(doc).items():  # as que chegam a uma subida vertical
+        resultado.setdefault(pav, []).extend(pontos)
     return resultado
 
 
@@ -65,8 +88,7 @@ def avisos_de_pontas_soltas(doc):
     avisos = []
     for pav, resultado in eletrodutos_planta.analisar(doc).items():
         for p in resultado.get("pontas_soltas", []):
-            if any(abs(p["x"] - x) <= regras.TOLERANCIA_PRUMADA_MM and abs(p["y"] - y) <= regras.TOLERANCIA_PRUMADA_MM
-                   for x, y in em_prumada.get(pav, [])):
+            if _perto(p, em_prumada.get(pav, [])):
                 continue
             avisos.append(f"Eletroduto {p['nome']}: ponta solta em ({p['x'] / 1000:.2f}; {p['y'] / 1000:.2f}) m"
                           f"{' no ' + pav if pav else ''}, sem caixa e sem prumada.")

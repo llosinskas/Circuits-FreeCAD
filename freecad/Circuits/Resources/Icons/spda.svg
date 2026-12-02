@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- SPDA: edifício com captor, descidas e aterramento, e o raio -->
+  <path d="M10 56V26H40V56Z" fill="#e8eaed" stroke="#5f6368" stroke-width="2"/>
+  <path d="M10 26H40M10 26V56M40 26V56" stroke="#b06000" stroke-width="3" fill="none"/>
+  <path d="M25 26V12" stroke="#b06000" stroke-width="3"/>
+  <circle cx="25" cy="10" r="3" fill="#b06000"/>
+  <path d="M4 60H46" stroke="#b06000" stroke-width="3" stroke-dasharray="4 2"/>
+  <path d="M10 56V60M40 56V60" stroke="#b06000" stroke-width="3"/>
+  <path d="M52 2L42 22H50L44 38L60 14H51L58 2Z" fill="#f9ab00" stroke="#202124" stroke-width="1.5"
+        stroke-linejoin="round"/>
+</svg>

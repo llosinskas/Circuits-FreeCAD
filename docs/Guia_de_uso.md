@@ -314,6 +314,19 @@ A **descentralizada** precisa de pelo menos 2 andares com unidades. Se todos cab
 
 Os materiais (eletroduto vertical, luvas, abraçadeiras, eletrocalha com curvas e suportes, busway com junções e suportes, selagem corta-fogo) entram nos quantitativos do pavimento de baixo.
 
+**Na rota dos circuitos:** desenhe em cada pavimento o eletroduto (ou a eletrocalha) até o ponto da subida. O circuito do quadro de um pavimento passa a chegar aos pontos do outro pela subida: a **Rota do circuito** mostra o caminho com ela, o **Montar circuitos** usa o comprimento com a subida (e a queda de tensão), e a **Ocupação** confere o diâmetro da subida. O busway não entra (é alimentador).
+
+### SPDA (proteção contra descargas atmosféricas)
+
+Tudo fica no botão **SPDA e aterramento ▾** da barra *Planta elétrica*:
+
+1. Desenhe o contorno da cobertura (retângulo ou linha fechada) ou selecione o edifício. Se o projeto tiver um BEP, ponha o símbolo dele no Térreo: o anel é ligado a ele.
+2. **Projeto SPDA:** escolha a classe (I a IV, pela análise de risco), o método de captação (malha ou captores pela esfera rolante), o material e, nas outras abas, os terminais aéreos, as hastes, o anel, a resistividade do solo e a densidade de descargas do local. A prévia mostra as descidas, os comprimentos, Nd e a verificação do anel.
+3. Confirme: a captação vai para a cobertura, e as descidas, as caixas de inspeção, as hastes e o anel para o Térreo, cada um na pasta *SPDA* do pavimento, com o 3D.
+4. Para mudar, selecione o SPDA (ou um desenho dele) e clique de novo no botão. Os materiais entram nos quantitativos (grupo *SPDA*) e o memorial ganha a seção do SPDA.
+
+Os outros botões do grupo (haste, caixa de inspeção, BEP, condutor de cobre nu e resistência de terra) servem para o aterramento das instalações elétricas e para completar o SPDA à mão.
+
 ### Prumadas verticais
 
 **Verticais ▾ > Prumadas verticais** projeta as prumadas de energia, dados e telefonia, interfone e iluminação de emergência pelo shaft:
@@ -325,7 +338,7 @@ Os materiais (eletroduto vertical, luvas, abraçadeiras, eletrocalha com curvas 
 
 O 3D mostra os eletrodutos e as caixas de passagem de cada andar; os materiais entram nos quantitativos e o relatório traz uma seção própria.
 
-O luminotécnico fica em **Iluminação ▾ > Luminotécnico** (com o retângulo do ambiente selecionado), e a resistência de terra em **Aterramento ▾ > Resistência de terra**. Os dois entram no memorial do relatório: o luminotécnico guarda o cálculo no retângulo do ambiente, e a resistência de terra, ao clicar em **Gravar no projeto**, na planilha *Cálculo de aterramento*.
+O luminotécnico fica em **Iluminação ▾ > Luminotécnico** (com o retângulo do ambiente selecionado), e a resistência de terra em **SPDA e aterramento ▾ > Resistência de terra**. Os dois entram no memorial do relatório: o luminotécnico guarda o cálculo no retângulo do ambiente, e a resistência de terra, ao clicar em **Gravar no projeto**, na planilha *Cálculo de aterramento*.
 
 ## 11. Documentos e folhas finais
 
@@ -338,7 +351,7 @@ O luminotécnico fica em **Iluminação ▾ > Luminotécnico** (com o retângulo
 7. **Folhas ▾ > Atualizar folhas** depois de qualquer mudança no projeto.
 
 **Carimbo:** preencha uma vez, em **Projeto ▾ > Parâmetros**, as linhas *Carimbo: projeto, obra, cliente, desenho, responsável técnico e CREA/CFT*: elas aparecem em todas as folhas e mudam em todas quando você as muda. O conteúdo, a data e a revisão de cada folha ficam nas propriedades dela (grupo *Carimbo*). A numeração (01/03...) e a escala são automáticas. Também dá para editar o campo com dois cliques na própria folha: o texto vai para o parâmetro e para as outras folhas.
-8. **Documentos ▾ > Relatório PDF:** o memorial descritivo e de cálculo completo, com capa, sumário, parâmetros e normas, previsão de cargas e luminotécnico por ambiente, quadro de cargas, demanda, cada circuito verificado passo a passo (fórmula e valores), DR, curto-circuito, gerador, centro de medição e busway (comparação de custos, solução adotada, alimentadores, queda trecho a trecho e caixas MEC), luminotécnico dos ambientes, aterramento (hastes, BEP, cabo de cobre nu e a resistência de terra com as contas), ocupação dos eletrodutos, avisos, materiais, diagramas e a vista 3D. Gere antes os diagramas e, se quiser essas seções, o estudo de curto, o gerador e a resistência de terra gravada. O que não atende sai em vermelho e é listado em *Avisos e limitações*.
+8. **Documentos ▾ > Relatório PDF:** o memorial descritivo e de cálculo completo, com capa, sumário, parâmetros e normas, previsão de cargas e luminotécnico por ambiente, quadro de cargas, demanda, cada circuito verificado passo a passo (fórmula e valores), DR, curto-circuito, gerador, centro de medição e busway (comparação de custos, solução adotada, alimentadores, queda trecho a trecho e caixas MEC), luminotécnico dos ambientes, aterramento (hastes, BEP, cabo de cobre nu e a resistência de terra com as contas), SPDA (Nd, captação, descidas e a verificação do anel), ocupação dos eletrodutos, avisos, materiais, diagramas e a vista 3D. Gere antes os diagramas e, se quiser essas seções, o estudo de curto, o gerador e a resistência de terra gravada. O que não atende sai em vermelho e é listado em *Avisos e limitações*.
 
 Para imprimir, use os botões de exportação do TechDraw com a folha aberta.
 

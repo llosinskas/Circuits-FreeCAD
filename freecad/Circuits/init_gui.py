@@ -109,6 +109,7 @@ SWITCH_TOOLS = [
 ]
 CIRCUIT_TOOLS = ["DefinirCircuito", "LigarInterruptor", "IdentificarPontos"]
 GROUNDING_TOOLS = [
+    "ProjetoSPDA",
     "Ponto_haste_aterramento",
     "Ponto_caixa_inspecao",
     "Ponto_bep",
@@ -172,7 +173,8 @@ GROUPS = {
     ),
     "Grupo_Circuitos": ("Circuitos", "Definir o circuito dos pontos, ligar interruptores e identificar os pontos", CIRCUIT_TOOLS),
     "Grupo_Aterramento": (
-        "Aterramento", "Haste, caixa de inspeção, BEP, condutor de cobre nu e resistência de aterramento",
+        "SPDA e aterramento", "Projeto do SPDA pela NBR 5419 (captação, descidas, anel, hastes e caixas de inspeção), "
+        "haste, caixa de inspeção, BEP, condutor de cobre nu e resistência de aterramento",
         GROUNDING_TOOLS,
     ),
     "Grupo_Infra": (
@@ -251,7 +253,7 @@ MENUS = [
     ([MENU, "Iluminação"], LIGHTING_TOOLS),
     ([MENU, "Comandos e campainha"], SWITCH_TOOLS),
     ([MENU, "Circuitos"], CIRCUIT_TOOLS),
-    ([MENU, "Aterramento"], GROUNDING_TOOLS),
+    ([MENU, "SPDA e aterramento"], GROUNDING_TOOLS),
     ([MENU, "Alinhar e escalar símbolos"], ALIGN_TOOLS),
     ([MENU, "Eletrodutos"], CONDUIT_TOOLS),
     ([MENU, "Eletrocalhas e leitos"], TRAY_TOOLS),

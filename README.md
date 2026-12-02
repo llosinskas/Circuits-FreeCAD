@@ -156,6 +156,7 @@ O botão **Subida vertical** (grupo **Verticais ▾**) abre uma janela: escolha 
 - **2D:** cada pavimento que ela toca ganha o símbolo (eletroduto com círculo duplo; eletrocalha e busway com a seção e as duas diagonais) e o texto: `Ø1" sobe ao 3º Pavimento 11,80 m` no de baixo, `passa (Térreo → 3º Pavimento)` nos do meio e `desce ao Térreo` no de cima, na pasta *Eletrodutos*, *Bandejas e leitos* ou *Busway e medição* do pavimento. A legenda explica os símbolos usados.
 - **3D:** os tubos, o perfil da eletrocalha ou o invólucro do busway com as junções a cada 3 m, e uma barreira corta-fogo (em vermelho) em cada laje atravessada.
 - **Paramétrica:** mova ou gire a subida, ou mude as propriedades (pavimentos, alturas, medidas), e os símbolos se refazem sozinhos; para editar pela janela, selecione a subida (ou um símbolo dela) e clique de novo no botão.
+- **Rota dos circuitos:** a subida de eletroduto ou de eletrocalha liga os pavimentos na rede: desenhe o eletroduto de cada pavimento até o ponto da subida, e o circuito do quadro do Térreo chega à tomada do 1º Pavimento por ela. A rota (**Rota do circuito**), o comprimento do **Montar circuitos** (com a queda), os fios, a ocupação (que pode aumentar o diâmetro da subida) e os fios por trecho passam a contar a subida; as pontas que chegam a ela não são pontas soltas nem viram prumada automática. O busway fica fora (é alimentador).
 - **Quantitativos e IFC:** os metros verticais de eletroduto, luvas, abraçadeiras, a eletrocalha com as curvas verticais, emendas e suportes de parede, o busway com emendas e suportes, e a selagem (ou barreira) corta-fogo de cada laje, no pavimento de baixo; no IFC, conduíte, eletrocalha ou barramento.
 
 ### Centro de medição Enel SP: busway ou medição agrupada
@@ -505,10 +506,17 @@ O quantitativo por pavimento soma em cada um os pontos, caixas, eletrodutos, ver
 
   Os circuitos são **verificados** com o cabo e o disjuntor da planilha (o que você adotou), não redimensionados. As fórmulas usam a fonte DejaVu (ou Arial) para os símbolos ≤, √, Δ, Φ; sem ela, aparecem por extenso. Cada diagrama gerado (unifilar e multifilar de cada quadro e a transferência rede/gerador) sai numa página: na hora de capturar, a bancada mostra só aquele diagrama, vira a vista para o topo e enquadra nele, grava a imagem com fundo branco na proporção do desenho e depois devolve a vista e a visibilidade como estavam. Gere os diagramas antes do relatório. A captura desliga por um instante a animação da câmera do FreeCAD, para a imagem não sair no meio do giro para o topo.
 
-## Aterramento
+## SPDA e aterramento
 
-O botão **Aterramento** da barra *Planta elétrica* reúne:
+O botão **SPDA e aterramento** da barra *Planta elétrica* reúne tudo o que o projeto de proteção contra descargas atmosféricas precisa:
 
+- **Projeto SPDA** (NBR 5419): selecione o contorno da cobertura (uma linha fechada, um retângulo ou uma face; ou o próprio edifício, que vale pelo retângulo envolvente; sem seleção, as paredes da bancada BIM) e clique. A janela traz a cota da cobertura e a do terreno dos pavimentos do projeto e pede a classe do SPDA (I a IV), o método de captação (**malha** de 5, 10, 15 ou 20 m, ou **captores** tipo Franklin posicionados pela esfera rolante de 20 a 60 m de raio), o material (cobre, alumínio ou aço galvanizado, com as seções mínimas da norma), os terminais aéreos, as hastes, o anel (afastamento e profundidade), a resistividade do solo e, para a frequência de descargas, a densidade Ng e a localização. A prévia mostra tudo antes de confirmar. A bancada gera:
+  - na **cobertura** (pasta *SPDA* do pavimento de cima): a captação (perímetro e malha, ou os captores com o raio protegido tracejado e as ligações), os terminais aéreos e as descidas D1, D2...;
+  - no **terreno** (pasta *SPDA* do Térreo): as descidas, uma caixa de inspeção e uma haste em cada uma, o anel de aterramento tracejado e a ligação ao BEP (se houver o símbolo de BEP na planta);
+  - o **3D** com os cabos, captores, terminais, descidas, anel, hastes e caixas;
+  - as verificações: descidas nos cantos e no máximo a cada 10, 10, 15 ou 20 m, Nd = Ng·Ad·Cd·10⁻⁶ e o raio equivalente do anel contra o comprimento mínimo l1 (com as hastes que faltam);
+  - os **materiais** (grupo *SPDA* dos quantitativos: cabos de captação, descida e aterramento, captores, terminais, suportes, conectores, conectores de medição, eletrodutos de proteção, caixas, hastes e conexões) e a seção **SPDA** do memorial.
+  O objeto é paramétrico: mude as propriedades, ou selecione o SPDA (ou um desenho dele) e clique de novo para editar pela janela.
 - **Haste de aterramento**, **Caixa de inspeção** e **BEP** (barramento de equipotencialização principal): símbolos na planta, guardados na pasta *Aterramento* do pavimento. A haste fica abaixo do piso no modelo 3D.
 - **Condutor de aterramento:** desenhe o caminho do cabo com uma linha, selecione-a e escolha a seção (16 a 70 mm²). A linha fica verde, vai para a pasta *Aterramento* e o comprimento entra nos quantitativos como cabo de cobre nu.
 - **Resistência de terra:** calcula a resistência de uma haste e de várias hastes em linha (fórmulas da IEEE 142) e o menor número de hastes que atinge a resistência desejada. Escolha o tipo de solo ou informe a resistividade medida. **Gravar no projeto** guarda as entradas na planilha *Cálculo de aterramento* (pasta *Aterramento*), e o memorial do relatório refaz a conta com elas; sem o cálculo gravado, o memorial usa as hastes da planta e 100 Ω·m, com aviso.
@@ -522,7 +530,7 @@ O botão **Aterramento** da barra *Planta elétrica* reúne:
 | Luminotécnico | Método dos lúmens: quantidade, malha e iluminância; distribui as luminárias no retângulo selecionado e guarda o cálculo nele para o memorial |
 | Pressurização | Vazão de ar da escada (portas fechadas e abertas), ventilador e motor |
 | Bomba de recalque | Vazão, tubo, altura manométrica e motor |
-| Resistência de terra | Resistência das hastes em linha e número de hastes (no botão Aterramento) |
+| Resistência de terra | Resistência das hastes em linha e número de hastes (no botão SPDA e aterramento) |
 
 ### Curto-circuito, fator de potência e partida de motor
 
@@ -566,7 +574,7 @@ Os botões com seta (▾) abrem uma lista; o botão mostra o último item usado.
 
 | Barra | Botões |
 |---|---|
-| Planta elétrica | Projeto ▾, Ambientes ▾, Tomadas ▾, Energia ▾, Iluminação ▾, Comandos ▾, Circuitos ▾, Aterramento ▾ |
+| Planta elétrica | Projeto ▾, Ambientes ▾, Tomadas ▾, Energia ▾, Iluminação ▾, Comandos ▾, Circuitos ▾, SPDA e aterramento ▾ |
 | Infraestrutura | Eletrodutos ▾, Eletrocalhas ▾, Verticais ▾ (subidas, descidas e prumadas), Fios e rotas ▾ (fiação automática, fiação, fios por trecho, rota, ocupação) |
 | Quadros e documentos | Quadros ▾, Medição ▾, Dados do quadro ▾ (planilhas, fases, quadro de cargas, componentes), Montar circuitos, Diagramas ▾, Cálculos ▾, Documentos ▾, Folhas ▾ |
 | Modelo e biblioteca | Modelo 3D ▾, BIM e IFC ▾, Biblioteca ▾, Apoiar |

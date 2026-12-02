@@ -243,8 +243,51 @@ def dados_dos_circuitos(doc, planilha):
     }
 
 
+def analisar_pavimentos(doc, caminhos_por_pav, caixas, ligacoes=()):
+    """``core.rede.analisar`` de cada pavimento, ou dos pavimentos ligados por subidas juntos, e ``juntar``.
+
+    Args:
+        caminhos_por_pav: {nome do pavimento: caminhos}; os de '' (fora de um pavimento) entram em todos.
+        caixas: de ``listar_caixas``.
+        ligacoes: subidas entre pavimentos (``services.subidas.ligacoes``).
+    """
+    from freecad.Circuits.core import subidas as regras_subidas
+    pavs = sorted(set(caminhos_por_pav) | {c["pavimento"] for c in caixas})
+    grupos = regras_subidas.grupos_de_pavimentos([p for p in pavs if p], ligacoes)
+    if "" in pavs:
+        grupos.append([""])
+    cache, resultados = {}, []
+    for grupo in grupos:
+        do_grupo = [c for c in caixas if c["pavimento"] in grupo]
+        if not do_grupo:
+            continue
+        sem_pavimento = caminhos_por_pav.get("", []) if grupo != [""] else []
+        if len(grupo) == 1:
+            caminhos = caminhos_por_pav.get(grupo[0], []) + sem_pavimento
+            resultado = regras.analisar(caminhos, do_grupo, _info_circuito(doc, cache))
+        else:  # uma rede só, com os nós de cada pavimento separados e as subidas entre eles
+            caminhos = [dict(c, pavimento=pav) for pav in grupo for c in caminhos_por_pav.get(pav, []) + sem_pavimento]
+            do_grupo_ligacoes = [lig for lig in ligacoes if any(p in grupo for p, _, _ in lig["pontos"])]
+            resultado = regras.analisar(caminhos, do_grupo, _info_circuito(doc, cache), ligacoes=do_grupo_ligacoes)
+        resultado["pavimento"] = grupo[0]
+        for circuito in resultado["circuitos"]:
+            circuito.setdefault("pavimento", grupo[0])
+        resultados.append(resultado)
+    return regras.juntar(resultados)
+
+
+def _ligacoes(doc, com_eletrocalhas):
+    try:
+        from freecad.Circuits.services import subidas
+        return subidas.ligacoes(doc, com_eletrocalhas)
+    except Exception as erro:
+        App.Console.PrintWarning(f"Subidas fora da rede dos circuitos: {erro}\n")
+        return []
+
+
 def analisar(doc):
-    """Fios, fiação por circuito e verticais de todos os pavimentos (``core.rede.analisar``)."""
+    """Fios, fiação por circuito e verticais de todos os pavimentos (``core.rede.analisar``), com as
+    subidas de eletroduto entre pavimentos."""
     caminhos_por_pav = {}
     for obj in listar_eletrodutos(doc):
         try:
@@ -255,21 +298,7 @@ def analisar(doc):
             caminho = {"pontos": lance["pontos"], "altura": lance["altura"],
                        "diametro": str(getattr(obj, "Diametro", "3/4"))}
             caminhos_por_pav.setdefault(_pavimento(doc, obj), []).append(caminho)
-
-    caixas = listar_caixas(doc)
-    pavs = set(caminhos_por_pav) | {c["pavimento"] for c in caixas}
-    cache, resultados = {}, []
-    for pav in sorted(pavs):
-        caminhos = caminhos_por_pav.get(pav, []) + (caminhos_por_pav.get("", []) if pav else [])
-        do_pav = [c for c in caixas if c["pavimento"] == pav]
-        if not do_pav:
-            continue
-        resultado = regras.analisar(caminhos, do_pav, _info_circuito(doc, cache))
-        resultado["pavimento"] = pav
-        for circuito in resultado["circuitos"]:
-            circuito["pavimento"] = pav
-        resultados.append(resultado)
-    return regras.juntar(resultados)
+    return analisar_pavimentos(doc, caminhos_por_pav, listar_caixas(doc), _ligacoes(doc, com_eletrocalhas=False))
 
 
 def gravar_planilha_verticais(doc, verticais):

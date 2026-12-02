@@ -9,7 +9,6 @@ import Draft
 import FreeCAD as App
 
 from freecad.Circuits.core import ocupacao as regras
-from freecad.Circuits.core import rede as regras_rede
 from freecad.Circuits.services import bandejas, pavimentos, rede
 
 MARCA_PLANILHA = "ocupacao_eletrodutos"
@@ -30,7 +29,8 @@ def _caminho_bandeja(obj):
 
 
 def analisar(doc, com_bandejas=True):
-    """Rede de cada pavimento com eletrodutos e eletrocalhas (``core.rede.analisar``, ``juntar``).
+    """Rede de cada pavimento com eletrodutos e eletrocalhas (``core.rede.analisar``, ``juntar``); os
+    pavimentos ligados por subidas verticais são analisados juntos, e o cabo sobe por elas.
 
     Returns:
         O resultado de ``core.rede.juntar``, com ``trechos`` e ``rotas``.
@@ -48,17 +48,12 @@ def analisar(doc, com_bandejas=True):
             except Exception:
                 continue
 
-    caixas = rede.listar_caixas(doc)
-    cache, resultados = {}, []
-    for pav in sorted(set(caminhos_por_pav) | {c["pavimento"] for c in caixas}):
-        caminhos = caminhos_por_pav.get(pav, []) + (caminhos_por_pav.get("", []) if pav else [])
-        do_pav = [c for c in caixas if c["pavimento"] == pav]
-        if not do_pav:
-            continue
-        resultado = regras_rede.analisar(caminhos, do_pav, rede._info_circuito(doc, cache))
-        resultado["pavimento"] = pav
-        resultados.append(resultado)
-    return regras_rede.juntar(resultados)
+    return rede.analisar_pavimentos(doc, caminhos_por_pav, rede.listar_caixas(doc),
+                                    rede._ligacoes(doc, com_eletrocalhas=com_bandejas))
+
+
+def _eh_subida(obj):
+    return getattr(getattr(obj, "Proxy", None), "Type", "") == "SubidaVertical"
 
 
 def _rotulo(doc, nome):
@@ -80,14 +75,23 @@ def ocupacao(doc, resultado=None):
         obj = doc.getObject(nome)
         if obj is None:
             continue
+        subida = _eh_subida(obj)
         if tipo == "bandeja":
-            dados = bandejas._caminho(obj)
-            item = regras.verificar_bandeja(obj.Label, dados["largura"], dados["aba"], trechos)
+            if subida:  # subida vertical de eletrocalha
+                largura, aba = float(obj.LarguraEletrocalha), float(obj.AbaEletrocalha)
+            else:
+                dados = bandejas._caminho(obj)
+                largura, aba = dados["largura"], dados["aba"]
+            item = regras.verificar_bandeja(obj.Label, largura, aba, trechos)
             calhas.append(dict(item, objeto=nome))
             continue
-        item = regras.verificar_eletroduto(obj.Label, str(getattr(obj, "Diametro", "3/4")),
-                                           str(getattr(obj, "Tipo", "Flexível")), trechos)
-        eletrodutos.append(dict(item, objeto=nome))
+        if subida:  # subida de eletroduto: os condutores de todos os tubos contam num só (a favor da segurança)
+            diametro, tipo_tubo, propriedade = str(obj.DiametroEletroduto), str(obj.TipoEletroduto), "DiametroEletroduto"
+        else:
+            diametro = str(getattr(obj, "Diametro", "3/4"))
+            tipo_tubo, propriedade = str(getattr(obj, "Tipo", "Flexível")), "Diametro"
+        item = regras.verificar_eletroduto(obj.Label, diametro, tipo_tubo, trechos)
+        eletrodutos.append(dict(item, objeto=nome, propriedade=propriedade))
         avisos += item["avisos"]
     return {"eletrodutos": eletrodutos, "bandejas": calhas, "avisos": avisos, "rotas": resultado["rotas"]}
 
@@ -124,15 +128,16 @@ def aplicar_diametros(doc, dados):
         obj = doc.getObject(item["objeto"])
         if obj is None:
             continue
+        propriedade = item.get("propriedade", "Diametro")  # na subida vertical, DiametroEletroduto
         try:
-            opcoes = obj.getEnumerationsOfProperty("Diametro")
+            opcoes = obj.getEnumerationsOfProperty(propriedade)
         except Exception:
             opcoes = None
         if opcoes and item["minimo"] not in opcoes:
             App.Console.PrintWarning(f"{obj.Label}: o diâmetro {item['minimo']} não está na lista do eletroduto.\n")
             continue
-        trocados.append((obj.Label, str(obj.Diametro), item["minimo"]))
-        obj.Diametro = item["minimo"]
+        trocados.append((obj.Label, str(getattr(obj, propriedade)), item["minimo"]))
+        setattr(obj, propriedade, item["minimo"])
     if trocados:
         doc.recompute()
     return trocados
@@ -184,7 +189,8 @@ def identificar_fios(doc, resultado=None, altura=ALTURA_TEXTO_FIOS):
     remover_fios(doc)
     resultado = resultado or analisar(doc)
     total = 0
-    for item in regras.identificacao_dos_trechos(resultado["trechos"], afastamento=1.4 * altura):
+    trechos = [t for t in resultado["trechos"] if not t.get("vertical")]  # a subida não tem trecho em planta
+    for item in regras.identificacao_dos_trechos(trechos, afastamento=1.4 * altura):
         pav = pavimentos.por_nome(doc, item["pavimento"]) if item["pavimento"] else None
         z = pavimentos.elevacao(pav) if pav is not None else 0.0
         posicao = App.Placement(App.Vector(item["x"], item["y"], z), App.Rotation(App.Vector(0, 0, 1), item["angulo"]))

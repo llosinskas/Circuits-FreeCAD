@@ -27,6 +27,7 @@ PASTAS = {
     "equipamentos": "Equipamentos",
     "busway": "Busway e medição",
     "prumadas": "Prumadas",
+    "spda": "SPDA",
 }
 
 _PASTA_DA_CATEGORIA = {

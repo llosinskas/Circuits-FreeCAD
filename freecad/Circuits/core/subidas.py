@@ -290,3 +290,50 @@ def resumo(dados, t):
     for papel in t["papeis"]:
         linhas.append(f"{papel['pavimento']}: {texto(dados, papel, t['comprimento'])}")
     return linhas
+
+
+# --- rota dos circuitos ---------------------------------------------------------------------------
+
+TIPO_NA_REDE = {ELETRODUTO: "eletroduto", ELETROCALHA: "bandeja"}  # o busway é alimentador, fica de fora
+
+
+def ligacao(dados, t, ponto, nome):
+    """Ligação entre pavimentos para ``core.rede.Rede.construir``, ou None (busway).
+
+    Em cada pavimento que a subida toca há um ponto (x, y) da rede, na altura de saída (no de
+    baixo), de chegada (no de cima) ou no piso (nos do meio); os comprimentos entre eles somam o
+    comprimento da subida.
+    """
+    tipo = TIPO_NA_REDE.get(dados["Tipo"])
+    if tipo is None or len(t["papeis"]) < 2:
+        return None
+    z0, z1 = t["base"] + t["z0"], t["base"] + t["z1"]
+    cotas = []
+    for i, papel in enumerate(t["papeis"]):
+        z = z0 if i == 0 else z1 if i == len(t["papeis"]) - 1 else min(max(papel["cota"], z0), z1)
+        cotas.append(z)
+    return {"nome": nome, "tipo": tipo,
+            "pontos": [(p["pavimento"], (float(ponto[0]), float(ponto[1])), z - p["cota"])
+                       for p, z in zip(t["papeis"], cotas)],
+            "comprimentos": [b - a for a, b in zip(cotas, cotas[1:])]}
+
+
+def grupos_de_pavimentos(nomes, ligacoes):
+    """Pavimentos que precisam ser analisados juntos: [[nomes]] (cada um sozinho, se nenhuma subida o
+    liga a outro), na ordem dos nomes."""
+    pai = {nome: nome for nome in nomes}
+
+    def raiz(nome):
+        while pai[nome] != nome:
+            pai[nome] = pai[pai[nome]]
+            nome = pai[nome]
+        return nome
+
+    for lig in ligacoes:
+        pavs = [p for p, _, _ in lig["pontos"] if p in pai]
+        for a, b in zip(pavs, pavs[1:]):
+            pai[raiz(a)] = raiz(b)
+    grupos = {}
+    for nome in nomes:
+        grupos.setdefault(raiz(nome), []).append(nome)
+    return list(grupos.values())
