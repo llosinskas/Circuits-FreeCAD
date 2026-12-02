@@ -1,8 +1,8 @@
-"""Símbolos das prumadas acompanham o objeto.
+"""Símbolos das prumadas e das subidas verticais acompanham o objeto.
 
-Ao mover ou girar um objeto ``Prumada`` (``Placement``) ou mudar os andares, os símbolos em planta
-de cada pavimento são refeitos (``services.prumadas.desenhar_2d``) um segundo depois da última
-mudança. Durante a inserção com o mouse nada é refeito: o comando desenha ao fixar.
+Ao mover ou girar um objeto ``Prumada`` ou ``SubidaVertical`` (``Placement``), os símbolos em planta
+de cada pavimento são refeitos (``services.prumadas.desenhar_2d``, ``services.subidas.desenhar_2d``)
+um segundo depois da última mudança; na subida, também ao mudar as entradas no painel de propriedades. Durante a inserção com o mouse nada é refeito: o comando desenha ao fixar.
 
 Desligue pela preferência booleana ``AtualizarPrumadas`` em ``BaseApp/Preferences/Mod/Circuits``.
 """
@@ -11,11 +11,23 @@ import time
 import FreeCAD as App
 
 from freecad.Circuits.qt import QtCore
-from freecad.Circuits.services import prumadas
+from freecad.Circuits.services import prumadas, subidas
 
 PREFERENCIAS = "User parameter:BaseApp/Preferences/Mod/Circuits"
 PREFERENCIA = "AtualizarPrumadas"
 PROPRIEDADES = {"Placement"}
+PROPRIEDADES_SUBIDA = {"Placement", "Tipo", "PavimentoOrigem", "PavimentoDestino", "AlturaSaida", "AlturaChegada",
+                       "DiametroEletroduto", "Quantidade", "TipoEletrocalha", "LarguraEletrocalha", "AbaEletrocalha",
+                       "Corrente"}
+
+
+def _modulo(obj):
+    """O serviço que redesenha o objeto, ou None."""
+    if prumadas.eh_prumada(obj):
+        return prumadas
+    if subidas.eh_subida(obj):
+        return subidas
+    return None
 ESPERA_MS = 1000
 
 _observador = None
@@ -38,7 +50,7 @@ def _sendo_inserido(obj):
 
 
 class ObservadorPrumadas:
-    """Agenda o redesenho dos símbolos das prumadas movidas ou giradas."""
+    """Agenda o redesenho dos símbolos das prumadas e das subidas movidas, giradas ou editadas."""
 
     def __init__(self):
         self.pendentes = {}  # (documento, objeto) -> instante da mudança
@@ -47,10 +59,13 @@ class ObservadorPrumadas:
         self.temporizador.timeout.connect(self.atualizar)
 
     def slotChangedObject(self, obj, prop):
-        if prop not in PROPRIEDADES or not ligado():
+        if prop not in PROPRIEDADES_SUBIDA or not ligado():
             return
         try:
-            if "Restore" in obj.State or not prumadas.eh_prumada(obj) or _sendo_inserido(obj):
+            modulo = _modulo(obj)
+            if modulo is None or "Restore" in obj.State or _sendo_inserido(obj):
+                return
+            if prop not in (PROPRIEDADES if modulo is prumadas else PROPRIEDADES_SUBIDA):
                 return
             chave = (obj.Document.Name, obj.Name)
         except Exception:
@@ -61,17 +76,21 @@ class ObservadorPrumadas:
     def atualizar(self):
         pendentes, self.pendentes = self.pendentes, {}
         for (documento, nome), mudou_em in pendentes.items():
-            if prumadas.ULTIMO_DESENHO >= mudou_em:
-                continue  # o comando já redesenhou depois da mudança
             try:
                 doc = App.getDocument(documento)
                 obj = doc.getObject(nome)
             except Exception:
                 continue
-            if obj is None or _sendo_inserido(obj):
+            modulo = _modulo(obj) if obj is not None else None
+            if modulo is None or _sendo_inserido(obj):
                 continue
+            if modulo.ULTIMO_DESENHO >= mudou_em:
+                continue  # o comando já redesenhou depois da mudança
             try:
-                prumadas.desenhar_2d(doc, obj)
+                if modulo is subidas:
+                    subidas.atualizar(doc, obj)  # pasta e cota do pavimento mais baixo, e os símbolos
+                else:
+                    prumadas.desenhar_2d(doc, obj)
             except Exception as erro:
                 App.Console.PrintWarning(f"Circuits: símbolos das prumadas não atualizados: {erro}\n")
 

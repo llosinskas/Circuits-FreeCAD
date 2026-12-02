@@ -195,6 +195,15 @@ def _prumadas_verticais(doc):
         return []
 
 
+def _subidas(doc):
+    """(verticais de eletroduto, [(pavimento, componentes)]) das subidas verticais (``services.subidas``)."""
+    try:
+        from freecad.Circuits.services import subidas
+        return subidas.materiais(doc)
+    except Exception:
+        return [], []
+
+
 def _pecas_eletrodutos(doc):
     """(pavimento, itens) das curvas, luvas, buchas, conduletes e abraçadeiras (``services.eletrodutos_planta``)."""
     try:
@@ -239,8 +248,9 @@ def levantar_por_pavimento(doc, fiacao=None):
     for pavimento, diametro, comprimento in _eletrodutos(doc):
         de(pavimento)["eletrodutos"].append((diametro, comprimento))
     prumadas_eletroduto, prumadas_eletrocalha = _prumadas(doc)
+    subidas_eletroduto, subidas_componentes = _subidas(doc)
     for pavimento, itens in (_componentes_por_quadro(doc) + _bandejas(doc) + _pecas_eletrodutos(doc)
-                             + prumadas_eletrocalha + _busway(doc) + _prumadas_verticais(doc)):
+                             + prumadas_eletrocalha + _busway(doc) + _prumadas_verticais(doc) + subidas_componentes):
         de(pavimento)["componentes"].extend(itens)
     condutores, conectores = _aterramento(doc)
     for pavimento, secao, comprimento in condutores:
@@ -250,7 +260,8 @@ def levantar_por_pavimento(doc, fiacao=None):
     for pavimento, fios in fiacao.get("fios_por_pavimento", {}).items():
         de(pavimento)["fios"] = fios
     # as verticais até as caixas, as mudanças de altura entre eletrodutos e as prumadas (no pavimento de baixo)
-    for vertical in fiacao["verticais"] + fiacao.get("transicoes", []) + prumadas_eletroduto + _saidas_verticais(doc):
+    for vertical in (fiacao["verticais"] + fiacao.get("transicoes", []) + prumadas_eletroduto + _saidas_verticais(doc)
+                     + subidas_eletroduto):
         de(vertical.get("pavimento", ""))["verticais"].append(vertical)
 
     resultado = []
@@ -276,13 +287,15 @@ def levantar(doc):
     if conectores:
         componentes = componentes + [_conector(conectores)]
     prumadas_eletroduto, prumadas_eletrocalha = _prumadas(doc)
+    subidas_eletroduto, subidas_componentes = _subidas(doc)
     componentes = componentes + [item for _, itens in (_bandejas(doc) + _pecas_eletrodutos(doc) + prumadas_eletrocalha
-                                                       + _busway(doc) + _prumadas_verticais(doc))
+                                                       + _busway(doc) + _prumadas_verticais(doc) + subidas_componentes)
                                 for item in itens]
     linhas = regras.montar(
         coletar_pontos(doc), coletar_eletrodutos(doc), componentes,
         fios=fiacao["fios"],
-        verticais=fiacao["verticais"] + fiacao.get("transicoes", []) + prumadas_eletroduto + _saidas_verticais(doc),
+        verticais=(fiacao["verticais"] + fiacao.get("transicoes", []) + prumadas_eletroduto + _saidas_verticais(doc)
+                   + subidas_eletroduto),
         aterramento=condutores,
     )
     return linhas, fiacao

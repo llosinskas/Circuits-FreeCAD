@@ -149,6 +149,15 @@ O botão **Prumadas verticais** (grupo **Verticais ▾**, na barra *Infraestrutu
 - **3D:** os eletrodutos (ou a eletrocalha) de cada trecho e uma caixa de passagem por andar, nas cores de cada sistema. O objeto é paramétrico: mude as propriedades ou selecione-o e clique de novo no botão para editar; o 2D é refeito.
 - **Quantitativos e relatório:** eletrodutos, eletrocalhas, caixas e cabos entram no grupo *Prumadas verticais*; o relatório traz a tabela de cada sistema, os materiais e o esquema.
 
+### Subida vertical: eletroduto, eletrocalha ou busway entre pavimentos
+
+O botão **Subida vertical** (grupo **Verticais ▾**) abre uma janela: escolha o **tipo** (eletroduto, eletrocalha ou leito, busway), **do pavimento** e **ao pavimento** (o destino pode estar acima ou abaixo), a altura de **saída** (do piso da origem) e de **chegada** (do piso do destino) e as medidas do tipo (diâmetro, tipo, material e quantidade de eletrodutos lado a lado; tipo, largura e aba da eletrocalha; corrente do busway). A prévia mostra o comprimento, as lajes atravessadas e o texto de cada pavimento. Depois de confirmar, clique na planta no ponto da subida (R gira) ou, antes de clicar no botão, selecione a ponta de um eletroduto ou de uma eletrocalha: a subida vai direto para ela.
+
+- **2D:** cada pavimento que ela toca ganha o símbolo (eletroduto com círculo duplo; eletrocalha e busway com a seção e as duas diagonais) e o texto: `Ø1" sobe ao 3º Pavimento 11,80 m` no de baixo, `passa (Térreo → 3º Pavimento)` nos do meio e `desce ao Térreo` no de cima, na pasta *Eletrodutos*, *Bandejas e leitos* ou *Busway e medição* do pavimento. A legenda explica os símbolos usados.
+- **3D:** os tubos, o perfil da eletrocalha ou o invólucro do busway com as junções a cada 3 m, e uma barreira corta-fogo (em vermelho) em cada laje atravessada.
+- **Paramétrica:** mova ou gire a subida, ou mude as propriedades (pavimentos, alturas, medidas), e os símbolos se refazem sozinhos; para editar pela janela, selecione a subida (ou um símbolo dela) e clique de novo no botão.
+- **Quantitativos e IFC:** os metros verticais de eletroduto, luvas, abraçadeiras, a eletrocalha com as curvas verticais, emendas e suportes de parede, o busway com emendas e suportes, e a selagem (ou barreira) corta-fogo de cada laje, no pavimento de baixo; no IFC, conduíte, eletrocalha ou barramento.
+
 ### Centro de medição Enel SP: busway ou medição agrupada
 
 Pela especificação Enel 0018 (conexão coletiva, versão 2 de 2025), no grupo **Medição ▾**:

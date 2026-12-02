@@ -115,6 +115,22 @@ def _dados_da_bandeja(doc, obj):
             "tampa": bool(getattr(obj, "Tampa", False)), "pavimento": _pavimento(doc, obj)}
 
 
+def _dados_da_subida(doc, obj):
+    """A subida vertical classificada como o tipo dela: eletroduto, eletrocalha ou busway."""
+    dados = obj.Proxy.dados(obj)
+    comum = {"pavimento": _pavimento(doc, obj), "comprimento_mm": _mm(getattr(obj, "Comprimento", None)),
+             "descricao": _texto(obj.Label)}
+    if dados["Tipo"] == "Eletroduto":
+        nominal = dados["DiametroEletroduto"]
+        return "eletroduto", dict(comum, diametro=f'{nominal}"', diametro_mm=DIAMETROS_EXTERNOS.get(nominal),
+                                  tipo=dados["TipoEletroduto"], material=dados["MaterialEletroduto"],
+                                  instalacao="Subida vertical")
+    if dados["Tipo"] == "Eletrocalha":
+        return "bandeja", dict(comum, tipo_bandeja=dados["TipoEletrocalha"], largura_mm=dados["LarguraEletrocalha"],
+                               aba_mm=dados["AbaEletrocalha"])
+    return "busway", dict(comum, corrente_a=float(dados["Corrente"]))
+
+
 def _dados_da_coluna(doc, obj):
     return {"medidores": getattr(obj, "Medidores", 0), "por_coluna": getattr(obj, "MedidoresPorColuna", 0),
             "modelo": _texto(getattr(obj, "Modelo", "")), "solucao": _texto(getattr(obj, "Solucao", "")),
@@ -158,6 +174,8 @@ def classificar(doc, obj, _profundidade=0):
         return "coluna_medicao", _dados_da_coluna(doc, obj)
     if tipo == "Prumada":
         return "prumada", _dados_da_prumada(doc, obj)
+    if tipo == "SubidaVertical":
+        return _dados_da_subida(doc, obj)
     if hasattr(obj, "TipoBandeja"):
         return "bandeja", _dados_da_bandeja(doc, obj)
     if hasattr(obj, "CorrenteBusway") or (hasattr(obj, "prumada_busway_de") and hasattr(obj, "Shape")

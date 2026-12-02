@@ -70,8 +70,24 @@ def _itens_de_verticais(doc, tamanho):
         itens = verticais.coletar(doc)
     except Exception as erro:  # sem rede legível, a legenda sai só com os símbolos
         App.Console.PrintWarning(f"Legenda sem as verticais: {erro}\n")
-        return []
-    return regras_verticais.itens_de_legenda(itens, tamanho * 1.5)
+        itens = []
+    return regras_verticais.itens_de_legenda(itens + _itens_das_subidas(doc), tamanho * 1.5)
+
+
+def _itens_das_subidas(doc):
+    """Níveis das subidas verticais (sobe pelo teto, passa, chega pelo piso), no formato de ``core.verticais``;
+    o busway tem o mesmo desenho da eletrocalha."""
+    from freecad.Circuits.core import subidas as regras_subidas
+    from freecad.Circuits.services import subidas
+    itens = []
+    for obj in subidas.listar(doc):
+        try:
+            t = obj.Proxy.trecho(obj)
+        except ValueError:
+            continue
+        tipo = "eletroduto" if obj.Proxy.dados(obj)["Tipo"] == regras_subidas.ELETRODUTO else "eletrocalha"
+        itens += [{"tipo": tipo, "nivel": p["nivel"], "sentido": p["sentido"]} for p in t["papeis"]]
+    return itens
 
 
 def _canto_livre(doc):

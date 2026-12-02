@@ -370,6 +370,20 @@ def scenario(doc):
     result["steps"]["prumadas"] = sorted((i["pavimento"], i["nivel"], i["destino"])
                                          for i in verticais_servico.prumadas(doc))
 
+    # Subida vertical pela janela (aceita com os padrões: eletroduto do Térreo ao 1º Pavimento), na ponta
+    # selecionada de um eletroduto, sem o clique na planta
+    subida_dialogo = locate("freecad.Circuits.UI.dialogs.subida_dialog:SubidaDialog")
+    subida_dialogo.exec_ = lambda self: 1
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(doc.Name, sobe.Name, "Vertex1")
+    run("SubidaVertical")
+    Gui.Selection.clearSelection()
+    subidas_servico = importlib.import_module("freecad.Circuits.services.subidas")
+    result["steps"]["subida_vertical"] = [
+        (o.Label, round(o.Comprimento), o.Lajes, o.Shape.isValid(),
+         len([s for s in doc.Objects if getattr(s, "subida_planta_de", None) == o.Name and s.TypeId == "Part::Feature"]))
+        for o in subidas_servico.listar(doc)]
+
     bandeja_dialogo = locate("freecad.Circuits.UI.dialogs.bandeja_dialog:BandejaDialog")
     bandeja_dialogo.exec_ = lambda self: 1
     suportes_dialogo = locate("freecad.Circuits.UI.dialogs.bandeja_dialog:SuportesDialog")

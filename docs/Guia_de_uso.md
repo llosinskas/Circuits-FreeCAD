@@ -303,6 +303,17 @@ No relatório, a seção *Centro de medição* mostra a solução que está dese
 
 A **descentralizada** precisa de pelo menos 2 andares com unidades. Se todos caberiam num centro só (até 4 andares, o padrão de *Andares por centro*), eles são divididos em dois centros. Com *Andares por centro* = 0, ela fica de fora.
 
+### Subida vertical (eletroduto, eletrocalha ou busway)
+
+**Verticais ▾ > Subida vertical** leva um eletroduto, uma eletrocalha ou um busway de um pavimento a outro:
+
+1. Crie antes os pavimentos. Se quiser que a subida comece na ponta de um eletroduto ou de uma eletrocalha, selecione o vértice dela.
+2. Clique no botão e escolha na janela o tipo, **do pavimento** e **ao pavimento**, a altura de saída (do piso da origem: 0 no piso, 2800 no teto) e a de chegada (do piso do destino), e as medidas. A prévia mostra o comprimento e as lajes atravessadas.
+3. Confirme e clique na planta no ponto da subida (R gira; com uma ponta selecionada, ela vai direto para lá). Cada pavimento recebe o símbolo e o texto (*sobe ao*, *passa*, *desce ao*); o 3D mostra a subida e uma barreira corta-fogo em cada laje.
+4. Para mudar, selecione a subida (ou um símbolo dela) e clique de novo no botão, ou mude as propriedades no painel: os símbolos se refazem.
+
+Os materiais (eletroduto vertical, luvas, abraçadeiras, eletrocalha com curvas e suportes, busway com junções e suportes, selagem corta-fogo) entram nos quantitativos do pavimento de baixo.
+
 ### Prumadas verticais
 
 **Verticais ▾ > Prumadas verticais** projeta as prumadas de energia, dados e telefonia, interfone e iluminação de emergência pelo shaft:

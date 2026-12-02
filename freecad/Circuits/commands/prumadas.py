@@ -1,12 +1,15 @@
-"""Comando das prumadas verticais: energia, dados, interfone e iluminação de emergência (2D e 3D)."""
+"""Comandos das prumadas verticais (energia, dados, interfone e iluminação de emergência) e da subida
+vertical de eletroduto, eletrocalha ou busway entre pavimentos (2D e 3D)."""
 import FreeCADGui as Gui
 
 from freecad.Circuits.commands._base import avisar, concluido, documento_ou_aviso, padronizar, recursos
 from freecad.Circuits.objects.prumada import andares_do_texto
 from freecad.Circuits.services import alinhamento, pavimentos
 from freecad.Circuits.services import prumadas as servico
+from freecad.Circuits.services import subidas
 from freecad.Circuits.UI.dialogs.ComponentInserter import ComponentInsertionMode
 from freecad.Circuits.UI.dialogs.prumada_dialog import PrumadaDialog
+from freecad.Circuits.UI.dialogs.subida_dialog import SubidaDialog
 
 TITULO = "Prumadas verticais"
 
@@ -92,4 +95,88 @@ class ProjetoPrumadas:
         )
 
 
+TITULO_SUBIDA = "Subida vertical"
+
+
+def _ponto_selecionado():
+    """(x, y) do vértice selecionado (a ponta de um eletroduto ou de uma eletrocalha), ou None."""
+    for selecao in Gui.Selection.getSelectionEx():
+        for sub in getattr(selecao, "SubObjects", ()):
+            if getattr(sub, "ShapeType", "") == "Vertex":
+                return sub.Point.x, sub.Point.y
+    return None
+
+
+def _resumo_da_subida(obj):
+    return "\n".join(f"  {linha}" for linha in obj.Resumo)
+
+
+class SubidaVertical:
+    """Subida de eletroduto, eletrocalha ou busway de um pavimento a outro (ou edita a selecionada)."""
+
+    def Activated(self):
+        doc = documento_ou_aviso()
+        if not doc:
+            return
+        lista = subidas.pavimentos_do_projeto(doc)
+        if not lista:
+            avisar(TITULO_SUBIDA, "Crie antes os pavimentos do edifício (Projeto ▾ > Novo projeto, Pavimento ou os "
+                                  "níveis do BIM): a subida vai de um pavimento a outro.")
+            return
+        selecionada = subidas.da_selecao(Gui.Selection.getSelection())
+        if selecionada is not None:
+            dialogo = SubidaDialog(lista, selecionada.Proxy.dados(selecionada), editando=True)
+            if not dialogo.exec_():
+                return
+            doc.openTransaction(TITULO_SUBIDA)
+            try:
+                subidas.atualizar(doc, selecionada, dialogo.get_dados())
+                doc.commitTransaction()
+            except Exception:
+                doc.abortTransaction()
+                raise
+            concluido(TITULO_SUBIDA, f"Subida atualizada:\n{_resumo_da_subida(selecionada)}")
+            return
+        ponto = _ponto_selecionado()
+        ativo = pavimentos.ativo(doc)
+        dialogo = SubidaDialog(lista, ativo=ativo.Label if ativo is not None else None)
+        if not dialogo.exec_():
+            return
+        doc.openTransaction(TITULO_SUBIDA)
+        try:
+            obj = subidas.criar(doc, dialogo.get_dados(), ponto)
+            doc.commitTransaction()
+        except Exception:
+            doc.abortTransaction()
+            raise
+        if ponto is not None:
+            subidas.desenhar_2d(doc, obj)
+            concluido(TITULO_SUBIDA, f"Subida criada na ponta selecionada:\n{_resumo_da_subida(obj)}")
+            return
+        concluido(TITULO_SUBIDA, "Clique na planta no ponto da subida (R gira).")
+
+        def desenhar():
+            subidas.desenhar_2d(doc, obj)
+            concluido(TITULO_SUBIDA, f"Subida criada:\n{_resumo_da_subida(obj)}")
+
+        ComponentInsertionMode._trava_da_sequencia = None
+        ComponentInsertionMode._rotacao_da_sequencia = None
+        ComponentInsertionMode(obj, ao_fixar=desenhar, cota=obj.Placement.Base.z,
+                               referencias=alinhamento.posicoes_dos_simbolos(doc, exceto=obj)).start()
+
+    def IsActive(self):
+        return True
+
+    def GetResources(self):
+        return recursos(
+            "subida_vertical.svg",
+            TITULO_SUBIDA,
+            "Subida de eletroduto, eletrocalha ou busway de um pavimento a outro: escolha o tipo, o pavimento de "
+            "origem e o de destino e as alturas; depois clique na planta (ou selecione antes a ponta de um "
+            "eletroduto). Desenha o símbolo em cada pavimento, o 3D com as barreiras corta-fogo e entra nos "
+            "quantitativos. Com uma subida selecionada, edita",
+        )
+
+
 Gui.addCommand("ProjetoPrumadas", padronizar(ProjetoPrumadas(), transacao=False))
+Gui.addCommand("SubidaVertical", padronizar(SubidaVertical(), transacao=False))
