@@ -494,6 +494,22 @@ class TestDescentralizado(unittest.TestCase):
         self.assertAlmostEqual(max(a["comprimento"] for a in primeiro["alimentadores"]),
                                9.0 + c.COMPRIMENTO_NO_ANDAR_M)
 
+    def test_um_conjunto_por_andar_com_uma_caixa_coletiva(self):
+        andares = [c.andar("Térreo", 0, 0), c.andar("1º", 3, 10, 40), c.andar("2º", 6, 6, 40)]
+        r = c.descentralizado(andares, demanda_total_a=400.0)  # padrão: um por andar, caixa coletiva
+        self.assertEqual([x["andar"] for x in r["centros"]], ["1º", "2º"])
+        self.assertEqual([[(g["modelo"], g["medicoes"]) for g in x["conjuntos"]] for x in r["centros"]],
+                         [[("N", 10)], [("H", 6)]])  # 10 aptos: uma caixa N (12); 6 aptos: uma H (6)
+        p = c.descentralizado(andares, demanda_total_a=400.0, caixa_coletiva=False)
+        self.assertEqual({g["modelo"] for x in p["centros"] for g in x["conjuntos"]}, {"P"})
+        plano = c.plano_de_geracao(andares, "descentralizado", demanda_total_a=400.0)
+        self.assertEqual([(x["andar"], x["cota"]) for x in plano], [("1º", 3), ("2º", 6)])
+        valores = [o["valores"] for o in plano[0]["objetos"]]
+        self.assertEqual([(v["Medidores"], v["Modelo"]) for v in valores], [(10, c.COLETIVA)])
+        colunas = c.dimensionar_colunas(10, 40, 2, modelo=c.COLETIVA, demanda_total_a=250.0)
+        self.assertEqual([g["modelo"] for g in colunas["conjuntos"]], ["N"])
+        self.assertEqual(c.escolher_modelo(40, 3, "Automático", 10)[0], "N")  # automático continua igual
+
     def test_centro_perto_da_entrada_nao_e_independente(self):
         r = c.descentralizado([c.andar("Térreo", 0, 8, 40), c.andar("1º", 3, 8, 40)], distancia_horizontal=5.0,
                               demanda_total_a=300.0, andares_por_centro=1)
@@ -514,8 +530,8 @@ class TestDescentralizado(unittest.TestCase):
         self.assertIn("2) Medição descentralizada", texto)
         self.assertIn("3) Busway", texto)
         self.assertIn("chave vertical", texto)
-        self.assertIn(("Centros descentralizados", "3"), c.resumo(r))
-        poucos = c.comparar(predio(andares=3), demanda_total_a=200.0)
+        self.assertIn(("Centros descentralizados", "12"), c.resumo(r))  # um conjunto por andar
+        poucos = c.comparar(predio(andares=3), demanda_total_a=200.0, andares_por_centro=4)
         desc = poucos["descentralizado"]  # cabem num centro só: divididos em dois
         self.assertEqual([len(centro["andares"]) for centro in desc["centros"]], [2, 1])
         self.assertTrue(any("caberiam num centro só" in a for a in desc["avisos"]))

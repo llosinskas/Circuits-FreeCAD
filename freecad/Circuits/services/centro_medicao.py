@@ -350,7 +350,8 @@ def gerar_centro(doc, andares, solucao="convencional", parametros=None):
         distancia_horizontal=float(parametros.get("distancia_horizontal", 15.0) or 15.0),
         demanda_total_a=float(parametros.get("demanda_total_a", 0.0) or 0.0),
         andares_por_centro=int(parametros.get("andares_por_centro", regras.ANDARES_POR_CENTRO)
-                               or regras.ANDARES_POR_CENTRO))
+                               or regras.ANDARES_POR_CENTRO),
+        caixa_coletiva=bool(parametros.get("caixa_coletiva", regras.CAIXA_COLETIVA_NO_ANDAR)))
     antigos = gerados(doc)
     posicoes = {chave: obj.Placement for chave, obj in antigos.items()}
     for obj in antigos.values():

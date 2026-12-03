@@ -354,7 +354,8 @@ CHAVES_SECCIONADORAS = [125, 160, 250, 400, 630]
 DISJUNTORES_GERAL_INDIRETA = [125, 150, 160, 175, 200, 225, 250, 300, 350, 400, 500, 630]
 TCS = [150, 200, 300, 400, 600, 800]  # corrente primária dos TCs [A] (escolha da Enel; referência)
 
-MODELOS = (["Automático", "P (policarbonato)", "Caixa E"] + [f"Caixa {m}" for m in CAIXAS_METALICAS]
+COLETIVA = "Caixa coletiva"  # caixa metálica coletiva do menor modelo (K a O) que comporta as medições
+MODELOS = (["Automático", "P (policarbonato)", "Caixa E", COLETIVA] + [f"Caixa {m}" for m in CAIXAS_METALICAS]
            + ["Indireta"])
 DISJUNTORES_UNIDADE = [32, 40, 50, 63, 70, 80, 90, 100]
 DISJUNTORES_GERAL = [40, 50, 63, 70, 80, 100, 125, 150, 160, 175, 200, 225, 250, 300]
@@ -456,7 +457,8 @@ def escolher_modelo(demanda_a, fases, modelo="Automático", medidores=1):
     """'P', 'E', um modelo de ``CAIXAS_METALICAS`` ou 'indireta', com os avisos da escolha.
 
     Automático: acima de 100 A, indireta; mono e bifásicas, caixa P; trifásicas, caixas E (até 4
-    medições e 125 A na CDPM) ou, acima disso, caixas coletivas metálicas.
+    medições e 125 A na CDPM) ou, acima disso, caixas coletivas metálicas. ``COLETIVA``: caixa metálica
+    do menor modelo que comporta as medições ('coletiva').
     """
     avisos = []
     if demanda_a > CORRENTE_MAX_P or modelo == "Indireta":
@@ -466,6 +468,8 @@ def escolher_modelo(demanda_a, fases, modelo="Automático", medidores=1):
         elif demanda_a <= 200.0:
             avisos.append("de 101 a 200 A a Enel admite medição direta com cabo até 95 mm² (7.17.1, nota)")
         return "indireta", avisos
+    if modelo == COLETIVA:
+        return "coletiva", avisos
     if modelo.startswith("Caixa "):
         escolhido = modelo.split()[1]
         if escolhido == "E" and fases == 1:
@@ -544,7 +548,7 @@ def dimensionar_colunas(medidores, demanda_a=63.0, fases=2, por_coluna=MAX_VERTI
         if len(conjuntos) > 1:
             avisos.append(f"{len(conjuntos)} grupos de caixas E: preveja QDC ou caixa de barramentos para eles")
     else:
-        conjuntos = caixas_metalicas(medidores, por_medidor, None if modelo == "Automático" else escolhido)
+        conjuntos = caixas_metalicas(medidores, por_medidor, escolhido if modelo.startswith("Caixa ") else None)
         resultado["modelo"], limite = "metalica", 240
     for c in conjuntos:
         c["disjuntor_geral"] = comercial(DISJUNTORES_GERAL, c["corrente"])
@@ -584,11 +588,11 @@ PORTA_E_FUNDO = {"P": (CAIXA_P_MM[1], CAIXA_P_MM[0]), "E": (CAIXA_E_MM[1], CAIXA
                  "IND300": (240.0, 560.0), "IND600": (250.0, 600.0)}
 
 
-def _conjuntos(lista, total, tensao, com_diversidade=True):
+def _conjuntos(lista, total, tensao, com_diversidade=True, caixa="Automático"):
     """Conjuntos de medição das unidades da ``lista`` com a corrente ``total`` repartida pelo peso delas.
 
-    As diretas (até 100 A) vão juntas para ``dimensionar_colunas``; cada andar com unidades acima
-    de 100 A ganha os conjuntos indiretos dele.
+    As diretas (até 100 A) vão juntas para ``dimensionar_colunas`` (com o modelo ``caixa``); cada
+    andar com unidades acima de 100 A ganha os conjuntos indiretos dele.
 
     Returns:
         (conjuntos, modelo das diretas, disjuntor das unidades diretas, avisos).
@@ -601,7 +605,7 @@ def _conjuntos(lista, total, tensao, com_diversidade=True):
         corrente_diretas = total * sum(a["unidades"] * a["demanda_a"] for a in diretas) / soma
         colunas = dimensionar_colunas(sum(a["unidades"] for a in diretas), max(a["demanda_a"] for a in diretas),
                                       max(a["fases"] for a in diretas), demanda_total_a=corrente_diretas,
-                                      tensao=tensao, com_diversidade=com_diversidade)
+                                      tensao=tensao, com_diversidade=com_diversidade, modelo=caixa)
         conjuntos += colunas["conjuntos"]
         avisos += colunas["avisos"]
         modelo, disjuntor = colunas["modelo"], colunas["disjuntor_unidade"]
@@ -673,9 +677,10 @@ def convencional(andares, tensao=220.0, distancia_horizontal=15.0, demanda_total
             "eletroduto_m": eletroduto, "qdc": qdc, "ramal": circuitos, "avisos": avisos + mais}
 
 
-# --- medição descentralizada: um centro de medição a cada grupo de andares ---------------------------
+# --- medição descentralizada: um conjunto de medição em cada andar (ou a cada grupo de andares) -------
 
-ANDARES_POR_CENTRO = 4
+ANDARES_POR_CENTRO = 1  # um conjunto por andar com unidades, no próprio andar
+CAIXA_COLETIVA_NO_ANDAR = True  # o conjunto do andar é uma caixa coletiva metálica (10 aptos: caixa N de 12)
 DISTANCIA_CENTRO_INDEPENDENTE_M = 15.0  # 7.18.2: acima disso, QDC ou CPG no centro e chave na entrada
 CHAVES_VERTICAIS = [160, 250, 400, 630]  # chaves seccionadoras verticais com fusíveis NH no QDC (Tabela 46)
 MAX_PARALELOS_RAMAL = 4
@@ -702,11 +707,20 @@ def grupos_de_andares(lista, andares_por_centro=ANDARES_POR_CENTRO):
     return [ordenados[i:i + n] for i in range(0, len(ordenados), n)]
 
 
-def descentralizado(andares, tensao=220.0, distancia_horizontal=15.0, demanda_total_a=0.0,
-                    andares_por_centro=ANDARES_POR_CENTRO, comprimento_no_andar=COMPRIMENTO_NO_ANDAR_M):
-    """Medição convencional descentralizada: um centro (quadro) de medição a cada grupo de andares.
+def modelo_no_andar(caixa_coletiva=CAIXA_COLETIVA_NO_ANDAR):
+    """Modelo de caixa das medições diretas de cada centro da descentralizada."""
+    return COLETIVA if caixa_coletiva else "Automático"
 
-    Cada centro fica no andar de baixo do grupo e é alimentado do QDC da entrada por um ramal de
+
+def descentralizado(andares, tensao=220.0, distancia_horizontal=15.0, demanda_total_a=0.0,
+                    andares_por_centro=ANDARES_POR_CENTRO, comprimento_no_andar=COMPRIMENTO_NO_ANDAR_M,
+                    caixa_coletiva=CAIXA_COLETIVA_NO_ANDAR):
+    """Medição convencional descentralizada: um conjunto de medição em cada andar com unidades (com
+    ``andares_por_centro`` 1, o padrão) ou um centro a cada grupo de andares.
+
+    Com ``caixa_coletiva``, as medições diretas de cada centro ficam na caixa coletiva metálica do
+    menor modelo que as comporta (um andar com 10 unidades: uma caixa N, de 12 medições); sem ela,
+    caixas P ou E (``escolher_modelo``). Cada centro fica no andar de baixo do grupo e é alimentado do QDC da entrada por um ramal de
     distribuição próprio (3 fases e neutro, com circuitos em paralelo se preciso), protegido por
     uma chave seccionadora vertical com fusíveis no QDC. Se o ramal passa de 15 m, o centro é
     independente (7.18.2): leva QDC ou CPG próprio para receber o ramal. Os alimentadores das
@@ -732,7 +746,8 @@ def descentralizado(andares, tensao=220.0, distancia_horizontal=15.0, demanda_to
     for numero, grupo in enumerate(grupos_de_andares(lista, andares_por_centro), start=1):
         base = grupo[0]
         corrente = sum(correntes[id(a)] for a in grupo)
-        conjuntos, _, _, mais = _conjuntos(grupo, corrente, tensao, bool(demanda_total_a))
+        conjuntos, _, _, mais = _conjuntos(grupo, corrente, tensao, bool(demanda_total_a),
+                                           modelo_no_andar(caixa_coletiva))
         avisos += [f"Centro {numero}: {texto}" for texto in mais]
         alimentadores, c, e, mais = _alimentadores(grupo, base["cota"], 0.0, tensao, comprimento_no_andar)
         avisos += [f"Centro {numero}: {texto}" for texto in mais]
@@ -774,13 +789,13 @@ def descentralizado(andares, tensao=220.0, distancia_horizontal=15.0, demanda_to
 SOLUCOES_DESENHAVEIS = ("convencional", "descentralizado")
 
 
-def _valores_das_colunas(grupo, correntes, tensao, com_diversidade=True):
-    """Entradas dos objetos de colunas de medição de um grupo de andares: as diretas juntas e um
-    objeto indireto por andar com unidades acima de 100 A."""
+def _valores_das_colunas(grupo, correntes, tensao, com_diversidade=True, modelo="Automático"):
+    """Entradas dos objetos de colunas de medição de um grupo de andares: as diretas juntas (com o
+    ``modelo`` de caixa) e um objeto indireto por andar com unidades acima de 100 A."""
     objetos = []
     diretas = [a for a in grupo if a["demanda_a"] <= CORRENTE_MAX_P]
     if diretas:
-        objetos.append(("diretas", {"Medidores": sum(a["unidades"] for a in diretas),
+        objetos.append(("diretas", {"Modelo": modelo, "Medidores": sum(a["unidades"] for a in diretas),
                                     "DemandaPorMedidor": max(a["demanda_a"] for a in diretas),
                                     "Fases": max(a["fases"] for a in diretas),
                                     # sem a demanda do edifício, as colunas enchem até 30 caixas (DemandaTotal 0)
@@ -800,7 +815,8 @@ def _largura(conjuntos):
 
 
 def plano_de_geracao(andares, solucao="convencional", tensao=220.0, distancia_horizontal=15.0,
-                     demanda_total_a=0.0, andares_por_centro=ANDARES_POR_CENTRO):
+                     demanda_total_a=0.0, andares_por_centro=ANDARES_POR_CENTRO,
+                     caixa_coletiva=CAIXA_COLETIVA_NO_ANDAR):
     """O que desenhar para a solução: um item por centro de medição.
 
     Returns:
@@ -818,17 +834,19 @@ def plano_de_geracao(andares, solucao="convencional", tensao=220.0, distancia_ho
     correntes = dict(zip((id(a) for a in lista), corrente_dos_andares(lista, demanda_total_a)))
     if solucao == "convencional":
         grupos, ramais = [sorted(lista, key=lambda a: a["cota"])], [None]
-        cotas = [0.0]
+        cotas, modelo = [0.0], "Automático"
     else:
         grupos = grupos_de_andares(lista, andares_por_centro)
-        resultado = descentralizado(andares, tensao, distancia_horizontal, demanda_total_a, andares_por_centro)
+        resultado = descentralizado(andares, tensao, distancia_horizontal, demanda_total_a, andares_por_centro,
+                                    caixa_coletiva=caixa_coletiva)
+        modelo = modelo_no_andar(caixa_coletiva)
         ramais = [dict(c["ramal"], chave=c["chave"], qdc_local=c["qdc_local"], corrente=c["corrente"])
                   for c in resultado["centros"]]
         cotas = [g[0]["cota"] for g in grupos]
     centros = []
     for numero, (grupo, ramal, cota) in enumerate(zip(grupos, ramais, cotas), start=1):
         objetos, todos = [], []
-        for chave, valores in _valores_das_colunas(grupo, correntes, tensao, bool(demanda_total_a)):
+        for chave, valores in _valores_das_colunas(grupo, correntes, tensao, bool(demanda_total_a), modelo):
             dados = dimensionar_colunas(valores["Medidores"], valores["DemandaPorMedidor"], valores["Fases"],
                                         modelo=valores.get("Modelo", "Automático"),
                                         demanda_total_a=valores.get("DemandaTotal", 0.0), tensao=tensao)
@@ -1082,11 +1100,13 @@ def orcamento(resultado, precos=None):
 
 
 def comparar(andares, tensao=220.0, uso=2.0, distancia_horizontal=15.0, comprimento_ramal=0.0,
-             demanda_total_a=0.0, altura_ultimo_pavimento=3.0, precos=None, andares_por_centro=ANDARES_POR_CENTRO):
+             demanda_total_a=0.0, altura_ultimo_pavimento=3.0, precos=None, andares_por_centro=ANDARES_POR_CENTRO,
+             caixa_coletiva=CAIXA_COLETIVA_NO_ANDAR):
     """As três soluções com o orçamento de cada uma e a recomendação pelo menor custo.
 
     ``andares_por_centro`` 0 (ou um andar só com unidades) deixa a medição descentralizada de fora; se
-    todos os andares cabem num centro, ela os divide em dois (``andares_por_grupo``).
+    todos os andares cabem num centro, ela os divide em dois (``andares_por_grupo``). ``caixa_coletiva``:
+    a caixa das medições de cada centro da descentralizada (``descentralizado``).
 
     Returns:
         {'convencional', 'descentralizado' e 'busway': resultado ou None, 'erro_busway',
@@ -1096,7 +1116,8 @@ def comparar(andares, tensao=220.0, uso=2.0, distancia_horizontal=15.0, comprime
     custos = {"convencional": orcamento(conv, precos)}
     desc = None
     if andares_por_grupo(len(_com_unidades(andares)), andares_por_centro):
-        desc = descentralizado(andares, tensao, distancia_horizontal, demanda_total_a, andares_por_centro)
+        desc = descentralizado(andares, tensao, distancia_horizontal, demanda_total_a, andares_por_centro,
+                               caixa_coletiva=bool(caixa_coletiva))
         custos["descentralizado"] = orcamento(desc, precos)
     bus, erro = None, ""
     try:
@@ -1116,7 +1137,7 @@ def comparar(andares, tensao=220.0, uso=2.0, distancia_horizontal=15.0, comprime
 
 
 NOMES = {"convencional": "Medição agrupada no térreo (caixas P ou coletivas)",
-         "descentralizado": "Medição descentralizada (um centro a cada grupo de andares)",
+         "descentralizado": "Medição descentralizada (um conjunto de medição em cada andar)",
          "busway": "Busway com medição centralizada"}
 
 

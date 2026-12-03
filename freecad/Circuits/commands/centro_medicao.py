@@ -87,7 +87,8 @@ class PlanejarMedicao:
             resultado["parametros"] = argumentos
             return resultado, regras.relatorio(resultado)
 
-        dialog = CalculoDialog(TITULO, formularios.CENTRO_MEDICAO, calcular, "Gravar na planilha", "centro_medicao")
+        dialog = CalculoDialog(TITULO, formularios.CENTRO_MEDICAO, calcular, "Gravar na planilha",
+                               formularios.CHAVE_CENTRO_MEDICAO)
         if dialog.exec_() and dialog.resultado:
             servico.gravar_resultado(folha, dialog.resultado, dialog.resultado["parametros"])
             concluido("Centro de medição", f"{regras.NOMES[dialog.resultado['recomendada']]} "
@@ -183,7 +184,8 @@ class GerarCentroMedicao:
         try:
             comparacao = regras.comparar(andares, precos=servico.ler_precos(folha), **{
                 k: parametros[k] for k in ("tensao", "uso", "distancia_horizontal", "comprimento_ramal",
-                                           "demanda_total_a", "altura_ultimo_pavimento", "andares_por_centro")
+                                           "demanda_total_a", "altura_ultimo_pavimento", "andares_por_centro",
+                                           "caixa_coletiva")
                 if k in parametros})
         except ValueError as erro:
             avisar("Gerar centro de medição", str(erro))
@@ -231,7 +233,7 @@ class GerarCentroMedicao:
             "gerar_centro_medicao.svg",
             "Gerar centro de medição",
             "Cria ou recria no desenho o centro de medição da planilha: único no térreo ou descentralizado (um "
-            "centro a cada grupo de andares, com o ramal de cada um), com as colunas paramétricas e o abrigo. "
+            "conjunto de medição em cada andar, com tantos medidores quanto as unidades do andar, e o ramal de cada um), com as colunas paramétricas e o abrigo. "
             "Recriar mantém o que você moveu",
         )
 

@@ -113,6 +113,11 @@ GROUNDING_TOOLS = [
     "Ponto_haste_aterramento",
     "Ponto_caixa_inspecao",
     "Ponto_bep",
+    "Ponto_captor_franklin",
+    "Ponto_terminal_aereo",
+    "Ponto_descida_spda",
+    "Ponto_conector_medicao",
+    "CondutorSPDA",
     "CondutorAterramento",
     "CalcAterramento",
 ]

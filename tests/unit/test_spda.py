@@ -126,6 +126,39 @@ class TestDimensionar(unittest.TestCase):
         self.assertIn("Cd = 0,5", linhas[1])
 
 
+class TestComponentesDesenhados(unittest.TestCase):
+    def test_secao_minima_e_material_pela_funcao(self):
+        self.assertEqual(s.secao_padrao(s.CAPTACAO, "Cobre"), 35)
+        self.assertEqual(s.secao_padrao(s.DESCIDA, "Alumínio"), 70)
+        self.assertEqual(s.secao_padrao(s.ANEL, "Cobre"), 50)
+        self.assertEqual(s.secao_padrao(s.EQUIPOTENCIALIZACAO, "Aço galvanizado a fogo"), 16)
+        self.assertEqual(s.material_do_condutor(s.ANEL, "Cobre"), "Cobre nu")
+        self.assertEqual(s.material_do_condutor(s.CAPTACAO, "Alumínio"), "Alumínio")
+        self.assertEqual(s.avisos_do_condutor(s.CAPTACAO, "Cobre", 35), [])
+        self.assertIn("abaixo dos 35 mm²", s.avisos_do_condutor(s.CAPTACAO, "Cobre", 25)[0])
+        self.assertEqual(s.cota_do_condutor(s.ANEL, 0.0), -s.PROFUNDIDADE_ANEL_MM)
+        self.assertEqual(s.cota_do_condutor(s.CAPTACAO, 9000.0), 9000.0)
+        self.assertEqual(set(s.ESTILOS_CONDUTOR), set(s.FUNCOES_CONDUTOR))
+
+    def test_materiais_dos_condutores_e_das_descidas(self):
+        itens = s.materiais_desenhados(
+            [(s.CAPTACAO, "Cobre", 35, 40.0), (s.ANEL, "Cobre", 50, 60.0), (s.CAPTACAO, "Cobre", 35, 10.0)],
+            {"captor_franklin": 2, "conector_medicao": 4}, [s.comprimento_da_descida(9000.0, 0.0)])
+        q = {(i["item"], i["especificacao"].split(",")[0]): i["quantidade"] for i in itens}
+        self.assertEqual(q[("Cabo de captação (cobre)", "35 mm²")], 55.0)  # 50 m + 10 %
+        self.assertEqual(q[("Cabo do anel de aterramento (cobre nu)", "50 mm²")], 66.0)
+        self.assertEqual(q[("Cabo de descida (cobre)", "35 mm²")], round(9.5 * 1.1, 1))
+        self.assertEqual(q[("Suporte (fixador) do cabo de captação", "a cada 1 m")], 50)
+        self.assertEqual(q[("Captor tipo Franklin com mastro", "mastro de 3")], 2)  # "mastro de 3,00 m"
+        self.assertTrue(all(i["grupo"] == s.GRUPO for i in itens))
+
+    def test_legenda_dos_condutores(self):
+        itens = s.itens_de_legenda({s.ANEL, s.CAPTACAO}, 100.0)
+        self.assertEqual([i[0] for i in itens], ["spda_captacao", "spda_aterramento"])
+        self.assertEqual(len(itens[0][1]), 1)  # captação: linha cheia
+        self.assertGreater(len(itens[1][1]), 1)  # anel: tracejada
+
+
 class TestMemorial(unittest.TestCase):
     def test_secao_do_spda(self):
         self.assertEqual(memorial._secao_spda({}), (None, [], []))

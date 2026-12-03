@@ -5,11 +5,12 @@ import FreeCADGui as Gui
 
 from freecad.Circuits.commands._base import avisar, concluido, documento_ou_aviso, padronizar, pedir_selecao, recursos
 from freecad.Circuits.core import formularios
+from freecad.Circuits.core import spda as regras_spda
 from freecad.Circuits.core.functions.Predial import aterramento as calculo
 from freecad.Circuits.qt import QtWidgets
 from freecad.Circuits.services import aterramento, spda
 from freecad.Circuits.UI.dialogs.calculo_dialog import CalculoDialog
-from freecad.Circuits.UI.dialogs.spda_dialog import SPDADialog
+from freecad.Circuits.UI.dialogs.spda_dialog import CondutorSPDADialog, SPDADialog
 
 TITULO_SPDA = "Projeto SPDA"
 
@@ -84,6 +85,45 @@ class ProjetoSPDA:
         )
 
 
+class CondutorSPDA:
+    """Marca as linhas desenhadas como condutores do SPDA (captação, descida, anel), como o Eletroduto."""
+
+    def Activated(self):
+        doc = documento_ou_aviso()
+        if not doc:
+            return
+        selecao = [obj for obj in Gui.Selection.getSelection() if hasattr(obj, "Points")]
+        if not selecao:
+            pedir_selecao("Condutor SPDA", "as linhas do caminho dos condutores (desenhe-as com a barra Desenho)",
+                          "Captação na cobertura, descida na fachada ou anel em volta do edifício, no terreno.")
+            return
+        atual = next((o for o in selecao if spda.eh_condutor(o)), None)
+        dialogo = CondutorSPDADialog(str(atual.FuncaoSPDA) if atual else regras_spda.CAPTACAO,
+                                     str(atual.MaterialSPDA) if atual else "Cobre")
+        if not dialogo.exec_():
+            return
+        dados = dialogo.get_dados()
+        marcadas, avisos = spda.marcar_condutores(doc, selecao, dados["funcao"], dados["material"], dados["secao"])
+        texto = (f"{marcadas} linha(s) marcada(s) como {dados['funcao'].lower()} do SPDA, "
+                 f"{regras_spda.material_do_condutor(dados['funcao'], dados['material']).lower()} {dados['secao']} mm².")
+        if avisos:
+            avisar("Condutor SPDA", texto + "\n\n" + "\n".join(avisos))
+        else:
+            concluido("Condutor SPDA", texto)
+
+    def IsActive(self):
+        return True
+
+    def GetResources(self):
+        return recursos(
+            "condutor_spda.svg",
+            "Condutor SPDA",
+            "Marca as linhas selecionadas como condutores do SPDA (captação, descida, anel de aterramento ou "
+            "ligação ao BEP), com material e seção (a mínima da NBR 5419-3 sugerida), tipo de linha por função, "
+            "cabo 3D e materiais nos quantitativos",
+        )
+
+
 class CondutorAterramento:
     """Marca as linhas selecionadas como condutor de aterramento de cobre nu."""
 
@@ -149,5 +189,6 @@ class CalcAterramento:
 
 
 Gui.addCommand("ProjetoSPDA", padronizar(ProjetoSPDA(), transacao=False))
+Gui.addCommand("CondutorSPDA", padronizar(CondutorSPDA()))
 Gui.addCommand("CondutorAterramento", padronizar(CondutorAterramento()))
 Gui.addCommand("CalcAterramento", padronizar(CalcAterramento(), documento=False, transacao=False))

@@ -18,7 +18,7 @@ Unidades: comprimentos de entrada em mm, de saída em m.
 from freecad.Circuits.core import simbolos
 
 GRUPOS = ["Pontos", "Interruptores", "Caixas", "Eletrodutos", "Fios e cabos", "Bandejas e leitos", "Suportes", "Fixação",
-          "Quadros", "Busway e medição", "Aterramento"]
+          "Quadros", "Busway e medição", "Aterramento", "SPDA"]
 COLUNAS = ["Grupo", "Item", "Especificação", "Unidade", "Quantidade"]
 PERDA_ELETRODUTO = 0.10
 
@@ -51,7 +51,7 @@ _CAIXA_DO_SIMBOLO = {
 def caixa_do_simbolo(simbolo):
     """Chave de ``CAIXAS`` para o símbolo do catálogo, ou None (quadros, aterramento e fotocélula não levam)."""
     dados = simbolos.CATALOGO.get(simbolo)
-    if dados is None or dados["categoria"] in (simbolos.QUADRO, simbolos.ATERRAMENTO):
+    if dados is None or dados["categoria"] in (simbolos.QUADRO, simbolos.ATERRAMENTO, simbolos.SPDA):
         return None
     return _CAIXA_DO_SIMBOLO.get(simbolo, "4x2")
 

@@ -392,6 +392,19 @@ def scenario(doc):
     result["steps"]["spda"] = [
         (o.Label, o.Descidas, o.Shape.isValid(), len([d for d in doc.Objects if getattr(d, "spda_planta_de", None) == o.Name]))
         for o in spda_servico.listar(doc)]
+    condutor_dialogo = locate("freecad.Circuits.UI.dialogs.spda_dialog:CondutorSPDADialog")
+    condutor_dialogo.exec_ = lambda self: 1
+    anel_spda = Draft.make_wire([App.Vector(-2000, -2000, 0), App.Vector(8000, -2000, 0), App.Vector(8000, 9000, 0),
+                                 App.Vector(-2000, 9000, 0)], closed=True)
+    doc.recompute()
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(anel_spda)
+    run("CondutorSPDA")  # captação, cobre 35 mm² (o padrão do formulário)
+    Gui.Selection.clearSelection()
+    result["steps"]["condutor_spda"] = [
+        (str(o.FuncaoSPDA), str(o.SecaoSPDA), o.MakeFace,
+         len([d for d in doc.Objects if getattr(d, "condutor_spda_3d", None) == o.Name]))
+        for o in spda_servico.listar_condutores(doc)]
     result["steps"]["subida_vertical"] = [
         (o.Label, round(o.Comprimento), o.Lajes, o.Shape.isValid(),
          len([s for s in doc.Objects if getattr(s, "subida_planta_de", None) == o.Name and s.TypeId == "Part::Feature"]))

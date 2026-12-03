@@ -66,7 +66,8 @@ class Modelo3DCompleto:
             avisar("Modelo 3D completo", "Nada para modelar: insira pontos, eletrodutos ou eletrocalhas na planta.")
             return
         concluido("Modelo 3D completo", f"{feito['caixas']} caixa(s), {feito['eletrodutos']} eletroduto(s), "
-            f"{feito['bandejas']} eletrocalha(s) e {feito['suportes']} suporte(s).")
+            f"{feito['bandejas']} eletrocalha(s) e {feito['suportes']} suporte(s)"
+            + (f"; {feito['spda']} condutor(es) do SPDA." if feito.get("spda") else "."))
 
     def IsActive(self):
         return True

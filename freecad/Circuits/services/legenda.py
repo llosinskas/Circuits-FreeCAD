@@ -37,7 +37,15 @@ def itens_da_legenda(doc, tamanho=TAMANHO_PADRAO):
         legenda, dica = simbolos.INTERRUPTORES[tipo]
         chave = "interruptor_" + {"Simples": "simples", "Paralelo": "paralelo"}.get(tipo, "intermediario")
         itens.append((chave, simbolos.geometria_interruptor(tipo, tamanho), f"{legenda} - {dica}"))
-    return itens + _itens_de_eletrodutos(doc, tamanho) + _itens_de_fiacao(doc, tamanho) + _itens_de_verticais(doc, tamanho)
+    return (itens + _itens_de_eletrodutos(doc, tamanho) + _itens_de_spda(doc, tamanho) + _itens_de_fiacao(doc, tamanho)
+            + _itens_de_verticais(doc, tamanho))
+
+
+def _itens_de_spda(doc, tamanho):
+    """Tipos de linha dos condutores do SPDA marcados (captação, descida, anel, equipotencialização)."""
+    from freecad.Circuits.core import spda as regras_spda
+    from freecad.Circuits.services import spda
+    return regras_spda.itens_de_legenda(spda.funcoes_usadas(doc), tamanho)
 
 
 def _itens_de_eletrodutos(doc, tamanho):

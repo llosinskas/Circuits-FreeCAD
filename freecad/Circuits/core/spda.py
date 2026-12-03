@@ -503,3 +503,128 @@ def materiais(r):
               n + len(r["hastes"]) + len(r["ligacao_bep"])),
     ]
     return [i for i in itens if i["quantidade"]]
+
+
+# --- componentes desenhados à mão: condutores marcados e símbolos da planta ----------------------------
+
+CAPTACAO, DESCIDA, ANEL, EQUIPOTENCIALIZACAO = "Captação", "Descida", "Anel de aterramento", "Equipotencialização"
+FUNCOES_CONDUTOR = (CAPTACAO, DESCIDA, ANEL, EQUIPOTENCIALIZACAO)
+_CHAVE_DA_FUNCAO = {CAPTACAO: "captacao", DESCIDA: "descida", ANEL: "aterramento"}
+SECOES_CONDUTOR = ["16", "25", "35", "50", "70", "80", "95"]  # mm²
+SECAO_EQUIPOTENCIALIZACAO = 16  # cobre, ligação ao BEP (NBR 5419-3, Tabela 8)
+# Tipo de linha na planta, como nos eletrodutos: na cobertura cheia, na fachada traço e ponto, enterrado tracejada
+ESTILOS_CONDUTOR = {CAPTACAO: "Solid", DESCIDA: "Dashdot", ANEL: "Dashed", EQUIPOTENCIALIZACAO: "Dotted"}
+PADROES_LEGENDA_CONDUTOR = {CAPTACAO: None, DESCIDA: ((0.16, 0.06), (0.02, 0.06)), ANEL: ((0.1, 0.06),),
+                            EQUIPOTENCIALIZACAO: ((0.02, 0.06),)}
+COR_CONDUTOR = (0.75, 0.45, 0.2)  # cobre
+LARGURA_CONDUTOR = 2.5
+# Abaixo da linha: o anel fica enterrado (``PROFUNDIDADE_ANEL_MM``); os outros, na cota da própria linha.
+ESPECIFICACAO_DO_SIMBOLO = {
+    "captor_franklin": f"mastro de {_br(ALTURA_CAPTOR_MM / 1000.0)} m",
+    "terminal_aereo": f"{ALTURA_MINICAPTOR_MM:g} mm",
+    "descida_spda": f"proteção mecânica até {_br(PROTECAO_DESCIDA_MM / 1000.0, 1)} m do piso",
+    "conector_medicao": "desconectável, na descida",
+}
+
+
+def secao_padrao(funcao, material="Cobre"):
+    """Seção mínima [mm²] do condutor pela função e pelo material (``MATERIAIS``, NBR 5419-3 Tabelas 6 e 7)."""
+    if funcao == EQUIPOTENCIALIZACAO:
+        return SECAO_EQUIPOTENCIALIZACAO
+    return MATERIAIS.get(material, MATERIAIS["Cobre"])[_CHAVE_DA_FUNCAO.get(funcao, "captacao")]
+
+
+def material_do_condutor(funcao, material="Cobre"):
+    """Material do cabo: o anel enterrado é de cobre nu (ou aço, no SPDA de aço); os outros, o escolhido."""
+    if funcao == ANEL:
+        return MATERIAIS.get(material, MATERIAIS["Cobre"])["aterramento_material"]
+    if funcao == EQUIPOTENCIALIZACAO:
+        return "Cobre"
+    return material
+
+
+def avisos_do_condutor(funcao, material, secao):
+    """Aviso se a seção está abaixo da mínima da norma para a função e o material."""
+    minima = secao_padrao(funcao, material)
+    if float(secao) + 1e-9 < minima:
+        return [f"{funcao} em {material.lower()} de {secao} mm²: abaixo dos {minima} mm² mínimos da NBR 5419-3"]
+    return []
+
+
+def cota_do_condutor(funcao, cota):
+    """Cota do condutor no 3D [mm]: o anel desce ``PROFUNDIDADE_ANEL_MM`` abaixo da linha desenhada."""
+    return cota - PROFUNDIDADE_ANEL_MM if funcao == ANEL else cota
+
+
+def comprimento_da_descida(cota_cobertura, cota_terreno):
+    """Cabo de uma descida desenhada como símbolo: da cobertura ao anel enterrado [m]."""
+    return max(0.0, (cota_cobertura - cota_terreno + PROFUNDIDADE_ANEL_MM) / 1000.0)
+
+
+def materiais_desenhados(condutores, simbolos, descidas_m=()):
+    """Materiais dos condutores marcados e dos símbolos de SPDA da planta (grupo ``GRUPO``).
+
+    Args:
+        condutores: [(função, material, seção [mm²], comprimento [m])] das linhas marcadas.
+        simbolos: {símbolo: quantidade} dos pontos de SPDA (``core.simbolos``, categoria SPDA).
+        descidas_m: comprimento [m] de cada descida desenhada como símbolo (``comprimento_da_descida``),
+            somado ao cabo de descida de cobre 35 mm² (o padrão).
+    """
+    perda = f"inclui {PERDA_CABO:.0%} de perdas"
+    metros, fixadores = {}, {}
+    for funcao, material, secao, comprimento in condutores:
+        nome = {CAPTACAO: "Cabo de captação", DESCIDA: "Cabo de descida", ANEL: "Cabo do anel de aterramento",
+                EQUIPOTENCIALIZACAO: "Cabo de equipotencialização"}.get(funcao, "Cabo do SPDA")
+        chave = (f"{nome} ({material_do_condutor(funcao, material).lower()})", f"{_br(float(secao), 0)} mm²")
+        metros[chave] = metros.get(chave, 0.0) + float(comprimento)
+        if funcao in (CAPTACAO, DESCIDA):
+            fixador = "Suporte (fixador) do cabo de captação" if funcao == CAPTACAO else "Fixador do cabo de descida"
+            fixadores[fixador] = fixadores.get(fixador, 0.0) + float(comprimento)
+    for comprimento in descidas_m:
+        chave = ("Cabo de descida (cobre)", f"{secao_padrao(DESCIDA)} mm²")
+        metros[chave] = metros.get(chave, 0.0) + float(comprimento)
+        fixadores["Fixador do cabo de descida"] = fixadores.get("Fixador do cabo de descida", 0.0) + float(comprimento)
+    itens = [_item(nome, f"{secao}, {perda}", round(m * (1 + PERDA_CABO), 1), "m")
+             for (nome, secao), m in sorted(metros.items()) if m > 0]
+    itens += [_item(nome, f"a cada {FIXADOR_A_CADA_MM / 1000.0:g} m", math.ceil(m * 1000.0 / FIXADOR_A_CADA_MM - 1e-9))
+              for nome, m in sorted(fixadores.items()) if m > 0]
+    nomes = {"captor_franklin": "Captor tipo Franklin com mastro", "terminal_aereo": "Terminal aéreo (minicaptor)",
+             "descida_spda": "Descida do SPDA (proteção mecânica até 2,5 m)",
+             "conector_medicao": "Conector de medição (desconectável) da descida"}
+    for simbolo, quantidade in simbolos.items():
+        if quantidade and simbolo in nomes:
+            especificacao = ESPECIFICACAO_DO_SIMBOLO.get(simbolo, "")
+            if simbolo == "descida_spda":
+                especificacao = f"eletroduto de PVC rígido até {_br(PROTECAO_DESCIDA_MM / 1000.0, 1)} m do piso"
+            itens.append(_item(nomes[simbolo], especificacao, quantidade))
+    return [i for i in itens if i["quantidade"]]
+
+
+def itens_de_legenda(funcoes, tamanho):
+    """Linhas da legenda para os condutores do SPDA usados: [(chave, primitivas, descrição)]."""
+    descricoes = {CAPTACAO: "Condutor de captação do SPDA: linha cheia",
+                  DESCIDA: "Condutor de descida do SPDA: traço e ponto",
+                  ANEL: "Anel de aterramento do SPDA (enterrado): tracejada",
+                  EQUIPOTENCIALIZACAO: "Ligação equipotencial ao BEP: pontilhada"}
+    itens = []
+    for funcao in FUNCOES_CONDUTOR:
+        if funcao not in funcoes:
+            continue
+        linhas = _linha_com_padrao(0.0, 1.6 * tamanho, 0.0, PADROES_LEGENDA_CONDUTOR[funcao])
+        itens.append((f"spda_{_CHAVE_DA_FUNCAO.get(funcao, 'equipotencializacao')}",
+                      [("linha", *linha) for linha in linhas], descricoes[funcao]))
+    return itens
+
+
+def _linha_com_padrao(x0, x1, y, padrao):
+    """Segmentos de (x0, y) a (x1, y) com o padrão [(traço, vazio)] em frações do comprimento."""
+    if not padrao:
+        return [(x0, y, x1, y)]
+    comprimento, linhas, x, i = x1 - x0, [], x0, 0
+    while x < x1 - 1e-9:
+        traco, vazio = padrao[i % len(padrao)]
+        fim = min(x + traco * comprimento, x1)
+        linhas.append((x, y, fim, y))
+        x = fim + vazio * comprimento
+        i += 1
+    return linhas

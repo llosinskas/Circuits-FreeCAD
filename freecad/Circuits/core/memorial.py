@@ -730,7 +730,7 @@ def _secao_gerador(dados):
 
 
 ARGUMENTOS_CENTRO = ("tensao", "uso", "distancia_horizontal", "comprimento_ramal", "demanda_total_a",
-                     "altura_ultimo_pavimento", "andares_por_centro")
+                     "altura_ultimo_pavimento", "andares_por_centro", "caixa_coletiva")
 
 
 def _comparacao_do_centro(c):
@@ -818,7 +818,7 @@ def _secao_centro(dados):
     blocos = [
         ("paragrafo", "Centro de medição pela especificação Enel SP 0018 (fornecimento em tensão secundária, "
                       f"conexão coletiva), em {br_g(tensao)} V. Foram comparadas a medição agrupada no térreo, a "
-                      "descentralizada por grupos de andares e o barramento blindado (busway) com medição "
+                      "descentralizada (um conjunto de medição em cada andar) e o barramento blindado (busway) com medição "
                       "centralizada nos andares."),
         ("tabela", ["Pavimento", "Cota [m]", "Unidades", "Demanda/un. [A]", "Fases", "Corrente do andar [A]"],
          [[a["nome"], br(a["cota"]), str(a["unidades"]), br_g(a["demanda_a"]), str(a["fases"]),

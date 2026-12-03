@@ -52,6 +52,10 @@ CLASSE_DO_SIMBOLO = {
     "haste_aterramento": ("Discrete Accessory", "USERDEFINED"),
     "caixa_inspecao": ("Junction Box", "USERDEFINED"),
     "bep": ("Discrete Accessory", "USERDEFINED"),
+    "captor_franklin": ("Discrete Accessory", "USERDEFINED"),
+    "terminal_aereo": ("Discrete Accessory", "USERDEFINED"),
+    "descida_spda": ("Discrete Accessory", "USERDEFINED"),
+    "conector_medicao": ("Discrete Accessory", "USERDEFINED"),
 }
 CLASSE_PADRAO = ("Building Element Proxy", "USERDEFINED")
 

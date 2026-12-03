@@ -44,7 +44,14 @@ class TestCatalogo(unittest.TestCase):
         self.assertEqual(simbolos.CATALOGO["campainha"]["tipo_circuito"], simbolos.ILUM)  # comandada pelo botão
         self.assertLess(simbolos.CATALOGO["haste_aterramento"]["altura_mm"], 0)  # abaixo do piso
         self.assertEqual(set(simbolos.SEM_CARGA),
-                         {simbolos.QUADRO, simbolos.COMANDO, simbolos.PASSAGEM, simbolos.ATERRAMENTO})
+                         {simbolos.QUADRO, simbolos.COMANDO, simbolos.PASSAGEM, simbolos.ATERRAMENTO, simbolos.SPDA})
+
+    def test_componentes_do_spda(self):
+        spda = [chave for chave, dados in simbolos.CATALOGO.items() if dados["categoria"] == simbolos.SPDA]
+        self.assertEqual(spda, ["captor_franklin", "terminal_aereo", "descida_spda", "conector_medicao"])
+        for chave in spda:
+            self.assertTrue(simbolos.geometria(chave, 100))
+        self.assertEqual(simbolos.CATALOGO["captor_franklin"]["caixa_mm"][2], 3000.0)  # mastro de 3 m
 
     def test_quadros_tem_sigla_e_medidores(self):
         siglas = {chave: dados["descricao"] for chave, dados in simbolos.CATALOGO.items()

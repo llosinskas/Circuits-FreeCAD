@@ -19,9 +19,10 @@ QUADRO = "Quadro"  # quadros e medição: aparecem na planta, mas não são carg
 COMANDO = "Comando"  # botão de campainha e fotocélula: comandam outros pontos, como um interruptor
 PASSAGEM = "Passagem"  # caixa de passagem: só um nó da rede de eletrodutos
 ATERRAMENTO = "Aterramento"  # haste, caixa de inspeção e BEP
+SPDA = "SPDA"  # captor, terminal aéreo, conector de medição e descida do SPDA (NBR 5419)
 
 # Categorias sem carga própria: não entram nos circuitos nem na demanda.
-SEM_CARGA = (QUADRO, COMANDO, PASSAGEM, ATERRAMENTO)
+SEM_CARGA = (QUADRO, COMANDO, PASSAGEM, ATERRAMENTO, SPDA)
 
 # Tipo de circuito conforme a NBR 5410: iluminação, tomadas de uso geral (TUG)
 # e tomadas de uso específico (TUE), que têm circuito exclusivo.
@@ -111,6 +112,16 @@ CATALOGO.update({
                              None, 0, 1.0, 127, "F+N", -150, (300.0, 300.0, 300.0)),
     "bep": _ponto("BEP", "Barramento de equipotencialização principal", ATERRAMENTO, None, 0, 1.0, 127, "F+N", 300,
                   (300.0, 60.0, 100.0)),
+    # SPDA (NBR 5419): na cobertura (captor, terminal aéreo) e na fachada (descida, conector de medição)
+    "captor_franklin": _ponto("Captor Franklin", "Captor tipo Franklin num mastro de 3 m, na cobertura", SPDA, None,
+                              0, 1.0, 127, "F+N", 1500, (50.0, 50.0, 3000.0)),
+    "terminal_aereo": _ponto("Terminal aéreo", "Terminal aéreo (minicaptor) de 300 mm na borda da cobertura", SPDA,
+                             None, 0, 1.0, 127, "F+N", 150, (12.0, 12.0, 300.0)),
+    "descida_spda": _ponto("Descida do SPDA", "Descida do condutor do SPDA pela fachada, da cobertura ao "
+                                              "aterramento", SPDA, None, 0, 1.0, 127, "F+N", 0, (20.0, 20.0, 20.0)),
+    "conector_medicao": _ponto("Conector de medição", "Conector de medição (desconectável) na descida, a 1,50 m do "
+                                                      "piso", SPDA, None, 0, 1.0, 127, "F+N", 1500,
+                               (150.0, 80.0, 200.0)),
 })
 
 _BASE = 1 / 3  # posição X da base do triângulo de tomada
@@ -268,6 +279,22 @@ def _unitario(simbolo):
     if simbolo == "bep":
         terminais = [("linha", x, 0.15, x, 0.35) for x in (-0.4, -0.2, 0.0, 0.2, 0.4)]
         return _retangulo(-0.55, 0.0, 0.55, 0.15) + terminais + _terra(0.0, 0.0, escala=0.6)
+    if simbolo == "captor_franklin":
+        # Círculo do mastro com a ponta do captor (seta para cima) e as três pontas do Franklin.
+        return [("circulo", 0, 0, 0.45), ("linha", 0, -0.3, 0, 0.32), ("linha", 0, 0.32, -0.15, 0.14),
+                ("linha", 0, 0.32, 0.15, 0.14), ("linha", -0.22, 0.05, 0.22, 0.05)]
+    if simbolo == "terminal_aereo":
+        # Ponto (círculo pequeno com cruz) do minicaptor.
+        return [("circulo", 0, 0, 0.22), ("linha", -0.35, 0, 0.35, 0), ("linha", 0, -0.35, 0, 0.35)]
+    if simbolo == "descida_spda":
+        # Círculo com a seta que desce até o aterramento.
+        return [("circulo", 0, 0, 0.35), ("linha", 0.25, 0.25, -0.5, -0.5), ("linha", -0.5, -0.5, -0.5, -0.25),
+                ("linha", -0.5, -0.5, -0.25, -0.5)]
+    if simbolo == "conector_medicao":
+        # Caixa com o condutor interrompido no conector desconectável.
+        return _retangulo(-0.35, -0.35, 0.35, 0.35) + [
+            ("linha", 0, 0.35, 0, 0.1), ("linha", 0, -0.1, 0, -0.35),
+            ("circulo", 0, 0.1, 0.05), ("circulo", 0, -0.1, 0.05)]
     raise KeyError(f"Símbolo desconhecido: {simbolo}")
 
 

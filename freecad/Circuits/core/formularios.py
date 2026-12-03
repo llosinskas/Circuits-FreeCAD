@@ -291,6 +291,12 @@ GERADOR = [
 ]
 
 
+# caixa das medições de cada andar na descentralizada -> ``caixa_coletiva`` (gravado na planilha como 1 ou 0)
+CAIXAS_NO_ANDAR = {"Caixa coletiva metálica": 1.0, "Caixas P ou E": 0.0}
+# chave dos valores guardados do formulário: mudou com o conjunto por andar (os 4 andares por centro antigos
+# não voltam sozinhos)
+CHAVE_CENTRO_MEDICAO = "centro_medicao_2"
+
 CENTRO_MEDICAO = [
     {
         "chave": "tensao", "rotulo": "Tensão da rede", "valor": list(centro_medicao.TENSOES),
@@ -319,9 +325,15 @@ CENTRO_MEDICAO = [
     },
     {
         "chave": "andares_por_centro", "rotulo": "Andares por centro (descentralizado)", "avancado": True,
-        "valor": 4, "minimo": 0, "maximo": 50,
-        "dica": "Na medição descentralizada, quantos andares cada centro (quadro) de medição atende; 0 deixa "
-                "essa solução de fora da comparação.",
+        "valor": centro_medicao.ANDARES_POR_CENTRO, "minimo": 0, "maximo": 50,
+        "dica": "Na medição descentralizada, quantos andares cada conjunto de medição atende: 1 põe um conjunto "
+                "em cada andar, com um medidor por unidade do andar; 0 deixa essa solução de fora.",
+    },
+    {
+        "chave": "caixa_coletiva", "rotulo": "Caixa no andar (descentralizado)", "avancado": True,
+        "valor": list(CAIXAS_NO_ANDAR),
+        "dica": "Caixa coletiva metálica: uma caixa com todos os medidores do andar (10 unidades: caixa N, de 12 "
+                "medições). Caixas P ou E: uma caixa por medidor, agrupadas com a CDPM.",
     },
     {
         "chave": "altura_ultimo_pavimento", "rotulo": "Piso a piso do último andar", "avancado": True,
@@ -334,6 +346,8 @@ CENTRO_MEDICAO = [
 def argumentos_centro_medicao(dados):
     """Valores do formulário do centro de medição nos argumentos de ``centro_medicao.comparar``."""
     dados = dict(dados)
+    if "caixa_coletiva" in dados:
+        dados["caixa_coletiva"] = CAIXAS_NO_ANDAR[dados["caixa_coletiva"]]
     dados["tensao"] = centro_medicao.TENSOES[dados["tensao"]]
     dados["uso"] = centro_medicao.USOS[dados["uso"]]
     return dados

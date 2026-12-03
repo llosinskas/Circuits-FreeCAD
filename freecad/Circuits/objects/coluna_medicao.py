@@ -81,6 +81,10 @@ class ColunaMedicao:
                             "de 100 A) ou forçada")
             obj.Modelo = list(regras.MODELOS)
             obj.Modelo = AUTOMATICO
+        elif list(obj.getEnumerationsOfProperty("Modelo")) != list(regras.MODELOS):
+            atual = str(obj.Modelo)  # colunas gravadas antes de um modelo novo (Caixa coletiva) na lista
+            obj.Modelo = list(regras.MODELOS)
+            obj.Modelo = atual if atual in regras.MODELOS else AUTOMATICO
         if not hasattr(obj, "CDPM"):
             obj.addProperty("App::PropertyEnumeration", "CDPM", entrada, "Tipo da CDPM das caixas P (Tabela 28)")
             obj.CDPM = [AUTOMATICO] + list(regras.CDPM)

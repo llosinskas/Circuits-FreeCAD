@@ -146,3 +146,54 @@ class SPDADialog(QtWidgets.QDialog):
             return
         self.ok.setEnabled(True)
         self.previa.setText("<br>".join(regras.resumo(r)))
+
+
+class CondutorSPDADialog(QtWidgets.QDialog):
+    """Função, material e seção dos condutores do SPDA desenhados à mão (como o Eletroduto)."""
+
+    def __init__(self, funcao=regras.CAPTACAO, material="Cobre", parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("Condutor SPDA")
+        layout = QtWidgets.QVBoxLayout(self)
+        form = QtWidgets.QFormLayout()
+        self.funcao = _combo(regras.FUNCOES_CONDUTOR, funcao)
+        self.material = _combo(list(regras.MATERIAIS), material)
+        self.secao = QtWidgets.QComboBox()
+        self.secao.addItems(regras.SECOES_CONDUTOR)
+        form.addRow("Função:", self.funcao)
+        form.addRow("Material:", self.material)
+        form.addRow("Seção [mm²]:", self.secao)
+        layout.addLayout(form)
+        self.dica = QtWidgets.QLabel()
+        self.dica.setWordWrap(True)
+        layout.addWidget(self.dica)
+        botoes = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel)
+        botoes.accepted.connect(self.accept)
+        botoes.rejected.connect(self.reject)
+        layout.addWidget(botoes)
+        self.funcao.currentIndexChanged.connect(self._sugerir)
+        self.material.currentIndexChanged.connect(self._sugerir)
+        self.secao.currentIndexChanged.connect(self._avisar)
+        self._sugerir()
+
+    def _sugerir(self, *_):
+        """Seção mínima da norma para a função e o material."""
+        minima = str(regras.secao_padrao(self.funcao.currentData(), self.material.currentData()))
+        if minima in regras.SECOES_CONDUTOR:
+            self.secao.setCurrentIndex(regras.SECOES_CONDUTOR.index(minima))
+        self._avisar()
+
+    def _avisar(self, *_):
+        dados = self.get_dados()
+        avisos = regras.avisos_do_condutor(dados["funcao"], dados["material"], dados["secao"])
+        estilo = {regras.CAPTACAO: "linha cheia, na cobertura", regras.DESCIDA: "traço e ponto, na fachada",
+                  regras.ANEL: f"tracejada; o 3D fica {regras.PROFUNDIDADE_ANEL_MM:g} mm abaixo da linha (enterrado)",
+                  regras.EQUIPOTENCIALIZACAO: "pontilhada, até o BEP"}[dados["funcao"]]
+        texto = f"Material do cabo: {regras.material_do_condutor(dados['funcao'], dados['material'])}. Linha {estilo}."
+        if avisos:
+            texto += "\n" + "\n".join(avisos)
+        self.dica.setText(texto)
+
+    def get_dados(self):
+        return {"funcao": self.funcao.currentData(), "material": self.material.currentData(),
+                "secao": int(self.secao.currentText())}

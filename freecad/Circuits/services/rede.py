@@ -6,7 +6,7 @@ from freecad.Circuits.core import quantitativos as tabelas
 from freecad.Circuits.core import rede as regras
 from freecad.Circuits.core import quadro as regras_quadro
 from freecad.Circuits.core.circuitos import SECAO_MINIMA
-from freecad.Circuits.core.simbolos import (ATERRAMENTO, CATALOGO, COMANDO, ILUM, LIGACOES, PASSAGEM, QUADRO,
+from freecad.Circuits.core.simbolos import (ATERRAMENTO, CATALOGO, COMANDO, ILUM, LIGACOES, PASSAGEM, QUADRO, SPDA,
                                             posicao_da_caixa)
 from freecad.Circuits.services import pavimentos, planilhas
 from freecad.Circuits.services.alinhamento import listar_simbolos
@@ -103,8 +103,8 @@ def _caixa(doc, obj):
                 refs |= {planilha.Name, planilha.Label}
             base.update(tipo="quadro", refs=refs - {""}, planilha=planilha)
             return base
-        if dados["categoria"] == ATERRAMENTO:
-            return None  # o aterramento tem condutor próprio, fora da rede de eletrodutos
+        if dados["categoria"] in (ATERRAMENTO, SPDA):
+            return None  # o aterramento e o SPDA têm condutor próprio, fora da rede de eletrodutos
         if dados["categoria"] == PASSAGEM:
             base.update(tipo="passagem")  # nó da rede: recebe eletrodutos, mas não é ponta de circuito
             return base

@@ -6,7 +6,8 @@ from freecad.Circuits.core import exportar as gravacao
 from freecad.Circuits.core import quantitativos as regras
 from freecad.Circuits.core import verticais as regras_verticais
 from freecad.Circuits.core import quadro as regras_quadro
-from freecad.Circuits.core.simbolos import ATERRAMENTO, CATALOGO, COMANDO, PASSAGEM, QUADRO
+from freecad.Circuits.core import spda as regras_spda
+from freecad.Circuits.core.simbolos import ATERRAMENTO, CATALOGO, COMANDO, PASSAGEM, QUADRO, SPDA
 from freecad.Circuits.services import (bandejas, centro_medicao, eletrodutos_planta, pavimentos, planilhas, rede,
                                        verticais)
 from freecad.Circuits.services.tomadas import listar_tomadas
@@ -32,6 +33,9 @@ def _ponto(obj):
     if categoria == ATERRAMENTO:
         especificacao = {"haste_aterramento": "cobreada 5/8\" x 2,40 m"}.get(obj.Simbolo, "")
         return {"grupo": "Aterramento", "item": dados["legenda"], "especificacao": especificacao, "caixa": None}
+    if categoria == SPDA:
+        return {"grupo": regras_spda.GRUPO, "item": dados["legenda"],
+                "especificacao": regras_spda.ESPECIFICACAO_DO_SIMBOLO.get(obj.Simbolo, ""), "caixa": None}
     if categoria == COMANDO:
         return {"grupo": "Interruptores", "item": dados["legenda"], "especificacao": str(obj.Tensao),
                 "caixa": regras.caixa_do_simbolo(obj.Simbolo)}

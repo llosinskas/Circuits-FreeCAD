@@ -301,7 +301,7 @@ Fica em **Medição ▾** (barra *Quadros e documentos*), nesta ordem:
 
 No relatório, a seção *Centro de medição* mostra a solução que está desenhada (o busway, se houver; senão a gerada; senão a mais barata) e a seção *Busway* traz a queda de tensão trecho a trecho e as caixas MEC. Deixe desenhada só uma solução: com duas, o relatório avisa.
 
-A **descentralizada** precisa de pelo menos 2 andares com unidades. Se todos caberiam num centro só (até 4 andares, o padrão de *Andares por centro*), eles são divididos em dois centros. Com *Andares por centro* = 0, ela fica de fora.
+A **descentralizada** põe um conjunto de medição **em cada andar** com unidades, com um medidor por unidade: um andar com 10 apartamentos ganha uma caixa coletiva com 10 medidores, no próprio andar. Nas opções avançadas, *Caixa no andar* troca a caixa coletiva pelas caixas P ou E, e *Andares por centro* junta vários andares num centro só. Ela precisa de pelo menos 2 andares com unidades; com *Andares por centro* = 0, fica de fora.
 
 ### Subida vertical (eletroduto, eletrocalha ou busway)
 
@@ -325,7 +325,14 @@ Tudo fica no botão **SPDA e aterramento ▾** da barra *Planta elétrica*:
 3. Confirme: a captação vai para a cobertura, e as descidas, as caixas de inspeção, as hastes e o anel para o Térreo, cada um na pasta *SPDA* do pavimento, com o 3D.
 4. Para mudar, selecione o SPDA (ou um desenho dele) e clique de novo no botão. Os materiais entram nos quantitativos (grupo *SPDA*) e o memorial ganha a seção do SPDA.
 
-Os outros botões do grupo (haste, caixa de inspeção, BEP, condutor de cobre nu e resistência de terra) servem para o aterramento das instalações elétricas e para completar o SPDA à mão.
+Para desenhar o SPDA à mão (ou completar o gerado), o grupo tem também os componentes, que funcionam como as tomadas e os eletrodutos:
+
+- **Captor Franklin**, **Terminal aéreo**, **Descida do SPDA** e **Conector de medição:** clique no botão e depois na planta, como numa tomada (R gira, ESC encerra). Ponha os captores, os terminais e as descidas na Cobertura e o conector de medição no Térreo.
+- **Condutor SPDA:** desenhe as linhas (captação na cobertura, anel em volta do edifício no Térreo), selecione-as e clique. Escolha a função, o material e a seção (a mínima da norma vem sugerida). A linha fica cor de cobre, com o tipo de linha da função, e ganha o cabo 3D; o anel fica 0,5 m abaixo, enterrado.
+
+Os metros de cabo, os suportes e os componentes entram nos quantitativos (grupo *SPDA*), e a legenda mostra os símbolos e os tipos de linha usados.
+
+Os outros botões do grupo (haste, caixa de inspeção, BEP, condutor de cobre nu e resistência de terra) servem para o aterramento das instalações elétricas.
 
 ### Prumadas verticais
 

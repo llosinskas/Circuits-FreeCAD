@@ -2,8 +2,8 @@
 import FreeCAD as App
 import Part
 
-from freecad.Circuits.core.simbolos import (ATERRAMENTO, CATALOGO, ENERGIA, PASSAGEM, QUADRO, TOMADA, caixa_local,
-                                            posicao_da_caixa)
+from freecad.Circuits.core.simbolos import (ATERRAMENTO, CATALOGO, ENERGIA, PASSAGEM, QUADRO, SPDA, TOMADA,
+                                            caixa_local, posicao_da_caixa)
 from freecad.Circuits.services import pavimentos
 from freecad.Circuits.services import quadro_3d
 from freecad.Circuits.services.tomadas import listar_tomadas
@@ -15,6 +15,7 @@ COR_ENERGIA = (0.95, 0.75, 0.7)
 COR_QUADRO = (0.75, 0.9, 0.75)
 COR_PASSAGEM = (0.8, 0.8, 0.8)
 COR_ATERRAMENTO = (0.45, 0.65, 0.35)
+COR_SPDA = (0.75, 0.45, 0.2)  # cobre
 TIPOS_COM_CAIXA = ("Switch", "Lighting", "Outlet", "Ponto")
 
 
@@ -69,7 +70,7 @@ def _rotulo_e_cor(obj):
         categoria = CATALOGO[obj.Simbolo]["categoria"]
         cor = {
             TOMADA: COR_TOMADA, ENERGIA: COR_ENERGIA, QUADRO: COR_QUADRO,
-            PASSAGEM: COR_PASSAGEM, ATERRAMENTO: COR_ATERRAMENTO,
+            PASSAGEM: COR_PASSAGEM, ATERRAMENTO: COR_ATERRAMENTO, SPDA: COR_SPDA,
         }.get(categoria, COR_ILUMINACAO)
         return f"Caixa {categoria} ({obj.Label})", cor
     return f"Caixa Iluminação ({obj.Label})", COR_ILUMINACAO

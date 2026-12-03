@@ -38,6 +38,7 @@ _PASTA_DA_CATEGORIA = {
     simbolos.COMANDO: "interruptores",
     simbolos.PASSAGEM: "eletrodutos",
     simbolos.ATERRAMENTO: "aterramento",
+    simbolos.SPDA: "spda",
 }
 _PASTA_DO_TIPO = {
     "Switch": "interruptores",
@@ -47,6 +48,7 @@ _PASTA_DO_TIPO = {
     "ConduitPath": "eletrodutos",
     "eletroduto": "eletrodutos",
     "condutor_aterramento": "aterramento",
+    "condutor_spda": "spda",
     "bandeja": "bandejas",
     "ambiente": "ambientes",
     "busway": "busway",

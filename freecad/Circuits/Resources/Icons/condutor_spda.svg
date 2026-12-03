@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- Condutor SPDA: captor no alto, cabo de cobre descendo até a haste -->
+  <path d="M14 6V16M10 10L14 6L18 10 M14 16H50V44 M50 44V52M44 52H56M46 56H54M49 60H51" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#ffffff" stroke-width="7" stroke-opacity="0.85"/>
+  <path d="M14 6V16M10 10L14 6L18 10 M50 44V52M44 52H56M46 56H54M49 60H51" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#5f6368" stroke-width="3"/>
+  <path d="M14 16H50V44" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#b0561a" stroke-width="3.5"/>
+  <path d="M26 16V44M38 16V44" fill="none" stroke="#b0561a" stroke-width="2" stroke-dasharray="4 3"/>
+</svg>

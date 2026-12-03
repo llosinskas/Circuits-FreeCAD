@@ -45,7 +45,7 @@ class TestMontar(unittest.TestCase):
         self.assertIsNone(quantitativos.caixa_do_simbolo("fotocelula"))
         self.assertIsNone(quantitativos.caixa_do_simbolo("haste_aterramento"))
         for chave, dados in CATALOGO.items():
-            if dados["categoria"] not in (QUADRO, "Aterramento") and chave != "fotocelula":
+            if dados["categoria"] not in (QUADRO, "Aterramento", "SPDA") and chave != "fotocelula":
                 self.assertIn(quantitativos.caixa_do_simbolo(chave), quantitativos.CAIXAS)
 
     def test_caixa_de_passagem_e_aterramento(self):

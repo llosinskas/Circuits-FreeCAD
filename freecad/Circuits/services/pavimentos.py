@@ -300,9 +300,16 @@ def chave_do_objeto(obj):
             return regras.pasta_do_objeto("bandeja")  # eletrocalha ou leito
         if hasattr(obj, "SecaoAterramento"):
             return regras.pasta_do_objeto("condutor_aterramento")
+        if hasattr(obj, "FuncaoSPDA"):
+            return regras.pasta_do_objeto("condutor_spda")  # captação, descida, anel do SPDA
         if hasattr(obj, "Diametro") and hasattr(obj, "Altura3D"):
             return regras.pasta_do_objeto("eletroduto")
     return regras.pasta_do_objeto(tipo)
+
+
+def _linha_marcada(obj):
+    """Condutor de aterramento ou do SPDA: linha com a cota do próprio traçado (não é símbolo)."""
+    return hasattr(obj, "Points") and (hasattr(obj, "SecaoAterramento") or hasattr(obj, "FuncaoSPDA"))
 
 
 def pasta(doc, pavimento, chave):
@@ -420,7 +427,7 @@ def ajustar_cotas(doc):
     """Ajusta o Z de todos os símbolos do documento (veja ``ajustar_cota``). Devolve quantos."""
     simbolos = [
         obj for obj in doc.Objects
-        if chave_do_objeto(obj) not in (None, "eletrodutos") and not hasattr(obj, "SecaoAterramento")
+        if chave_do_objeto(obj) not in (None, "eletrodutos") and not _linha_marcada(obj)
     ]
     doc.openTransaction("Ajustar cotas dos símbolos")
     try:
@@ -460,7 +467,7 @@ def arquivar(doc, obj, pavimento=None):
             atual.removeObject(obj)
         destino.addObject(obj)
     _marcar(obj, pavimento.Label)
-    if chave not in ("eletrodutos", "bandejas") and not hasattr(obj, "SecaoAterramento"):  # linhas têm a cota do próprio traçado
+    if chave not in ("eletrodutos", "bandejas") and not _linha_marcada(obj):  # linhas têm a cota do próprio traçado
         ajustar_cota(doc, obj, pavimento)
     return destino
 
@@ -492,7 +499,7 @@ def mover(doc, objetos, pavimento):
                 continue
             antes = elevacao_do_objeto(doc, obj)
             if arquivar(doc, obj, pavimento) is not None:  # símbolos: arquivar já ajusta a cota
-                if chave_do_objeto(obj) in ("eletrodutos", "bandejas") or hasattr(obj, "SecaoAterramento"):
+                if chave_do_objeto(obj) in ("eletrodutos", "bandejas") or _linha_marcada(obj):
                     _subir(obj, elevacao(pavimento) - antes)
                 movidos += 1
         doc.commitTransaction()
