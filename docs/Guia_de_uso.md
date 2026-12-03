@@ -327,12 +327,13 @@ Tudo fica no botão **SPDA e aterramento ▾** da barra *Planta elétrica*:
 
 Para desenhar o SPDA à mão (ou completar o gerado), o grupo tem também os componentes, que funcionam como as tomadas e os eletrodutos:
 
-- **Captor Franklin**, **Terminal aéreo**, **Descida do SPDA** e **Conector de medição:** clique no botão e depois na planta, como numa tomada (R gira, ESC encerra). Ponha os captores, os terminais e as descidas na Cobertura e o conector de medição no Térreo.
+- **Explodir SPDA:** selecione o SPDA gerado e clique para transformá-lo em elementos soltos (símbolos e condutores marcados). Depois mova, apague ou acrescente o que quiser; os quantitativos acompanham. Desfazer volta o SPDA.
+- **Captor Franklin**, **Terminal aéreo**, **Conector de cruzamento**, **Suporte do cabo**, **Descida do SPDA**, **Proteção da descida** e **Conector de medição:** clique no botão e depois na planta, como numa tomada (R gira, ESC encerra). Ponha os captores, terminais, conectores de cruzamento e descidas na Cobertura, e o conector de medição e a proteção no Térreo. Os suportes são contados sozinhos a cada metro de cabo; se desenhar suportes num pavimento, valem os desenhados.
 - **Condutor SPDA:** desenhe as linhas (captação na cobertura, anel em volta do edifício no Térreo), selecione-as e clique. Escolha a função, o material e a seção (a mínima da norma vem sugerida). A linha fica cor de cobre, com o tipo de linha da função, e ganha o cabo 3D; o anel fica 0,5 m abaixo, enterrado.
 
 Os metros de cabo, os suportes e os componentes entram nos quantitativos (grupo *SPDA*), e a legenda mostra os símbolos e os tipos de linha usados.
 
-Os outros botões do grupo (haste, caixa de inspeção, BEP, condutor de cobre nu e resistência de terra) servem para o aterramento das instalações elétricas.
+Os outros botões do grupo (haste, caixa de inspeção, BEP, BEL, condutor de cobre nu e resistência de terra) servem para o aterramento das instalações elétricas.
 
 ### Prumadas verticais
 

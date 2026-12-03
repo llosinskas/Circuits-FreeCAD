@@ -3,7 +3,8 @@ resistência das hastes."""
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from freecad.Circuits.commands._base import avisar, concluido, documento_ou_aviso, padronizar, pedir_selecao, recursos
+from freecad.Circuits.commands._base import (avisar, concluido, documento_ou_aviso, padronizar, pedir_selecao,
+                                             perguntar, recursos)
 from freecad.Circuits.core import formularios
 from freecad.Circuits.core import spda as regras_spda
 from freecad.Circuits.core.functions.Predial import aterramento as calculo
@@ -82,6 +83,43 @@ class ProjetoSPDA:
             "método de captação (malha ou captores pela esfera rolante), o material e o aterramento. Gera a "
             "captação, os terminais aéreos, as descidas, o anel com hastes e caixas de inspeção, em planta e em "
             "3D, com Nd, materiais e memorial. Com um SPDA selecionado, edita",
+        )
+
+
+class ExplodirSPDA:
+    """Troca o SPDA gerado pelos elementos soltos (símbolos e condutores marcados), para editar um a um."""
+
+    TITULO = "Explodir SPDA"
+
+    def Activated(self):
+        doc = documento_ou_aviso()
+        if not doc:
+            return
+        obj = spda.da_selecao(Gui.Selection.getSelection())
+        if obj is None:
+            pedir_selecao(self.TITULO, "o SPDA (ou um desenho dele) gerado pelo Projeto SPDA")
+            return
+        if not perguntar(self.TITULO, f"Transformar {obj.Label} em elementos soltos?\n\nCaptores, terminais, "
+                                      "conectores, descidas, hastes e caixas viram símbolos, e a captação, o anel e "
+                                      "as ligações viram linhas marcadas (Condutor SPDA), para mover, apagar e "
+                                      "acrescentar um a um. O objeto paramétrico deixa de existir (Desfazer volta)."):
+            return
+        feito = spda.explodir(doc, obj)
+        Gui.Selection.clearSelection()
+        concluido(self.TITULO, f"{feito['simbolos']} símbolo(s) e {feito['condutores']} condutor(es) nas pastas SPDA "
+                               "e Aterramento da cobertura e do terreno. Os materiais vêm agora dos elementos soltos.",
+                  janela=True)
+
+    def IsActive(self):
+        return True
+
+    def GetResources(self):
+        return recursos(
+            "spda_explodir.svg",
+            self.TITULO,
+            "Transforma o SPDA gerado pelo Projeto SPDA em elementos soltos: cada captor, terminal aéreo, conector, "
+            "descida, haste e caixa vira um símbolo, e a captação, o anel e as ligações viram condutores marcados, "
+            "para editar um a um",
         )
 
 
@@ -189,6 +227,7 @@ class CalcAterramento:
 
 
 Gui.addCommand("ProjetoSPDA", padronizar(ProjetoSPDA(), transacao=False))
+Gui.addCommand("ExplodirSPDA", padronizar(ExplodirSPDA()))
 Gui.addCommand("CondutorSPDA", padronizar(CondutorSPDA()))
 Gui.addCommand("CondutorAterramento", padronizar(CondutorAterramento()))
 Gui.addCommand("CalcAterramento", padronizar(CalcAterramento(), documento=False, transacao=False))

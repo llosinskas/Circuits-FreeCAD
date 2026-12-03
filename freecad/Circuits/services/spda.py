@@ -274,12 +274,13 @@ def aplicar_estilo(obj):
     return True
 
 
-def marcar_condutores(doc, objetos, funcao=regras.CAPTACAO, material="Cobre", secao=None):
+def marcar_condutores(doc, objetos, funcao=regras.CAPTACAO, material="Cobre", secao=None, pavimento=None):
     """Marca as linhas como condutores do SPDA, como o Eletroduto marca as linhas desenhadas.
 
     Grava ``FuncaoSPDA`` (captação, descida, anel de aterramento ou equipotencialização),
     ``MaterialSPDA`` e ``SecaoSPDA`` (sem ``secao``, a mínima da NBR 5419-3 para a função e o material),
-    guarda as linhas na pasta *SPDA* do pavimento de inserção (se ainda não estão num pavimento),
+    guarda as linhas na pasta *SPDA* do ``pavimento`` (sem ele, o de inserção; só as que ainda não estão
+    num pavimento),
     pinta de cobre com o tipo de linha da função e cria o sólido 3D de cada uma.
 
     Returns:
@@ -288,7 +289,7 @@ def marcar_condutores(doc, objetos, funcao=regras.CAPTACAO, material="Cobre", se
     linhas = [obj for obj in objetos if hasattr(obj, "Points") and not hasattr(obj, "TipoBandeja")]
     if secao is None:
         secao = regras.secao_padrao(funcao, material)
-    destino = pavimentos.pavimento_para_insercao(doc) if linhas else None
+    destino = (pavimento or pavimentos.pavimento_para_insercao(doc)) if linhas else None
     for obj in linhas:
         _enumeracao(obj, "FuncaoSPDA", "SPDA", "Função do condutor do SPDA (NBR 5419-3)", regras.FUNCOES_CONDUTOR,
                     funcao)
@@ -363,7 +364,7 @@ def _cota_do_terreno(doc):
 def materiais_desenhados(doc):
     """[(pavimento, itens)] dos condutores marcados e das descidas desenhadas como símbolo (o cabo da
     cobertura ao anel); os símbolos (captores, conectores...) são contados com os pontos da planta."""
-    condutores, descidas = {}, {}
+    condutores, descidas, suportes = {}, {}, set()
     for obj in listar_condutores(doc):
         try:
             comprimento = float(obj.Shape.Length) / 1000.0
@@ -374,6 +375,9 @@ def materiais_desenhados(doc):
             (str(obj.FuncaoSPDA), str(obj.MaterialSPDA), float(str(obj.SecaoSPDA)), comprimento))
     terreno = _cota_do_terreno(doc)
     for obj in doc.Objects:
+        if _tipo(obj) == "Ponto" and getattr(obj, "Simbolo", "") == "suporte_cabo":
+            pav = pavimentos.pavimento_do_objeto(doc, obj)
+            suportes.add(pav.Label if pav is not None else "")
         if _tipo(obj) == "Ponto" and getattr(obj, "Simbolo", "") == "descida_spda":
             pav = pavimentos.pavimento_do_objeto(doc, obj)
             cota = float(pavimentos.elevacao(pav)) if pav is not None else float(obj.Placement.Base.z)
@@ -381,7 +385,40 @@ def materiais_desenhados(doc):
                 regras.comprimento_da_descida(cota, terreno))
     resultado = []
     for nome in sorted(set(condutores) | set(descidas)):
-        itens = regras.materiais_desenhados(condutores.get(nome, []), {}, descidas.get(nome, []))
+        itens = regras.materiais_desenhados(condutores.get(nome, []), {}, descidas.get(nome, []),
+                                            suportes_desenhados=nome in suportes)
         if itens:
             resultado.append((nome, itens))
     return resultado
+
+
+def explodir(doc, obj):
+    """Troca o SPDA paramétrico pelos elementos soltos (``core.spda.elementos_soltos``): símbolos inseridos
+    nas pastas *SPDA* (e *Aterramento*) do pavimento da cobertura e do terreno, e as linhas marcadas como
+    condutores (``marcar_condutores``), com o cabo 3D. O objeto e os desenhos dele são apagados.
+
+    Returns:
+        {'simbolos': quantidade, 'condutores': quantidade}.
+    """
+    from freecad.Circuits.objects.ponto import create_ponto
+    r = obj.Proxy.resultado(obj)
+    soltos = regras.elementos_soltos(r)
+    pavs = {"cobertura": _pavimento_na_cota(doc, r["cota_cobertura"]), "terreno": _pavimento_na_cota(doc, r["cota_base"])}
+    cotas = {"cobertura": r["cota_cobertura"], "terreno": r["cota_base"]}
+    _remover_desenhos(doc, obj)
+    doc.removeObject(obj.Name)
+    simbolos = 0
+    for chave, x, y, onde in soltos["simbolos"]:
+        ponto = create_ponto(chave, App.Placement(App.Vector(x, y, cotas[onde]), App.Rotation()))
+        if pavs[onde] is not None:
+            pavimentos.arquivar(doc, ponto, pavs[onde])
+        simbolos += 1
+    linhas = 0
+    for funcao, secao, pontos, fechado, onde in soltos["condutores"]:
+        fio = Draft.make_wire([App.Vector(x, y, cotas[onde]) for x, y in pontos], closed=fechado)
+        fio.Label = f"SPDA {funcao.lower()}"
+        doc.recompute()
+        marcar_condutores(doc, [fio], funcao, soltos["material"], secao, pavimento=pavs[onde])
+        linhas += 1
+    doc.recompute()
+    return {"simbolos": simbolos, "condutores": linhas}

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- Explodir SPDA: a malha se separa em peças soltas -->
+  <path d="M8 22H26M8 22V40M38 22H56M56 22V40M8 50H26M38 50H56" fill="none" stroke-linecap="round" stroke="#ffffff" stroke-width="7" stroke-opacity="0.85"/>
+  <path d="M8 22H26M8 22V40M38 22H56M56 22V40M8 50H26M38 50H56" fill="none" stroke-linecap="round" stroke="#b0561a" stroke-width="3.5"/>
+  <path d="M32 4V14M28 8L32 4L36 8" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#5f6368" stroke-width="3"/>
+  <path d="M29 30L24 25M35 30L40 25M29 42L24 47M35 42L40 47" fill="none" stroke-linecap="round" stroke="#5f6368" stroke-width="2.5"/>
+  <circle cx="32" cy="36" r="3" fill="#b0561a"/>
+</svg>

@@ -122,6 +122,17 @@ CATALOGO.update({
     "conector_medicao": _ponto("Conector de medição", "Conector de medição (desconectável) na descida, a 1,50 m do "
                                                       "piso", SPDA, None, 0, 1.0, 127, "F+N", 1500,
                                (150.0, 80.0, 200.0)),
+    "conector_cruzamento": _ponto("Conector de cruzamento", "Conector de cruzamento (ou emenda) dos cabos da malha de "
+                                                            "captação", SPDA, None, 0, 1.0, 127, "F+N", 15,
+                                  (50.0, 50.0, 30.0)),
+    "suporte_cabo": _ponto("Suporte do cabo", "Suporte (fixador) do cabo de captação ou de descida; os desenhados no "
+                                              "pavimento substituem a contagem a cada 1 m", SPDA, None, 0, 1.0, 127,
+                           "F+N", 25, (30.0, 30.0, 50.0)),
+    "protecao_descida": _ponto("Proteção da descida", "Eletroduto de PVC rígido que protege a descida até 2,5 m do "
+                                                      "piso", SPDA, None, 0, 1.0, 127, "F+N", 1250,
+                               (32.0, 32.0, 2500.0)),
+    "bel": _ponto("BEL", "Barramento de equipotencialização local (caixa de equalização)", ATERRAMENTO, None, 0, 1.0,
+                  127, "F+N", 300, (200.0, 60.0, 100.0)),
 })
 
 _BASE = 1 / 3  # posição X da base do triângulo de tomada
@@ -276,6 +287,9 @@ def _unitario(simbolo):
         return _terra(0.0, 0.45)
     if simbolo == "caixa_inspecao":
         return [("circulo", 0, 0, 0.5)] + _terra(0.0, 0.3, escala=0.6)
+    if simbolo == "bel":
+        terminais = [("linha", x, 0.15, x, 0.35) for x in (-0.25, 0.0, 0.25)]
+        return _retangulo(-0.4, 0.0, 0.4, 0.15) + terminais + _terra(0.0, 0.0, escala=0.5)
     if simbolo == "bep":
         terminais = [("linha", x, 0.15, x, 0.35) for x in (-0.4, -0.2, 0.0, 0.2, 0.4)]
         return _retangulo(-0.55, 0.0, 0.55, 0.15) + terminais + _terra(0.0, 0.0, escala=0.6)
@@ -290,6 +304,16 @@ def _unitario(simbolo):
         # Círculo com a seta que desce até o aterramento.
         return [("circulo", 0, 0, 0.35), ("linha", 0.25, 0.25, -0.5, -0.5), ("linha", -0.5, -0.5, -0.5, -0.25),
                 ("linha", -0.5, -0.5, -0.25, -0.5)]
+    if simbolo == "conector_cruzamento":
+        # Os dois cabos que se cruzam e o conector (quadrado) no meio.
+        return [("linha", -0.5, 0, 0.5, 0), ("linha", 0, -0.5, 0, 0.5)] + _retangulo(-0.18, -0.18, 0.18, 0.18)
+    if simbolo == "suporte_cabo":
+        # Cabo apoiado no suporte: linha com o apoio em U embaixo.
+        return [("linha", -0.5, 0.1, 0.5, 0.1), ("linha", -0.15, 0.25, -0.15, -0.15), ("linha", 0.15, 0.25, 0.15, -0.15),
+                ("linha", -0.15, -0.15, 0.15, -0.15), ("linha", -0.3, -0.35, 0.3, -0.35), ("linha", 0, -0.15, 0, -0.35)]
+    if simbolo == "protecao_descida":
+        # Círculo do cabo dentro do eletroduto (anel duplo).
+        return [("circulo", 0, 0, 0.4), ("circulo", 0, 0, 0.22), ("circulo", 0, 0, 0.06)]
     if simbolo == "conector_medicao":
         # Caixa com o condutor interrompido no conector desconectável.
         return _retangulo(-0.35, -0.35, 0.35, 0.35) + [

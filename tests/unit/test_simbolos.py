@@ -48,7 +48,9 @@ class TestCatalogo(unittest.TestCase):
 
     def test_componentes_do_spda(self):
         spda = [chave for chave, dados in simbolos.CATALOGO.items() if dados["categoria"] == simbolos.SPDA]
-        self.assertEqual(spda, ["captor_franklin", "terminal_aereo", "descida_spda", "conector_medicao"])
+        self.assertEqual(spda, ["captor_franklin", "terminal_aereo", "descida_spda", "conector_medicao",
+                                "conector_cruzamento", "suporte_cabo", "protecao_descida"])
+        self.assertEqual(simbolos.CATALOGO["bel"]["categoria"], simbolos.ATERRAMENTO)
         for chave in spda:
             self.assertTrue(simbolos.geometria(chave, 100))
         self.assertEqual(simbolos.CATALOGO["captor_franklin"]["caixa_mm"][2], 3000.0)  # mastro de 3 m

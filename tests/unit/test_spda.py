@@ -159,6 +159,41 @@ class TestComponentesDesenhados(unittest.TestCase):
         self.assertGreater(len(itens[1][1]), 1)  # anel: tracejada
 
 
+class TestElementosSoltos(unittest.TestCase):
+    def test_malha_explodida(self):
+        r = s.dimensionar(RETANGULO, 9000, 0, {"classe": "I"}, bep=(5000, -3000))  # malha de 5 m
+        self.assertEqual(r["cruzamentos"], 6)
+        soltos = s.elementos_soltos(r)
+        conta = {}
+        for simbolo, _, _, onde in soltos["simbolos"]:
+            conta[(simbolo, onde)] = conta.get((simbolo, onde), 0) + 1
+        self.assertEqual(conta[("conector_cruzamento", "cobertura")], r["cruzamentos"])
+        self.assertEqual(conta[("descida_spda", "cobertura")], len(r["descidas"]))
+        self.assertEqual(conta[("conector_medicao", "terreno")], len(r["descidas"]))
+        self.assertEqual(conta[("caixa_inspecao", "terreno")], len(r["hastes"]))
+        self.assertEqual(conta[("terminal_aereo", "cobertura")], len(r["minicaptores"]))
+        funcoes = [c[0] for c in soltos["condutores"]]
+        self.assertEqual(funcoes.count(s.EQUIPOTENCIALIZACAO), 1)
+        perimetro, anel = soltos["condutores"][0], [c for c in soltos["condutores"] if c[0] == s.ANEL and c[3]][0]
+        self.assertTrue(perimetro[3] and perimetro[0] == s.CAPTACAO and len(perimetro[2]) == 4)
+        self.assertEqual(anel[1], r["secoes"]["aterramento"])
+        # os mesmos metros de cabo do projeto gerado
+        captacao = sum(math.dist(a, b) for f, _, p, fechado, _ in soltos["condutores"] if f == s.CAPTACAO
+                       for a, b in zip(p, p[1:] + (p[:1] if fechado else [])))
+        self.assertAlmostEqual(captacao / 1000.0, r["captacao_m"])
+        enterrado = sum(math.dist(a, b) for f, _, p, fechado, _ in soltos["condutores"] if f == s.ANEL
+                        for a, b in zip(p, p[1:] + (p[:1] if fechado else [])))
+        self.assertAlmostEqual(enterrado / 1000.0, r["anel_m"], delta=0.01)
+
+    def test_captores_e_suportes_desenhados(self):
+        r = s.dimensionar(RETANGULO, 9000, 0, {"classe": "II", "metodo": s.CAPTORES})
+        soltos = s.elementos_soltos(r)
+        self.assertEqual(sum(1 for x in soltos["simbolos"] if x[0] == "captor_franklin"), len(r["captores"]))
+        self.assertEqual(s.pontos_de_cruzamento(r["captacao"]), [])
+        com = s.materiais_desenhados([(s.CAPTACAO, "Cobre", 35, 40.0)], {}, suportes_desenhados=True)
+        self.assertFalse(any("fixador" in i["item"].lower() for i in com))
+
+
 class TestMemorial(unittest.TestCase):
     def test_secao_do_spda(self):
         self.assertEqual(memorial._secao_spda({}), (None, [], []))

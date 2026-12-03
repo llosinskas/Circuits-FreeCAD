@@ -522,7 +522,10 @@ LARGURA_CONDUTOR = 2.5
 ESPECIFICACAO_DO_SIMBOLO = {
     "captor_franklin": f"mastro de {_br(ALTURA_CAPTOR_MM / 1000.0)} m",
     "terminal_aereo": f"{ALTURA_MINICAPTOR_MM:g} mm",
-    "descida_spda": f"proteção mecânica até {_br(PROTECAO_DESCIDA_MM / 1000.0, 1)} m do piso",
+    "descida_spda": "cabo da cobertura ao anel",
+    "conector_cruzamento": "cruzamento ou emenda da malha",
+    "suporte_cabo": "fixador do cabo",
+    "protecao_descida": f"PVC rígido, até {_br(PROTECAO_DESCIDA_MM / 1000.0, 1)} m do piso",
     "conector_medicao": "desconectável, na descida",
 }
 
@@ -561,7 +564,7 @@ def comprimento_da_descida(cota_cobertura, cota_terreno):
     return max(0.0, (cota_cobertura - cota_terreno + PROFUNDIDADE_ANEL_MM) / 1000.0)
 
 
-def materiais_desenhados(condutores, simbolos, descidas_m=()):
+def materiais_desenhados(condutores, simbolos, descidas_m=(), suportes_desenhados=False):
     """Materiais dos condutores marcados e dos símbolos de SPDA da planta (grupo ``GRUPO``).
 
     Args:
@@ -569,6 +572,8 @@ def materiais_desenhados(condutores, simbolos, descidas_m=()):
         simbolos: {símbolo: quantidade} dos pontos de SPDA (``core.simbolos``, categoria SPDA).
         descidas_m: comprimento [m] de cada descida desenhada como símbolo (``comprimento_da_descida``),
             somado ao cabo de descida de cobre 35 mm² (o padrão).
+        suportes_desenhados: há símbolos de suporte do cabo no pavimento; eles substituem os suportes e
+            fixadores contados a cada ``FIXADOR_A_CADA_MM``.
     """
     perda = f"inclui {PERDA_CABO:.0%} de perdas"
     metros, fixadores = {}, {}
@@ -587,7 +592,7 @@ def materiais_desenhados(condutores, simbolos, descidas_m=()):
     itens = [_item(nome, f"{secao}, {perda}", round(m * (1 + PERDA_CABO), 1), "m")
              for (nome, secao), m in sorted(metros.items()) if m > 0]
     itens += [_item(nome, f"a cada {FIXADOR_A_CADA_MM / 1000.0:g} m", math.ceil(m * 1000.0 / FIXADOR_A_CADA_MM - 1e-9))
-              for nome, m in sorted(fixadores.items()) if m > 0]
+              for nome, m in sorted(fixadores.items()) if m > 0 and not suportes_desenhados]
     nomes = {"captor_franklin": "Captor tipo Franklin com mastro", "terminal_aereo": "Terminal aéreo (minicaptor)",
              "descida_spda": "Descida do SPDA (proteção mecânica até 2,5 m)",
              "conector_medicao": "Conector de medição (desconectável) da descida"}
@@ -628,3 +633,57 @@ def _linha_com_padrao(x0, x1, y, padrao):
         x = fim + vazio * comprimento
         i += 1
     return linhas
+
+
+# --- SPDA gerado transformado em elementos soltos (Explodir SPDA) ----------------------------------------
+
+def pontos_de_cruzamento(captacao):
+    """Pontos onde dois condutores de captação se cruzam por dentro (o ``cruzamentos`` da malha)."""
+    pontos = []
+    for i, (ax1, ay1, ax2, ay2) in enumerate(captacao):
+        for bx1, by1, bx2, by2 in captacao[i + 1:]:
+            dax, day, dbx, dby = ax2 - ax1, ay2 - ay1, bx2 - bx1, by2 - by1
+            det = dax * dby - day * dbx
+            if abs(det) < 1e-9:
+                continue
+            t = ((bx1 - ax1) * dby - (by1 - ay1) * dbx) / det
+            u = ((bx1 - ax1) * day - (by1 - ay1) * dax) / det
+            if 1e-6 < t < 1 - 1e-6 and 1e-6 < u < 1 - 1e-6:
+                p = (round(ax1 + t * dax, 3), round(ay1 + t * day, 3))
+                if all(math.dist(p, q) > 1.0 for q in pontos):
+                    pontos.append(p)
+    return pontos
+
+
+def elementos_soltos(r):
+    """O SPDA de ``dimensionar`` como elementos soltos, para editar um a um.
+
+    Returns:
+        {'simbolos': [(símbolo de ``core.simbolos``, x, y, 'cobertura' ou 'terreno')],
+         'condutores': [(função de ``FUNCOES_CONDUTOR``, seção [mm²], pontos [(x, y)], fechado, onde)],
+         'material': material do condutor}.
+        Na cobertura: captores, terminais aéreos, conectores de cruzamento e descidas; o perímetro da
+        captação fechado e as outras retas (e as ligações dos captores). No terreno: conector de medição
+        e proteção em cada descida, haste e caixa de inspeção (sobre a haste), o anel fechado, a ligação
+        de cada descida ao anel e a do anel ao BEP.
+    """
+    s, contorno, n = r["secoes"], r["contorno"], len(r["contorno"])
+    simbolos = [("captor_franklin", x, y, "cobertura") for x, y in r["captores"]]
+    simbolos += [("terminal_aereo", x, y, "cobertura") for x, y in r["minicaptores"]]
+    simbolos += [("conector_cruzamento", x, y, "cobertura") for x, y in pontos_de_cruzamento(r["captacao"])]
+    for x, y in r["descidas"]:
+        simbolos += [("descida_spda", x, y, "cobertura"), ("conector_medicao", x, y, "terreno"),
+                     ("protecao_descida", x, y, "terreno")]
+    caixas = r["hastes"] or [mais_perto_na_borda(p, r["anel"]) for p in r["descidas"]]
+    simbolos += [("haste_aterramento", x, y, "terreno") for x, y in r["hastes"]]
+    simbolos += [("caixa_inspecao", x, y, "terreno") for x, y in caixas]
+    condutores = [(CAPTACAO, s["captacao"], [tuple(p) for p in contorno], True, "cobertura")]
+    condutores += [(CAPTACAO, s["captacao"], [(x1, y1), (x2, y2)], False, "cobertura")
+                   for x1, y1, x2, y2 in r["captacao"][n:]]
+    condutores.append((ANEL, s["aterramento"], [tuple(p) for p in r["anel"]], True, "terreno"))
+    for descida, caixa in zip(r["descidas"], caixas):
+        if math.dist(descida, caixa) > 1.0:
+            condutores.append((ANEL, s["aterramento"], [tuple(descida), tuple(caixa)], False, "terreno"))
+    condutores += [(EQUIPOTENCIALIZACAO, s["aterramento"], [(x1, y1), (x2, y2)], False, "terreno")
+                   for x1, y1, x2, y2 in r["ligacao_bep"]]
+    return {"simbolos": simbolos, "condutores": condutores, "material": r["dados"]["material"]}

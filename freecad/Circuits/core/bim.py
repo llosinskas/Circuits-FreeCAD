@@ -56,6 +56,10 @@ CLASSE_DO_SIMBOLO = {
     "terminal_aereo": ("Discrete Accessory", "USERDEFINED"),
     "descida_spda": ("Discrete Accessory", "USERDEFINED"),
     "conector_medicao": ("Discrete Accessory", "USERDEFINED"),
+    "conector_cruzamento": ("Discrete Accessory", "USERDEFINED"),
+    "suporte_cabo": ("Discrete Accessory", "USERDEFINED"),
+    "protecao_descida": ("Cable Carrier Segment", "CONDUITSEGMENT"),
+    "bel": ("Discrete Accessory", "USERDEFINED"),
 }
 CLASSE_PADRAO = ("Building Element Proxy", "USERDEFINED")
 

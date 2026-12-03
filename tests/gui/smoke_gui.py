@@ -392,6 +392,19 @@ def scenario(doc):
     result["steps"]["spda"] = [
         (o.Label, o.Descidas, o.Shape.isValid(), len([d for d in doc.Objects if getattr(d, "spda_planta_de", None) == o.Name]))
         for o in spda_servico.listar(doc)]
+    caixa_mensagem = locate("freecad.Circuits.qt:QtWidgets").QMessageBox
+    pergunta_original = caixa_mensagem.question
+    caixa_mensagem.question = staticmethod(lambda *a, **k: caixa_mensagem.Yes)
+    for o in spda_servico.listar(doc):  # o SPDA gerado vira elementos soltos (a pergunta responde Sim)
+        Gui.Selection.clearSelection()
+        Gui.Selection.addSelection(o)
+        run("ExplodirSPDA")
+    caixa_mensagem.question = pergunta_original
+    Gui.Selection.clearSelection()
+    result["steps"]["explodir_spda"] = [
+        len(spda_servico.listar(doc)), len(spda_servico.listar_condutores(doc)),
+        sorted({o.Simbolo for o in doc.Objects if getattr(o, "Simbolo", "") in
+                ("descida_spda", "conector_medicao", "protecao_descida", "terminal_aereo", "conector_cruzamento")})]
     condutor_dialogo = locate("freecad.Circuits.UI.dialogs.spda_dialog:CondutorSPDADialog")
     condutor_dialogo.exec_ = lambda self: 1
     anel_spda = Draft.make_wire([App.Vector(-2000, -2000, 0), App.Vector(8000, -2000, 0), App.Vector(8000, 9000, 0),

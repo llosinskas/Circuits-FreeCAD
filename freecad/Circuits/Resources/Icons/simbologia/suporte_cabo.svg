@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- Suporte do cabo: gerado por tools/gerar_icones_simbolos.py -->
+  <path d="M7.00 24.50L57.00 24.50M24.50 17.00L24.50 37.00M39.50 17.00L39.50 37.00M24.50 37.00L39.50 37.00M17.00 47.00L47.00 47.00M32.00 37.00L32.00 47.00" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#ffffff" stroke-width="7" stroke-opacity="0.85"/>
+  <path d="M7.00 24.50L57.00 24.50M24.50 17.00L24.50 37.00M39.50 17.00L39.50 37.00M24.50 37.00L39.50 37.00M17.00 47.00L47.00 47.00M32.00 37.00L32.00 47.00" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#b0561a" stroke-width="3"/>
+</svg>
