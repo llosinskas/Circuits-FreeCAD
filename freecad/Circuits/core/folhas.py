@@ -347,6 +347,30 @@ def _pontos_do_caminho(d):
     return pontos
 
 
+LARGURA_LETRA = 0.55  # largura média de uma letra em relação à altura da fonte
+
+
+def _caixa_do_texto(x, y, elemento, texto):
+    """Cantos aproximados do texto do ``Draft.get_svg`` (âncora na linha de base, Y do modelo para cima): o
+    TechDraw centra a vista pelo desenho com os textos inteiros, então os limites precisam deles também."""
+    tamanho = re.search(r'font-size="(' + _NUMERO + ')"', elemento)
+    altura = float(tamanho.group(1)) if tamanho else 0.0
+    largura = len(texto) * LARGURA_LETRA * altura
+    if not altura or not texto:
+        return [(x, y)]
+    if "text-anchor:middle" in elemento:
+        x0 = -largura / 2.0
+    elif "text-anchor:end" in elemento:
+        x0 = -largura
+    else:
+        x0 = 0.0
+    giro = re.search(r"rotate\(\s*(" + _NUMERO + ")", elemento)
+    angulo = math.radians(abs(float(giro.group(1)))) if giro else 0.0
+    cantos = [(x0, 0.0), (x0 + largura, 0.0), (x0 + largura, altura), (x0, altura)]
+    cos, sen = math.cos(angulo), math.sin(angulo)
+    return [(x + cx * cos - cy * sen, y + cx * sen + cy * cos) for cx, cy in cantos]
+
+
 def limites_do_svg(svg):
     """(xmin, ymin, xmax, ymax) do desenho, pelos caminhos, linhas, círculos e posições dos
     textos; None se não há nada.
@@ -369,36 +393,48 @@ def limites_do_svg(svg):
             raio = float(r.group(1)) if r else 0.0
             pontos += [(float(cx.group(1)) - raio, float(cy.group(1)) - raio),
                        (float(cx.group(1)) + raio, float(cy.group(1)) + raio)]
-    for elemento in re.findall(r"<text\b[^>]*>", svg):
+    for elemento, conteudo in re.findall(r"<text\b([^>]*)>(.*?)</text>", svg, flags=re.S):
         translado = re.search(r"translate\(\s*(" + _NUMERO + r")[\s,]+(" + _NUMERO + r")\s*\)", elemento)
         if translado:
-            pontos.append((float(translado.group(1)), float(translado.group(2))))
-            continue
-        x = re.search(r'\bx="(' + _NUMERO + ')"', elemento)
-        y = re.search(r'\by="(' + _NUMERO + ')"', elemento)
-        if x and y:
-            pontos.append((float(x.group(1)), float(y.group(1))))
+            x, y = float(translado.group(1)), float(translado.group(2))
+        else:
+            ex = re.search(r'\bx="(' + _NUMERO + ')"', elemento)
+            ey = re.search(r'\by="(' + _NUMERO + ')"', elemento)
+            if not (ex and ey):
+                continue
+            x, y = float(ex.group(1)), float(ey.group(1))
+        pontos += _caixa_do_texto(x, y, elemento, re.sub(r"<[^>]*>", "", conteudo).strip())
     if not pontos:
         return None
     xs, ys = [p[0] for p in pontos], [p[1] for p in pontos]
     return min(xs), min(ys), max(xs), max(ys)
 
 
-PX_POR_MM = 96.0 / 25.4  # o TechDraw lê o SVG do símbolo em px de 96 dpi
+PX_POR_MM = 96.0 / 25.4  # o TechDraw do FreeCAD 1.0 lê o SVG do símbolo em px de 96 dpi
+UNIDADES_POR_MM_11 = 10.0  # o do 1.1 lê na resolução interna dele, décimos de mm (conferido: 100 mm saíam 37,8)
+
+
+def unidades_por_mm(versao=("1", "0")):
+    """Unidades do SVG do símbolo por mm na folha, pela versão do FreeCAD (``App.Version()``)."""
+    try:
+        principal, secundaria = int(versao[0]), int(versao[1])
+    except (IndexError, TypeError, ValueError):
+        return PX_POR_MM
+    return UNIDADES_POR_MM_11 if (principal, secundaria) >= (1, 1) else PX_POR_MM
 
 
 CABECALHO_SVG = ('<svg\n\txmlns="http://www.w3.org/2000/svg" version="1.1"\n'
                  '\txmlns:freecad="http://www.freecadweb.org/wiki/index.php?title=Svg_Namespace">\n')
 
 
-def montar_simbolo(corpos):
+def montar_simbolo(corpos, unidades=PX_POR_MM):
     """SVG da vista de símbolo: o cabeçalho do DrawViewDraft e os corpos do ``Draft.get_svg``.
 
-    Os corpos estão em mm do modelo; o ``scale`` de ``PX_POR_MM`` faz a ``Scale`` da vista
-    ser a escala real (0,02 = 1:50). O TechDraw centra o desenho no X, Y da vista
-    (conferido no FreeCAD 1.0.2). O Qt lê só SVG Tiny: nada de ``clipPath`` aqui.
+    Os corpos estão em mm do modelo; o ``scale`` de ``unidades`` (``unidades_por_mm`` da versão) faz a
+    ``Scale`` da vista ser a escala real (0,02 = 1:50). O TechDraw centra o desenho no X, Y da vista
+    (conferido no FreeCAD 1.0.2 e 1.1.0). O Qt lê só SVG Tiny: nada de ``clipPath`` aqui.
     """
-    return CABECALHO_SVG + f'<g transform="scale({PX_POR_MM:.6f})">' + "".join(corpos) + "</g></svg>"
+    return CABECALHO_SVG + f'<g transform="scale({unidades:.6f})">' + "".join(corpos) + "</g></svg>"
 
 
 def centro(limites):

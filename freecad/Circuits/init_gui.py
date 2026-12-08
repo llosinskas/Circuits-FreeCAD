@@ -154,7 +154,8 @@ DOCUMENT_TOOLS = [
     "GenerateReport",
     "PintarSketches",
 ]
-SHEET_TOOLS = ["NovaFolha", "InserirNaFolha", "CorteNaFolha", "DetalheNaFolha", "OrganizarFolha", "AtualizarFolhas"]
+SHEET_TOOLS = ["FolhasDoProjeto", "Detalhamentos", "NovaFolha", "InserirNaFolha", "CorteNaFolha", "DetalheNaFolha",
+               "OrganizarFolha", "AtualizarFolhas"]
 MODEL_3D_TOOLS = ["Gerar3DCompleto", "Quadro3D", "Generate3DSwitches", "Generate3DConduits", "Gerar3D"]
 BIM_EXPORT_TOOLS = ["PropriedadesBIM", "ExportarIFC"]
 LIBRARY_TOOLS = ["InsertEquipaments", "InsertComponent", "CreateModel", "ListElements"]

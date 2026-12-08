@@ -354,7 +354,8 @@ O luminotécnico fica em **Iluminação ▾ > Luminotécnico** (com o retângulo
 2. **Documentos ▾ > Quantitativos:** grava a lista de materiais em CSV, XLSX e PDF, no total e por pavimento. **Planilha quantitativos** põe a mesma lista numa planilha dentro do projeto (pasta *Planilhas*); clique de novo para atualizar.
    - **Revisão de componentes:** cria a planilha com todos os componentes e a coluna *Verificação* (sem circuito, sem comando, fora de pavimento, símbolos sobrepostos...). Corrija nas colunas em amarelo e clique de novo: *Sim* leva as mudanças aos objetos.
 3. **Modelo 3D ▾ > Modelo 3D completo:** gera as caixas, os eletrodutos e as eletrocalhas em 3D (necessário para os cortes).
-4. **Folhas ▾ > Nova folha:** cria uma prancha (A0 a A4) com carimbo.
+4. **Folhas ▾ > Folhas do projeto:** monta de uma vez a planta de cada pavimento (com legenda e notas), os diagramas, os detalhes e o quantitativo, com carimbo e escala. Clique de novo depois de mudar o projeto. Para escolher os detalhes, use antes **Folhas ▾ > Detalhamentos**: ele lista os detalhes típicos que o projeto usa (alturas de montagem, eletrodutos embutidos, caixa de passagem, eletrocalha, quadros, aterramento, SPDA), desenha-os cotados ao lado da planta, grava a planilha *Detalhamentos* e monta as folhas de detalhes.
+   Para uma folha avulsa: **Folhas ▾ > Nova folha** cria uma prancha (A0 a A4) com carimbo.
 5. Selecione o que vai na prancha (o pavimento, o diagrama unifilar, a legenda, a planilha do quadro de cargas) e clique em **Folhas ▾ > Inserir na folha**. A escala é escolhida sozinha.
 6. **Folhas ▾ > Corte na folha** e **Detalhe na folha:** a partir de uma linha ou de um círculo desenhados na planta.
 7. **Folhas ▾ > Atualizar folhas** depois de qualquer mudança no projeto.

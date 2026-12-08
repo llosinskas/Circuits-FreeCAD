@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- Folhas do projeto: pilha de folhas com o carimbo -->
+  <rect x="14" y="4" width="46" height="34" fill="#ffffff" stroke="#9aa0a6" stroke-width="2.5"/>
+  <rect x="9" y="12" width="46" height="34" fill="#ffffff" stroke="#80868b" stroke-width="2.5"/>
+  <rect x="4" y="20" width="46" height="34" fill="#ffffff" stroke="#5f6368" stroke-width="3"/>
+  <rect x="30" y="44" width="18" height="8" fill="#c8d8f8" stroke="#5f6368" stroke-width="1.5"/>
+  <path d="M9 26H25V40H9ZM14 26V40M9 33H25" fill="none" stroke="#1a73e8" stroke-width="2"/>
+</svg>

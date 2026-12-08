@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- Detalhamentos: detalhe cotado (caixa na parede com a cota de altura) e a lista dos detalhes -->
+  <rect x="4" y="6" width="38" height="52" rx="2" fill="#ffffff" stroke="#5f6368" stroke-width="3"/>
+  <path d="M8 50H38M8 50l4 4M14 50l4 4M20 50l4 4M26 50l4 4M32 50l4 4" fill="none" stroke="#5f6368" stroke-width="2"/>
+  <rect x="24" y="22" width="9" height="12" fill="none" stroke="#1a73e8" stroke-width="2.5"/>
+  <path d="M14 50V28M11 28H17M11 50H17" fill="none" stroke="#d93025" stroke-width="2"/>
+  <rect x="44" y="10" width="17" height="44" rx="2" fill="#ffffff" stroke="#5f6368" stroke-width="2.5"/>
+  <path d="M47 18H58M47 26H58M47 34H58M47 42H58" stroke="#188038" stroke-width="2.5"/>
+</svg>

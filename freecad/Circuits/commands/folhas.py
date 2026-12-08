@@ -4,7 +4,8 @@ import FreeCADGui as Gui
 from freecad.Circuits.commands._base import avisar, concluido, documento_ou_aviso, padronizar, pedir_selecao, recursos
 from freecad.Circuits.core import folhas as regras
 from freecad.Circuits.qt import QtWidgets
-from freecad.Circuits.services import folhas
+from freecad.Circuits.services import detalhes, folhas, folhas_projeto
+from freecad.Circuits.UI.dialogs.detalhes_dialog import DetalhamentosDialog, FolhasProjetoDialog
 
 TITULO = "Folhas"
 
@@ -226,6 +227,86 @@ class AtualizarFolhas:
                         "lugar e a escala de cada vista (os cortes se atualizam sozinhos)")
 
 
+class Detalhamentos:
+    """Acha os detalhes típicos do projeto, desenha-os cotados, grava a planilha e monta as folhas de detalhes."""
+
+    TITULO = "Detalhamentos"
+
+    def Activated(self):
+        doc = documento_ou_aviso()
+        if not doc:
+            return
+        itens = detalhes.levantar(doc)
+        if not itens:
+            avisar(self.TITULO, "Nenhum detalhe a desenhar: insira pontos, eletrodutos, eletrocalhas, quadros com "
+                                "planilha, aterramento ou SPDA na planta.")
+            return
+        dialogo = DetalhamentosDialog(itens)
+        if not dialogo.exec_():
+            return
+        dados = dialogo.get_dados()
+        escolhidos = regras_numerar([i for i in itens if i["chave"] in dados["chaves"]])
+        if not escolhidos:
+            return
+        detalhes.desenhar(doc, escolhidos)
+        nomes_folhas = detalhes.montar_folhas(doc, escolhidos, dados["formato"]) if dados["folhas"] else []
+        folha_planilha = detalhes.gravar_planilha(doc, escolhidos)
+        desenhados = sum(1 for i in escolhidos if i["tipo"] != "existente")
+        texto = (f"{desenhados} detalhe(s) desenhado(s) à direita do projeto e "
+                 f"{len(escolhidos) - desenhados} puxado(s) dos outros botões, na planilha {folha_planilha.Label}.")
+        if nomes_folhas:
+            texto += f"\nFolhas: {', '.join(nomes_folhas)}."
+        texto += "\nClique de novo depois de mudar o projeto: os detalhes são refeitos onde você os deixou."
+        concluido(self.TITULO, texto, janela=True)
+
+    def GetResources(self):
+        return recursos("detalhamentos.svg", self.TITULO,
+                        "Acha os detalhes típicos que o projeto usa (alturas de montagem, eletrodutos embutidos, caixa "
+                        "de passagem, eletrocalha suspensa, vista frontal dos quadros, aterramento, BEP, captor, "
+                        "terminal aéreo e descida do SPDA), desenha-os cotados com as medidas do projeto, puxa os "
+                        "detalhes dos outros botões, grava a planilha Detalhamentos e monta as folhas de detalhes")
+
+
+def regras_numerar(itens):
+    from freecad.Circuits.core import detalhes as regras_detalhes
+    return regras_detalhes.numerar(itens)
+
+
+class FolhasDoProjeto:
+    """Monta o jogo de folhas do projeto: plantas, diagramas, detalhes e quantitativos."""
+
+    TITULO = "Folhas do projeto"
+
+    def Activated(self):
+        doc = documento_ou_aviso()
+        if not doc:
+            return
+        contagem = {"plantas": len(folhas_projeto.pavimentos_com_desenho(doc)),
+                    "diagramas": len(folhas_projeto.diagramas(doc))}
+        dialogo = FolhasProjetoDialog(contagem)
+        if not dialogo.exec_():
+            return
+        resumo = folhas_projeto.montar(doc, **dialogo.get_dados())
+        partes = [(nome, resumo[chave]) for nome, chave in (("Plantas", "plantas"), ("Diagramas", "diagramas"),
+                                                             ("Detalhes", "detalhes"),
+                                                             ("Quantitativos", "quantitativos")) if resumo[chave]]
+        if not partes:
+            avisar(self.TITULO, "Nada para pôr nas folhas: desenhe a planta (pontos, eletrodutos) ou gere os "
+                                "diagramas primeiro.")
+            return
+        texto = "\n".join(f"{nome}: {', '.join(lista)}" for nome, lista in partes)
+        concluido(self.TITULO, f"{texto}\nCada folha tem o carimbo do projeto e a escala que cabe no formato. "
+                               "Clique de novo para refazer depois de mudar o projeto.", janela=True)
+
+    def GetResources(self):
+        return recursos("folhas_projeto.svg", self.TITULO,
+                        "Monta num clique as folhas do projeto: a planta de cada pavimento com a legenda e as notas, "
+                        "os diagramas, os detalhamentos e o quantitativo, com o carimbo preenchido e a escala "
+                        "escolhida sozinha. Refaz as folhas da bancada; as feitas à mão não mudam")
+
+
+Gui.addCommand("FolhasDoProjeto", padronizar(FolhasDoProjeto()))
+Gui.addCommand("Detalhamentos", padronizar(Detalhamentos()))
 Gui.addCommand("NovaFolha", padronizar(NovaFolha()))
 Gui.addCommand("InserirNaFolha", padronizar(InserirNaFolha()))
 Gui.addCommand("CorteNaFolha", padronizar(CorteNaFolha()))

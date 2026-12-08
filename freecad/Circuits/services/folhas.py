@@ -283,10 +283,23 @@ def _get_svg():
     return getattr(Draft, "get_svg", None) or getattr(Draft, "getSVG")
 
 
-def svg_do_objeto(obj, fator):
-    """Corpo SVG do objeto visto de cima, em mm do modelo (``Draft.get_svg`` do TechDraw)."""
+def _tamanho_do_texto(obj, fator):
+    """``fontsize`` do ``Draft.get_svg`` para o texto sair com a altura que tem no modelo: ele escreve
+    font-size = fontsize / escala / 2 e ignora o ``FontSize`` do texto (sem isto, todo texto saía com 6 mm)."""
     try:
-        return _get_svg()(obj, scale=fator, linewidth=0.35, direction=App.Vector(0, 0, 1), techdraw=True) or ""
+        altura = obj.ViewObject.FontSize
+        altura = float(altura.Value) if hasattr(altura, "Value") else float(altura)
+    except Exception:
+        return 12
+    return 2.0 * altura * fator if altura > 0 else 12
+
+
+def svg_do_objeto(obj, fator):
+    """Corpo SVG do objeto visto de cima, em mm do modelo (``Draft.get_svg`` do TechDraw); os textos com a
+    altura que têm no modelo."""
+    try:
+        return _get_svg()(obj, scale=fator, linewidth=0.35, fontsize=_tamanho_do_texto(obj, fator),
+                          direction=App.Vector(0, 0, 1), techdraw=True) or ""
     except Exception as erro:
         App.Console.PrintWarning(f"{obj.Label} ficou fora da folha: {erro}\n")
         return ""
@@ -296,7 +309,7 @@ def conteudo(doc, info, fator):
     """(SVG completo, limites do desenho no modelo) da vista 2D descrita em ``info``."""
     objetos = objetos_2d([doc.getObject(n) for n in info["fontes"]])
     corpos = [svg_do_objeto(obj, fator) for obj in objetos]
-    return regras.montar_simbolo(corpos), regras.limites_do_svg("".join(corpos))
+    return regras.montar_simbolo(corpos, regras.unidades_por_mm(App.Version())), regras.limites_do_svg("".join(corpos))
 
 
 def _info(vista):
@@ -598,7 +611,8 @@ def organizar(doc, folha, escala=None):
         if tamanho_ is None:
             continue
         entradas.append({"nome": vista.Name, "largura": tamanho_[0], "altura": tamanho_[1],
-                         "tipo": info["tipo"], "titulo": vista.Label})
+                         "tipo": info["tipo"], "titulo": info.get("rotulo") or vista.Label,
+                         "escala": info.get("escala")})
         vistas.append((vista, info))
     resultado = regras.organizar(entradas, formato, escala)
     for (vista, info), arranjo in zip(vistas, resultado["vistas"]):
@@ -611,7 +625,7 @@ def organizar(doc, folha, escala=None):
             info.update(fator=arranjo["fator"])
             _gravar_info(vista, info)
         titulo = _titulo(doc, folha, vista)
-        titulo.Text = regras.titulo_da_vista(vista.Label, arranjo["escala"], info["tipo"])
+        titulo.Text = regras.titulo_da_vista(info.get("rotulo") or vista.Label, arranjo["escala"], info["tipo"])
         titulo.X, titulo.Y = arranjo["titulo_x"], arranjo["titulo_y"]
     escalas = {round(a["escala"]) for a, (_, info) in zip(resultado["vistas"], vistas) if info["tipo"] != "tabela"}
     if escalas:

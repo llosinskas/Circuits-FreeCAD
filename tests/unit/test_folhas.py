@@ -93,6 +93,22 @@ class TestSvg(unittest.TestCase):
     def test_caminho_relativo_e_horizontal_vertical(self):
         self.assertEqual(folhas.limites_do_svg('<path d="m 10,10 l 5,5 h 20 v -40 z"/>'), (10.0, -25.0, 35.0, 15.0))
 
+    def test_limites_contam_o_texto_inteiro(self):
+        texto = ('<g transform ="scale(1,-1)"><text font-size="100" style="text-anchor:start" '
+                 'transform="rotate(0.0,0,0) translate(1000.0,500.0) scale(1,-1)">\nABCDEFGHIJ</text></g>')
+        self.assertEqual(folhas.limites_do_svg(texto), (1000.0, 500.0, 1550.0, 600.0))  # 10 letras de 55
+        girado = texto.replace("rotate(0.0,0,0)", "rotate(90.0,0,0)")
+        xmin, ymin, xmax, ymax = folhas.limites_do_svg(girado)
+        self.assertAlmostEqual(ymax - ymin, 550.0)
+        self.assertAlmostEqual(xmax - xmin, 100.0)
+
+    def test_unidades_do_simbolo_pela_versao(self):
+        self.assertAlmostEqual(folhas.unidades_por_mm(["1", "0", "2"]), 96.0 / 25.4)
+        self.assertEqual(folhas.unidades_por_mm(["1", "1", "0"]), 10.0)
+        self.assertEqual(folhas.unidades_por_mm(["2", "0"]), 10.0)
+        self.assertAlmostEqual(folhas.unidades_por_mm([]), 96.0 / 25.4)
+        self.assertIn("scale(10.000000)", folhas.montar_simbolo(["<path/>"], 10.0))
+
     def test_simbolo_na_escala_real(self):
         svg = folhas.montar_simbolo(["<path d='M 0 0'/>"])
         self.assertTrue(svg.startswith(folhas.CABECALHO_SVG))

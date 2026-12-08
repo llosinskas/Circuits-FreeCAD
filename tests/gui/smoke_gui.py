@@ -501,6 +501,18 @@ def scenario(doc):
                     bool(str(planilha_r[0].getContents("A4"))) if planilha_r else False],
     }
 
+    locate("freecad.Circuits.UI.dialogs.detalhes_dialog:DetalhamentosDialog").exec_ = lambda self: 1
+    locate("freecad.Circuits.UI.dialogs.detalhes_dialog:FolhasProjetoDialog").exec_ = lambda self: 1
+    run("Detalhamentos")
+    run("FolhasDoProjeto")
+    run("FolhasDoProjeto")  # segunda vez: refaz as mesmas folhas
+    folhas_bancada = [o for o in doc.Objects if o.TypeId == "TechDraw::DrawPage"]
+    result["steps"]["detalhamentos"] = {
+        "detalhes": sorted(o.Label for o in doc.Objects if hasattr(o, "detalhe_tipico")),
+        "planilha": [o.Label for o in doc.Objects if hasattr(o, "detalhamentos_do_projeto")],
+        "folhas": sorted((f.Label, str(getattr(f, "conteudo_folha", "")), len(f.Views)) for f in folhas_bancada),
+    }
+
     run("Add_Node")  # sem seleção: não pode quebrar
     run("GetSpaces")
 
