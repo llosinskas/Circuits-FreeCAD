@@ -173,3 +173,41 @@ def como_tabela(linhas):
     return [list(COLUNAS)] + [
         [linha["grupo"], linha["item"], linha["especificacao"], linha["unidade"], linha["quantidade"]] for linha in linhas
     ]
+
+
+COLUNAS_PLANILHA = ["Item", "Especificação", "Unidade", "Quantidade"]
+
+
+def _blocos_dos_grupos(linhas):
+    blocos, grupo = [], None
+    for linha in linhas:
+        if linha["grupo"] != grupo:
+            grupo = linha["grupo"]
+            blocos.append(("grupo", [grupo]))
+        blocos.append(("item", [linha["item"], linha["especificacao"], linha["unidade"], linha["quantidade"]]))
+    return blocos
+
+
+def blocos_da_planilha(linhas, por_pavimento=()):
+    """Conteúdo da planilha de quantitativos do FreeCAD, de cima para baixo: [(tipo, valores)].
+
+    Tipos: ``secao`` (Quantitativo total, Por pavimento), ``pavimento``, ``cabecalho`` (``COLUNAS_PLANILHA``),
+    ``grupo`` (o grupo dos itens de baixo), ``item`` [item, especificação, unidade, quantidade] e ``vazio``.
+    """
+    blocos = [("secao", ["Quantitativo total"]), ("cabecalho", list(COLUNAS_PLANILHA))]
+    blocos += _blocos_dos_grupos(linhas)
+    if por_pavimento:
+        blocos += [("vazio", []), ("secao", ["Por pavimento"])]
+        for pavimento, itens in por_pavimento:
+            if not itens:
+                continue
+            blocos += [("pavimento", [pavimento or SEM_PAVIMENTO]), ("cabecalho", list(COLUNAS_PLANILHA))]
+            blocos += _blocos_dos_grupos(itens)
+    return blocos
+
+
+def quantidade_em_texto(unidade, quantidade):
+    """'12' para unidades contadas, '12.50' para metros e outras medidas (ponto decimal, como a planilha lê)."""
+    if unidade in ("un", "pç", "cj") or float(quantidade).is_integer():
+        return f"{float(quantidade):.0f}"
+    return f"{float(quantidade):.2f}"

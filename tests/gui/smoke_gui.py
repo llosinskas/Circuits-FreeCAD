@@ -489,6 +489,18 @@ def scenario(doc):
     generator.generate()
     result["steps"]["pdf_gerado"] = os.path.getsize(pdf_path) > 0
 
+    run("PlanilhaQuantitativos")
+    run("PlanilhaQuantitativos")  # segunda vez: a mesma planilha, refeita
+    run("RevisaoComponentes")
+    run("RevisaoComponentes")  # sem edições: só relê
+    planilha_q = [o for o in doc.Objects if hasattr(o, "quantitativos_do_projeto")]
+    planilha_r = [o for o in doc.Objects if hasattr(o, "revisao_componentes")]
+    result["steps"]["planilhas_projeto"] = {
+        "quantitativos": [len(planilha_q), str(planilha_q[0].getContents("A6")) if planilha_q else ""],
+        "revisao": [len(planilha_r), str(planilha_r[0].getContents("A3")) if planilha_r else "",
+                    bool(str(planilha_r[0].getContents("A4"))) if planilha_r else False],
+    }
+
     run("Add_Node")  # sem seleção: não pode quebrar
     run("GetSpaces")
 

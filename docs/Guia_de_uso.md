@@ -351,7 +351,8 @@ O luminotécnico fica em **Iluminação ▾ > Luminotécnico** (com o retângulo
 ## 11. Documentos e folhas finais
 
 1. **Documentos ▾ > Legenda** e **Notas:** desenham a legenda dos símbolos usados e as notas numeradas.
-2. **Documentos ▾ > Quantitativos:** grava a lista de materiais em CSV, XLSX e PDF, no total e por pavimento.
+2. **Documentos ▾ > Quantitativos:** grava a lista de materiais em CSV, XLSX e PDF, no total e por pavimento. **Planilha quantitativos** põe a mesma lista numa planilha dentro do projeto (pasta *Planilhas*); clique de novo para atualizar.
+   - **Revisão de componentes:** cria a planilha com todos os componentes e a coluna *Verificação* (sem circuito, sem comando, fora de pavimento, símbolos sobrepostos...). Corrija nas colunas em amarelo e clique de novo: *Sim* leva as mudanças aos objetos.
 3. **Modelo 3D ▾ > Modelo 3D completo:** gera as caixas, os eletrodutos e as eletrocalhas em 3D (necessário para os cortes).
 4. **Folhas ▾ > Nova folha:** cria uma prancha (A0 a A4) com carimbo.
 5. Selecione o que vai na prancha (o pavimento, o diagrama unifilar, a legenda, a planilha do quadro de cargas) e clique em **Folhas ▾ > Inserir na folha**. A escala é escolhida sozinha.

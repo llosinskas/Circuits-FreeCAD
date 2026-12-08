@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- Revisão de componentes: tabela com uma linha em amarelo (editável) e o visto da revisão -->
+  <rect x="6" y="8" width="44" height="46" rx="3" fill="#ffffff" stroke="#5f6368" stroke-width="3"/>
+  <path d="M6 18H50M6 28H50M6 38H50M6 48H50M20 8V54" fill="none" stroke="#5f6368" stroke-width="2"/>
+  <rect x="21" y="29" width="28" height="8" fill="#fbe38a"/>
+  <rect x="7" y="9" width="42" height="8" fill="#c8d8f8"/>
+  <circle cx="48" cy="46" r="12" fill="#ffffff" stroke="#188038" stroke-width="3"/>
+  <path d="M42 46L46.5 50.5L54 42" fill="none" stroke="#188038" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

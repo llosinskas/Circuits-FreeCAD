@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- Planilha quantitativos: tabela com a coluna das quantidades e o sinal de soma -->
+  <rect x="6" y="8" width="44" height="46" rx="3" fill="#ffffff" stroke="#5f6368" stroke-width="3"/>
+  <path d="M6 18H50M6 28H50M6 38H50M6 48H50M36 8V54" fill="none" stroke="#5f6368" stroke-width="2"/>
+  <rect x="7" y="9" width="42" height="8" fill="#c8d8f8"/>
+  <rect x="37" y="19" width="12" height="34" fill="#d7efdc"/>
+  <circle cx="49" cy="47" r="12" fill="#1a73e8"/>
+  <path d="M54 40H44L49.5 47L44 54H54" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

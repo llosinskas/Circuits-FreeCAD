@@ -102,6 +102,13 @@ def listar_quadros(doc):
     return [obj for obj in doc.Objects if hasattr(obj, "quadro")]
 
 
+def limpar_planilha(planilha):
+    """Apaga o conteúdo e o formato de todas as células usadas, mantendo as propriedades da planilha
+    (o ``clearAll`` do FreeCAD apaga também as propriedades acrescentadas, como as marcas da bancada)."""
+    for celula in list(planilha.getUsedCells()):
+        planilha.clear(celula)
+
+
 def ultima_linha(planilha):
     return layout.ultima_linha(planilha.getUsedCells())
 

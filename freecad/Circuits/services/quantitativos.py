@@ -10,6 +10,7 @@ from freecad.Circuits.core import spda as regras_spda
 from freecad.Circuits.core.simbolos import ATERRAMENTO, CATALOGO, COMANDO, PASSAGEM, QUADRO, SPDA
 from freecad.Circuits.services import (bandejas, centro_medicao, eletrodutos_planta, pavimentos, planilhas, rede,
                                        verticais)
+from freecad.Circuits.services.planilhas import limpar_planilha
 from freecad.Circuits.services.tomadas import listar_tomadas
 
 EXTENSOES = (".csv", ".xlsx", ".pdf")
@@ -468,3 +469,80 @@ def exportar(doc, caminho_base, linhas=None, fiacao=None, por_pavimento=None):
     except RuntimeError as erro:
         avisos.append(str(erro))
     return gravados, avisos
+
+
+# --- planilha de quantitativos dentro do FreeCAD ------------------------------------------------------------
+
+MARCA_PLANILHA = "quantitativos_do_projeto"
+NOME_PLANILHA = "Quantitativos"
+COR_SECAO = (0.75, 0.85, 1.0)
+COR_GRUPO = (0.92, 0.92, 0.92)
+COR_CABECALHO = (0.85, 0.9, 1.0)
+
+
+def planilha(doc):
+    return next((o for o in doc.Objects if hasattr(o, MARCA_PLANILHA)), None)
+
+
+def gravar_planilha(doc, linhas=None, fiacao=None):
+    """Recria o conteúdo da planilha *Quantitativos* do documento (a mesma, se já existe): o total por grupo
+    e o de cada pavimento (``core.quantitativos.blocos_da_planilha``), lidos agora do projeto.
+
+    Returns:
+        (planilha, linhas do total).
+    """
+    if linhas is None or fiacao is None:
+        linhas, fiacao = levantar(doc)
+    por_pavimento = levantar_por_pavimento(doc, fiacao)
+    folha = planilha(doc)
+    if folha is None:
+        folha = doc.addObject("Spreadsheet::Sheet", NOME_PLANILHA)
+        folha.addProperty("App::PropertyString", MARCA_PLANILHA, "Quantitativos", "Quantitativo de materiais do projeto")
+        setattr(folha, MARCA_PLANILHA, "materiais")
+        folha.Label = "Quantitativos"
+    limpar_planilha(folha)
+    folha.set("A1", f"'Quantitativo de materiais - {doc.Label}")
+    folha.set("A2", f"'Lido do projeto em {datetime.datetime.now():%d/%m/%Y %H:%M}. Clique de novo em Planilha "
+                    "quantitativos para atualizar; as edições aqui não voltam ao projeto.")
+    folha.setStyle("A1:A1", "bold")
+    for faixa in ("A1:D1", "A2:D2"):
+        try:
+            folha.mergeCells(faixa)
+        except Exception:
+            pass  # já juntas na geração anterior
+    linha = 4
+    for tipo, valores in regras.blocos_da_planilha(linhas, por_pavimento):
+        if tipo == "vazio":
+            linha += 1
+            continue
+        if tipo == "item":
+            item, especificacao, unidade, quantidade = valores
+            folha.set(f"A{linha}", f"'{item}")
+            if especificacao:
+                folha.set(f"B{linha}", f"'{especificacao}")
+            folha.set(f"C{linha}", f"'{unidade}")
+            folha.set(f"D{linha}", regras.quantidade_em_texto(unidade, quantidade))
+        else:
+            for coluna, valor in zip("ABCD", valores):
+                folha.set(f"{coluna}{linha}", f"'{valor}")
+            folha.setStyle(f"A{linha}:D{linha}", "bold")
+            cor = {"secao": COR_SECAO, "pavimento": COR_SECAO, "grupo": COR_GRUPO, "cabecalho": COR_CABECALHO}[tipo]
+            folha.setBackground(f"A{linha}:D{linha}", cor)
+        linha += 1
+    folha.setColumnWidth("A", 330)
+    folha.setColumnWidth("B", 330)
+    folha.setColumnWidth("C", 70)
+    folha.setColumnWidth("D", 100)
+    doc.recompute()
+    _na_pasta_planilhas(doc)
+    return folha, linhas
+
+
+def _na_pasta_planilhas(doc):
+    """Leva a planilha nova para a pasta *Planilhas* (a arrumação automática só roda depois de 1,5 s)."""
+    from freecad.Circuits.services import estrutura
+    try:
+        if estrutura.ativa(doc):
+            estrutura.organizar(doc)
+    except Exception:
+        pass

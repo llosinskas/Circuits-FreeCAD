@@ -477,6 +477,20 @@ Para imprimir ou exportar em PDF, use os botões do próprio TechDraw com a folh
 - `Quantitativo_<projeto>.pdf`, com as mesmas tabelas, uma por pavimento, e os avisos;
 - `_pavimentos.csv`, `_verticais.csv` e `_circuitos.csv`, com as tabelas auxiliares.
 
+**Documentos > Planilha quantitativos** faz o mesmo levantamento dentro do projeto: cria (ou atualiza) a planilha *Quantitativos* na pasta *Planilhas*, com o total por grupo e, embaixo, o de cada pavimento. Clique de novo depois de mudar o projeto; o que for editado nela não volta ao desenho.
+
+### Revisão de componentes
+
+**Documentos > Revisão de componentes** cria (ou atualiza) a planilha *Revisão de componentes*, na pasta *Planilhas*, com uma linha por componente do projeto: pontos, quadros, interruptores, eletrodutos, eletrocalhas, condutores do SPDA e do aterramento, colunas de medição, prumadas, subidas, SPDA e equipamentos da biblioteca. Cada linha traz o objeto, o pavimento, o grupo, o tipo, a descrição, o quadro, o circuito, o comando, a potência, a tensão, a ligação, a altura, o comprimento, a posição e a **Verificação**, em vermelho quando há algo a conferir:
+
+- carga sem circuito ou com potência zero;
+- luz sem comando, interruptor sem comando, comando sem luz ou sem interruptor no pavimento;
+- quadro sem planilha;
+- componente fora de um pavimento;
+- dois símbolos no mesmo ponto.
+
+As colunas em amarelo são editáveis (descrição, quadro, circuito, comando, potência, tensão, ligação e altura dos pontos; circuito, comando e altura dos interruptores). Edite-as e clique de novo no botão: ele mostra as alterações e pergunta. *Sim* grava nos objetos (e atualiza a identificação dos pontos); *Não* descarta as edições e relê o projeto. Um valor que não serve (texto na potência, tensão fora da lista) é apontado e nada é gravado. Tudo é um passo só do Desfazer.
+
 O quantitativo por pavimento soma em cada um os pontos, caixas, eletrodutos, verticais, fios, aterramento e os componentes dos quadros que estão nele; o que está fora de um pavimento aparece como *Sem pavimento*.
 
 | Grupo | Como é contado |
