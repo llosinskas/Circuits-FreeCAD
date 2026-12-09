@@ -66,12 +66,18 @@ def folha_ativa(doc, selecao=()):
     return folhas[-1] if folhas else None
 
 
-def caminho_modelo(formato):
-    """Grava (se mudou) e devolve o modelo SVG do formato na pasta de dados do usuário."""
+def caminho_modelo(formato, cores=None):
+    """Grava (se mudou) e devolve o modelo SVG do formato na pasta de dados do usuário.
+
+    ``cores`` (disciplina, fase) da faixa de destaque; cada combinação é um arquivo
+    (``Circuits_A1.svg`` com as do padrão, ``Circuits_A1_1565C0_B71C1C.svg`` com outras)."""
     pasta = os.path.join(App.getUserAppDataDir(), "Circuits", "Folhas")
     os.makedirs(pasta, exist_ok=True)
-    caminho = os.path.join(pasta, f"Circuits_{formato}.svg")
-    conteudo = regras.modelo_svg(formato)
+    padrao = regras.cores_do_destaque({"Disciplina": regras.disciplina(""), "Fase": regras.fase("")})
+    cores = tuple(cores) if cores else padrao
+    sufixo = "" if cores == padrao else "_" + "_".join(c.lstrip("#").upper() for c in cores)
+    caminho = os.path.join(pasta, f"Circuits_{formato}{sufixo}.svg")
+    conteudo = regras.modelo_svg(formato, cores)
     try:
         with open(caminho, encoding="utf-8") as arquivo:
             igual = arquivo.read() == conteudo
@@ -115,19 +121,75 @@ def valores_iniciais(doc, titulo):
 ATUALIZANDO_CARIMBOS = False  # o observador ignora as mudanças feitas por ``atualizar_carimbos``
 
 
-def _garantir_propriedades(folha):
-    """Propriedades do carimbo próprias da folha (título, data, revisão), grupo "Carimbo".
+MARCA_CORES = "cores_do_carimbo"  # no modelo da folha: as cores da faixa de destaque desenhadas nele
+DICAS_DA_FOLHA = {
+    "CarimboTitulo": "Conteúdo da folha no carimbo",
+    "CarimboData": "Data no carimbo",
+    "CarimboRevisao": "Revisão no carimbo",
+    "CarimboDisciplina": "Disciplina só desta folha (fundo colorido no carimbo); em branco, a do projeto",
+    "CarimboFase": "Fase do projeto só desta folha (Pré-projeto, Para execução, As built...); "
+                   "em branco, a do projeto",
+}
 
-    Nas folhas antigas, nascem com o que estava escrito no carimbo.
+
+def _propriedades_da_folha(folha):
+    """{propriedade: texto} das fontes do carimbo guardadas na folha."""
+    nomes = list(regras.CARIMBO_DA_FOLHA.values()) + [prop for _, prop in regras.CARIMBO_DESTAQUE.values()]
+    return {prop: getattr(folha, prop, "") for prop in nomes}
+
+
+def _garantir_propriedades(folha):
+    """Propriedades do carimbo próprias da folha (título, data, revisão, disciplina e fase), grupo "Carimbo".
+
+    Nas folhas antigas, título, data e revisão nascem com o que estava escrito no carimbo;
+    disciplina e fase, em branco (valem as do projeto).
     """
     textos = textos_do_carimbo(folha)
     for campo, prop in regras.CARIMBO_DA_FOLHA.items():
         if hasattr(folha, prop):
             continue
-        dicas = {"CarimboTitulo": "Conteúdo da folha no carimbo", "CarimboData": "Data no carimbo",
-                 "CarimboRevisao": "Revisão no carimbo"}
-        folha.addProperty("App::PropertyString", prop, "Carimbo", dicas[prop])
+        folha.addProperty("App::PropertyString", prop, "Carimbo", DICAS_DA_FOLHA[prop])
         setattr(folha, prop, textos.get(campo, ""))
+    for _, prop in regras.CARIMBO_DESTAQUE.values():
+        if not hasattr(folha, prop):
+            folha.addProperty("App::PropertyString", prop, "Carimbo", DICAS_DA_FOLHA[prop])
+
+
+def _cores_do_modelo(modelo):
+    return str(getattr(modelo, MARCA_CORES, "") or "")
+
+
+def _marcar_cores(modelo, marca):
+    if not hasattr(modelo, MARCA_CORES):
+        modelo.addProperty("App::PropertyString", MARCA_CORES, "Circuits", "Cores da faixa de destaque do carimbo")
+        try:
+            modelo.setEditorMode(MARCA_CORES, 2)
+        except Exception:
+            pass
+    setattr(modelo, MARCA_CORES, marca)
+
+
+def _aplicar_cores(folha, cores):
+    """Troca o modelo SVG da folha pelo das cores da faixa de destaque, se for outro, mantendo os
+    textos do carimbo (o TechDraw volta os campos ao modelo quando o arquivo muda).
+
+    Returns: True se trocou.
+    """
+    modelo = getattr(folha, "Template", None)
+    formato = getattr(folha, MARCA_FOLHA, "")
+    if modelo is None or formato not in regras.FORMATOS:
+        return False
+    marca = "|".join(cores)
+    if _cores_do_modelo(modelo) == marca:
+        return False
+    textos = textos_do_carimbo(folha)
+    modelo.Template = caminho_modelo(formato, cores)
+    _marcar_cores(modelo, marca)
+    novos = textos_do_carimbo(folha)
+    if novos:
+        novos.update({chave: valor for chave, valor in textos.items() if chave in novos})
+        modelo.EditableTexts = novos
+    return True
 
 
 def _levar_carimbos_antigos_ao_projeto(doc, folhas):
@@ -154,6 +216,8 @@ def atualizar_carimbos(doc, folhas=None):
       (``core.folhas.CARIMBO_DO_PROJETO``); o projeto em branco é o nome do documento;
     - conteúdo, data e revisão: das propriedades ``CarimboTitulo``, ``CarimboData`` e
       ``CarimboRevisao`` de cada folha;
+    - disciplina e fase, na faixa de fundo colorido: ``CarimboDisciplina`` e ``CarimboFase`` da folha,
+      ou os parâmetros ``disciplina`` e ``fase``; quando a cor muda, o modelo SVG da folha é trocado;
     - folha: 01/03, 02/03... na ordem de criação; a escala continua com ``organizar``.
 
     Só grava o que mudou. Returns: quantas folhas mudaram.
@@ -173,12 +237,14 @@ def atualizar_carimbos(doc, folhas=None):
         for numero, folha in enumerate(todas, start=1):
             if folhas is not None and folha not in folhas:
                 continue
-            dados = {prop: getattr(folha, prop, "") for prop in regras.CARIMBO_DA_FOLHA.values()}
+            dados = _propriedades_da_folha(folha)
+            trocou = _aplicar_cores(folha, regras.cores_do_destaque(regras.destaque_da_folha(parametros, dados)))
             valores = regras.valores_do_carimbo(parametros, doc.Label, dados, numero, len(todas))
             textos = textos_do_carimbo(folha)
             if textos and any(textos.get(campo) != valor for campo, valor in valores.items() if campo in textos):
                 preencher(folha, valores)
-                mudaram += 1
+                trocou = True
+            mudaram += trocou
         return mudaram
     finally:
         ATUALIZANDO_CARIMBOS = False
@@ -197,9 +263,9 @@ def sincronizar_do_carimbo(doc, folha):
         return {}, {}
     _garantir_propriedades(folha)
     numero = todas.index(folha) + 1
-    dados = {prop: getattr(folha, prop, "") for prop in regras.CARIMBO_DA_FOLHA.values()}
+    dados = _propriedades_da_folha(folha)
     calculados = regras.valores_do_carimbo(servico_parametros.textos(doc), doc.Label, dados, numero, len(todas))
-    no_projeto, na_folha = regras.mudancas_no_carimbo(textos_do_carimbo(folha), calculados, doc.Label)
+    no_projeto, na_folha = regras.mudancas_no_carimbo(textos_do_carimbo(folha), calculados, doc.Label, dados)
     ATUALIZANDO_CARIMBOS = True
     try:
         if no_projeto:
@@ -224,9 +290,12 @@ def nova_folha(doc, formato=regras.FORMATO_PADRAO, titulo="Planta baixa"):
     except ImportError:
         pass
     valores = valores_iniciais(doc, titulo)  # antes de criar: copia da última folha, não desta
+    destaque = regras.destaque_da_folha(servico_parametros.textos(doc), {})
+    cores = regras.cores_do_destaque(destaque)
     folha = doc.addObject("TechDraw::DrawPage", "Folha")
     modelo = doc.addObject("TechDraw::DrawSVGTemplate", "Carimbo")
-    modelo.Template = caminho_modelo(formato)
+    modelo.Template = caminho_modelo(formato, cores)
+    _marcar_cores(modelo, "|".join(cores))
     folha.Template = modelo
     folha.addProperty("App::PropertyString", MARCA_FOLHA, "Circuits", "Formato da folha da bancada")
     setattr(folha, MARCA_FOLHA, formato)

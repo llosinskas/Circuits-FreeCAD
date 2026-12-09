@@ -11,6 +11,7 @@ as do SVG do modelo têm o Y para baixo. Escala ``n`` quer dizer 1:n.
 """
 import math
 import re
+import unicodedata
 from xml.sax.saxutils import escape
 
 FORMATOS = {"A0": (1189.0, 841.0), "A1": (841.0, 594.0), "A2": (594.0, 420.0), "A3": (420.0, 297.0),
@@ -18,7 +19,7 @@ FORMATOS = {"A0": (1189.0, 841.0), "A1": (841.0, 594.0), "A2": (594.0, 420.0), "
 FORMATO_PADRAO = "A1"
 MARGEM_ESQUERDA = 25.0
 CARIMBO_LARGURA = 180.0
-CARIMBO_ALTURA = 56.0
+CARIMBO_ALTURA = 70.0  # cinco linhas de 14 mm: a faixa de destaque e as quatro do carimbo
 FOLGA = 5.0  # da margem até a primeira vista e entre o carimbo e as vistas
 ESPACO_ENTRE_VISTAS = 10.0
 ALTURA_TITULO = 18.0  # título da vista (nome e escala, duas linhas de 3,5 mm do TechDraw), embaixo dela
@@ -27,20 +28,24 @@ LARGURA_LETRA_TITULO = 2.6  # mm por letra do título, para a vista não ficar m
 ESCALAS = (1, 2, 5, 10, 20, 25, 50, 75, 100, 125, 200, 250, 500, 1000)
 AMPLIACAO_DETALHE = 2.0  # o detalhe sai em pelo menos o dobro da escala da folha
 
-# (chave, rótulo, x, largura, linha) — linhas de 14 mm de cima para baixo, x a partir da esquerda do carimbo
+# (chave, rótulo, x, largura, linha) — linhas de 14 mm de cima para baixo, x a partir da esquerda do carimbo;
+# a linha 0 é a faixa de destaque (disciplina e fase, com fundo colorido)
 CAMPOS_CARIMBO = (
-    ("Projeto", "PROJETO", 0, 180, 0),
-    ("Titulo", "CONTEÚDO DA FOLHA", 0, 180, 1),
-    ("Obra", "OBRA / ENDEREÇO", 0, 80, 2),
-    ("Cliente", "CLIENTE", 80, 60, 2),
-    ("Desenho", "DESENHO", 140, 40, 2),
-    ("Responsavel", "RESPONSÁVEL TÉCNICO", 0, 70, 3),
-    ("Registro", "CREA / CFT", 70, 30, 3),
-    ("Data", "DATA", 100, 25, 3),
-    ("Escala", "ESCALA", 125, 25, 3),
-    ("Folha", "FOLHA", 150, 15, 3),
-    ("Revisao", "REV.", 165, 15, 3),
+    ("Disciplina", "DISCIPLINA", 0, 105, 0),
+    ("Fase", "FASE DO PROJETO", 105, 75, 0),
+    ("Projeto", "PROJETO", 0, 180, 1),
+    ("Titulo", "CONTEÚDO DA FOLHA", 0, 180, 2),
+    ("Obra", "OBRA / ENDEREÇO", 0, 80, 3),
+    ("Cliente", "CLIENTE", 80, 60, 3),
+    ("Desenho", "DESENHO", 140, 40, 3),
+    ("Responsavel", "RESPONSÁVEL TÉCNICO", 0, 70, 4),
+    ("Registro", "CREA / CFT", 70, 30, 4),
+    ("Data", "DATA", 100, 25, 4),
+    ("Escala", "ESCALA", 125, 25, 4),
+    ("Folha", "FOLHA", 150, 15, 4),
+    ("Revisao", "REV.", 165, 15, 4),
 )
+LINHAS_CARIMBO = 5
 ALTURA_LINHA_CARIMBO = 14.0
 
 
@@ -92,13 +97,105 @@ CARIMBO_DO_PROJETO = {"Projeto": "projeto", "Obra": "obra", "Cliente": "cliente"
 CARIMBO_DA_FOLHA = {"Titulo": "CarimboTitulo", "Data": "CarimboData", "Revisao": "CarimboRevisao"}
 
 
+# Faixa de destaque do carimbo: disciplina e fase com fundo colorido.
+# disciplina -> (cor de fundo, outros nomes aceitos, sem acento e minúsculos)
+DISCIPLINAS = {
+    "Elétrico": ("#F5C400", ("eletrica", "eletrico", "instalacoes eletricas", "eletricidade")),
+    "Hidráulico": ("#1565C0", ("hidraulica", "hidraulico", "agua fria", "agua quente", "hidrossanitario")),
+    "Sanitário": ("#6D4C41", ("sanitaria", "sanitario", "esgoto")),
+    "Águas pluviais": ("#0097A7", ("pluvial", "pluviais", "drenagem")),
+    "Arquitetônico": ("#616161", ("arquitetura", "arquitetonico")),
+    "Estrutural": ("#8D3B24", ("estrutura", "estrutural", "fundacoes")),
+    "Climatização": ("#00897B", ("ar condicionado", "climatizacao", "hvac", "ventilacao")),
+    "Incêndio": ("#C62828", ("incendio", "combate a incendio", "ppci", "prevencao")),
+    "Gás": ("#EF6C00", ("gas", "glp", "gn")),
+    "Telecomunicações": ("#6A1B9A", ("telecom", "telecomunicacoes", "cabeamento", "dados", "telefonia")),
+    "SPDA": ("#A0522D", ("spda", "para-raios", "pararaios", "aterramento")),
+    "Paisagismo": ("#2E7D32", ("paisagismo", "jardim")),
+}
+# fase -> (cor de fundo, outros nomes aceitos), na ordem em que o projeto anda
+FASES = {
+    "Estudo preliminar": ("#B0BEC5", ("estudo", "estudo preliminar", "ep")),
+    "Pré-projeto": ("#9FA8DA", ("pre projeto", "preprojeto", "pre-projeto")),
+    "Anteprojeto": ("#64B5F6", ("anteprojeto", "ante projeto", "ap")),
+    "Para aprovação": ("#BA68C8", ("aprovacao", "para aprovacao", "projeto legal", "legal")),
+    "Projeto básico": ("#4DB6AC", ("basico", "projeto basico", "pb")),
+    "Projeto executivo": ("#43A047", ("executivo", "projeto executivo", "pe")),
+    "Para execução": ("#1B5E20", ("execucao", "para execucao", "em execucao", "liberado para execucao",
+                                  "liberado para obra", "para obra")),
+    "As built": ("#B71C1C", ("as built", "asbuilt", "as-built", "como construido")),
+}
+DISCIPLINA_PADRAO = "Elétrico"
+FASE_PADRAO = "Projeto executivo"
+COR_OUTRA_DISCIPLINA = "#455A64"  # disciplina escrita à mão, fora da lista
+COR_OUTRA_FASE = "#78909C"
+# campo da faixa -> (chave de ``core.parametros.CAMPOS``, propriedade da folha que a troca só nela)
+CARIMBO_DESTAQUE = {"Disciplina": ("disciplina", "CarimboDisciplina"), "Fase": ("fase", "CarimboFase")}
+
+
+def _simplificar(texto):
+    sem_acento = unicodedata.normalize("NFKD", str(texto)).encode("ascii", "ignore").decode()
+    return " ".join(re.sub(r"[^a-z0-9]+", " ", sem_acento.lower()).split())
+
+
+def _no_catalogo(texto, catalogo):
+    """Nome do catálogo que corresponde ao texto (sem acento nem maiúsculas, ou um dos outros nomes)."""
+    procurado = _simplificar(texto)
+    if not procurado:
+        return None
+    for nome, (_, outros) in catalogo.items():
+        if procurado == _simplificar(nome) or procurado in {_simplificar(o) for o in outros}:
+            return nome
+    return None
+
+
+def disciplina(texto):
+    """(nome, cor) da disciplina: o do catálogo, ou o texto como está com ``COR_OUTRA_DISCIPLINA``;
+    em branco, ``DISCIPLINA_PADRAO``."""
+    texto = str(texto or "").strip() or DISCIPLINA_PADRAO
+    nome = _no_catalogo(texto, DISCIPLINAS)
+    return (nome, DISCIPLINAS[nome][0]) if nome else (texto, COR_OUTRA_DISCIPLINA)
+
+
+def fase(texto):
+    """(nome, cor) da fase do projeto, como ``disciplina``."""
+    texto = str(texto or "").strip() or FASE_PADRAO
+    nome = _no_catalogo(texto, FASES)
+    return (nome, FASES[nome][0]) if nome else (texto, COR_OUTRA_FASE)
+
+
+def cor_do_texto(fundo):
+    """Preto ou branco, o que se lê melhor sobre a cor de fundo (#RRGGBB), pela luminância relativa."""
+    canais = [int(fundo[i:i + 2], 16) / 255.0 for i in (1, 3, 5)]
+    linear = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in canais]
+    luminancia = 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+    contraste_preto = (luminancia + 0.05) / 0.05
+    contraste_branco = 1.05 / (luminancia + 0.05)
+    return "#000000" if contraste_preto >= contraste_branco else "#FFFFFF"
+
+
+def destaque_da_folha(parametros, folha):
+    """{'Disciplina': (nome, cor), 'Fase': (nome, cor)} de uma folha: a propriedade da folha
+    (``CarimboDisciplina``, ``CarimboFase``) quando preenchida, senão o parâmetro do projeto."""
+    resultado = {}
+    for campo, (chave, prop) in CARIMBO_DESTAQUE.items():
+        texto = str(folha.get(prop, "") or "").strip() or str(parametros.get(chave, "") or "").strip()
+        resultado[campo] = (disciplina if campo == "Disciplina" else fase)(texto)
+    return resultado
+
+
+def cores_do_destaque(destaque):
+    """(cor da disciplina, cor da fase): o que muda no desenho do modelo SVG."""
+    return destaque["Disciplina"][1], destaque["Fase"][1]
+
+
 def valores_do_carimbo(parametros, nome_documento, folha, numero, total):
     """Textos do carimbo de uma folha, a partir das fontes (a escala fica com ``organizar``).
 
     Args:
         parametros: {chave: texto} de ``core.parametros`` (só as de ``CARIMBO_DO_PROJETO`` importam).
         nome_documento: o nome do projeto quando ``projeto`` está em branco.
-        folha: {propriedade de ``CARIMBO_DA_FOLHA``: texto}.
+        folha: {propriedade de ``CARIMBO_DA_FOLHA`` ou de ``CARIMBO_DESTAQUE``: texto}.
         numero, total: a posição da folha, para ``Folha`` (01/03).
     Returns:
         {campo do carimbo: texto}.
@@ -107,22 +204,34 @@ def valores_do_carimbo(parametros, nome_documento, folha, numero, total):
     valores["Projeto"] = valores["Projeto"] or str(nome_documento)
     valores.update({campo: str(folha.get(prop, "") or "") for campo, prop in CARIMBO_DA_FOLHA.items()})
     valores["Folha"] = rotulo_folha(numero, total)
+    valores.update({campo: nome.upper() for campo, (nome, _) in destaque_da_folha(parametros, folha).items()})
     return valores
 
 
-def mudancas_no_carimbo(editados, calculados, nome_documento=""):
+def mudancas_no_carimbo(editados, calculados, nome_documento="", folha=None):
     """O que o usuário mudou direto no carimbo, para levar de volta às fontes.
 
+    Args:
+        folha: as propriedades da folha; a disciplina e a fase editadas voltam para a folha
+            quando ela tem a sua (``CarimboDisciplina``, ``CarimboFase``), senão para o projeto.
     Returns:
         ({chave do parâmetro: texto}, {propriedade da folha: texto}); ``Folha`` e ``Escala``
         são automáticos e não voltam. Projeto igual ao nome do documento volta em branco.
     """
+    folha = folha or {}
     no_projeto, na_folha = {}, {}
     for campo, texto in editados.items():
         texto = str(texto)
         if campo not in calculados or texto == calculados[campo]:
             continue
-        if campo in CARIMBO_DO_PROJETO:
+        if campo in CARIMBO_DESTAQUE:
+            chave, prop = CARIMBO_DESTAQUE[campo]
+            nome = (disciplina if campo == "Disciplina" else fase)(texto.strip())[0] if texto.strip() else ""
+            if str(folha.get(prop, "") or "").strip():
+                na_folha[prop] = nome
+            else:
+                no_projeto[chave] = nome
+        elif campo in CARIMBO_DO_PROJETO:
             no_projeto[CARIMBO_DO_PROJETO[campo]] = "" if campo == "Projeto" and texto == nome_documento else texto
         elif campo in CARIMBO_DA_FOLHA:
             na_folha[CARIMBO_DA_FOLHA[campo]] = texto
@@ -155,8 +264,16 @@ def proximo_detalhe(usados):
 
 # --- modelo SVG com o carimbo ----------------------------------------------------------------
 
-def modelo_svg(formato):
-    """Modelo do TechDraw: borda nas margens, carimbo com os campos editáveis de ``CAMPOS_CARIMBO``."""
+def modelo_svg(formato, cores=None):
+    """Modelo do TechDraw: borda nas margens, carimbo com os campos editáveis de ``CAMPOS_CARIMBO``.
+
+    Args:
+        cores: (cor da disciplina, cor da fase), #RRGGBB, do fundo da faixa de destaque
+            (``cores_do_destaque``); None, as do padrão (Elétrico, Projeto executivo).
+    """
+    if cores is None:
+        cores = (DISCIPLINAS[DISCIPLINA_PADRAO][0], FASES[FASE_PADRAO][0])
+    fundos = dict(zip(CARIMBO_DESTAQUE, cores))
     largura, altura = tamanho(formato)
     esquerda, direita, baixo, cima = margens(formato)
     cx0 = largura - direita - CARIMBO_LARGURA
@@ -167,15 +284,23 @@ def modelo_svg(formato):
         'xmlns:freecad="http://www.freecadweb.org/wiki/index.php?title=Svg_Namespace" '
         f'width="{largura:g}mm" height="{altura:g}mm" viewBox="0 0 {largura:g} {altura:g}">',
         f'<!-- Folha {formato} da bancada Circuits: margens da NBR 10068 e carimbo -->',
+    ]
+    for chave, _, x, largura_campo, linha in CAMPOS_CARIMBO:  # fundo colorido da faixa de destaque
+        if chave in fundos:
+            linhas.append(f'<rect x="{cx0 + x:g}" y="{cy0 + linha * ALTURA_LINHA_CARIMBO:g}" '
+                          f'width="{largura_campo:g}" height="{ALTURA_LINHA_CARIMBO:g}" '
+                          f'style="fill:{fundos[chave]};stroke:none"/>')
+    linhas += [
         '<g style="fill:none;stroke:#000000;stroke-linecap:square">',
         f'<rect x="{esquerda:g}" y="{cima:g}" width="{largura - esquerda - direita:g}" '
         f'height="{altura - cima - baixo:g}" style="stroke-width:0.7"/>',
         f'<rect x="{cx0:g}" y="{cy0:g}" width="{CARIMBO_LARGURA:g}" height="{CARIMBO_ALTURA:g}" '
         'style="stroke-width:0.5"/>',
     ]
-    for linha in range(1, 4):
+    for linha in range(1, LINHAS_CARIMBO):
         y = cy0 + linha * ALTURA_LINHA_CARIMBO
-        linhas.append(f'<path d="M {cx0:g},{y:g} H {cx0 + CARIMBO_LARGURA:g}" style="stroke-width:0.35"/>')
+        espessura = 0.5 if linha == 1 else 0.35  # a faixa de destaque separada por uma linha mais forte
+        linhas.append(f'<path d="M {cx0:g},{y:g} H {cx0 + CARIMBO_LARGURA:g}" style="stroke-width:{espessura}"/>')
     divisores = sorted({(x, linha) for _, _, x, _, linha in CAMPOS_CARIMBO if x > 0})
     for x, linha in divisores:
         y = cy0 + linha * ALTURA_LINHA_CARIMBO
@@ -184,6 +309,15 @@ def modelo_svg(formato):
     linhas.append('<g style="font-family:osifont,sans-serif;fill:#000000;stroke:none">')
     for chave, rotulo, x, _, linha in CAMPOS_CARIMBO:
         x0, y0 = cx0 + x + 1.5, cy0 + linha * ALTURA_LINHA_CARIMBO
+        if chave in fundos:
+            cor = cor_do_texto(fundos[chave])
+            tamanho_texto = 6.0 if chave == "Disciplina" else 4.2
+            linhas.append(f'<text x="{x0:g}" y="{y0 + 3.2:g}" style="font-size:2px;fill:{cor}">'
+                          f'{escape(rotulo)}</text>')
+            linhas.append(f'<text freecad:editable="{chave}" x="{x0:g}" y="{y0 + 11.2:g}" '
+                          f'style="font-size:{tamanho_texto}px;font-weight:bold;fill:{cor}">'
+                          f'<tspan>{escape(" ")}</tspan></text>')
+            continue
         grande = chave in ("Projeto", "Titulo")
         linhas.append(f'<text x="{x0:g}" y="{y0 + 3.2:g}" style="font-size:2px">{escape(rotulo)}</text>')
         linhas.append(f'<text freecad:editable="{chave}" x="{x0:g}" y="{y0 + (11.0 if grande else 10.5):g}" '

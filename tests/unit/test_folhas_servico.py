@@ -157,6 +157,33 @@ class TestFolhasServico(unittest.TestCase):
         self.s.atualizar_carimbos(self.doc)
         self.assertEqual(segunda.Template.EditableTexts["Folha"], "01/01")
 
+    def test_faixa_de_disciplina_e_fase(self):
+        folha = self.s.nova_folha(self.doc, "A1", "Planta baixa")
+        textos = folha.Template.EditableTexts
+        self.assertEqual((textos["Disciplina"], textos["Fase"]), ("ELÉTRICO", "PROJETO EXECUTIVO"))
+        self.assertEqual(folha.Template.cores_do_carimbo, "#F5C400|#43A047")
+        folha.Template.EditableTexts = dict(folha.Template.EditableTexts, Escala="1:50")
+        # outra disciplina no projeto: o modelo da folha vira o das cores novas, sem perder a escala
+        self.parametros.valores.update(disciplina="hidraulica", fase="as built")
+        self.assertEqual(self.s.atualizar_carimbos(self.doc), 1)
+        modelo = folha.Template
+        self.assertTrue(modelo.Template.endswith("Circuits_A1_1565C0_B71C1C.svg"))
+        with open(modelo.Template, encoding="utf-8") as arquivo:
+            self.assertIn("fill:#1565C0", arquivo.read())
+        self.assertEqual((modelo.EditableTexts["Disciplina"], modelo.EditableTexts["Fase"],
+                          modelo.EditableTexts["Escala"]), ("HIDRÁULICO", "AS BUILT", "1:50"))
+        self.assertEqual(self.s.atualizar_carimbos(self.doc), 0)
+        # a fase só desta folha
+        folha.CarimboFase = "Pré-projeto"
+        self.s.atualizar_carimbos(self.doc)
+        self.assertEqual(modelo.EditableTexts["Fase"], "PRÉ-PROJETO")
+        self.assertTrue(modelo.Template.endswith("Circuits_A1_1565C0_9FA8DA.svg"))
+        # editada na folha: com a fase própria volta para a folha; a disciplina, para o projeto
+        modelo.EditableTexts = dict(modelo.EditableTexts, Fase="para execução", Disciplina="Gás")
+        no_projeto, na_folha = self.s.sincronizar_do_carimbo(self.doc, folha)
+        self.assertEqual((no_projeto, na_folha), ({"disciplina": "Gás"}, {"CarimboFase": "Para execução"}))
+        self.assertEqual(modelo.EditableTexts["Fase"], "PARA EXECUÇÃO")
+
     def test_carimbo_antigo_vai_para_os_parametros(self):
         antiga = self.s.nova_folha(self.doc, "A1")
         self.parametros.valores.clear()

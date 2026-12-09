@@ -40,7 +40,8 @@ SUGESTOES = {
 }
 
 # Campo do diálogo -> chave de core.parametros.CAMPOS (gravados na planilha de parâmetros).
-PARAMETROS_DO_DIALOGO = ("projeto", "obra", "cliente", "responsavel", "registro", "desenhista", "concessionaria",
+PARAMETROS_DO_DIALOGO = ("projeto", "obra", "cliente", "responsavel", "registro", "desenhista", "disciplina", "fase",
+                         "concessionaria",
                          "icc_entrada_ka", "esquema", "resistencia_terra", "material", "isolacao",
                          "temperatura_ambiente", "sensibilidade_dr", "curva_iluminacao", "curva_tomadas",
                          "tipo_edificacao", "fornecimento")

@@ -1,7 +1,7 @@
 """Carimbo paramétrico das folhas: atualiza sozinho quando as fontes mudam.
 
 - Mudou a planilha *Parâmetros do projeto* (projeto, obra, cliente, desenho, responsável,
-  registro), o nome do documento, uma propriedade ``Carimbo…`` de uma folha, ou uma folha
+  registro, disciplina e fase), o nome do documento, uma propriedade ``Carimbo…`` de uma folha, ou uma folha
   foi criada ou apagada: ``folhas.atualizar_carimbos`` reescreve os carimbos de todas.
 - O usuário editou o carimbo na própria folha (dois cliques no campo): ``folhas.sincronizar_do_carimbo``
   leva o texto para a fonte, e ele aparece em todas as folhas.
@@ -18,6 +18,8 @@ from freecad.Circuits.services import folhas
 PREFERENCIAS = "User parameter:BaseApp/Preferences/Mod/Circuits"
 PREFERENCIA = "CarimboParametrico"
 ESPERA_MS = 400
+PROPRIEDADES_DA_FOLHA = (set(regras.CARIMBO_DA_FOLHA.values())
+                         | {prop for _, prop in regras.CARIMBO_DESTAQUE.values()} | {"Template"})
 
 _observador = None
 
@@ -61,7 +63,7 @@ class ObservadorCarimbo:
         try:
             if hasattr(obj, "parametros_do_projeto"):
                 self._agendar(obj)
-            elif hasattr(obj, folhas.MARCA_FOLHA) and prop in set(regras.CARIMBO_DA_FOLHA.values()) | {"Template"}:
+            elif hasattr(obj, folhas.MARCA_FOLHA) and prop in PROPRIEDADES_DA_FOLHA:
                 self._agendar(obj)
             elif prop == "EditableTexts" and getattr(obj, "TypeId", "") == "TechDraw::DrawSVGTemplate":
                 folha = next((f for f in obj.InList if hasattr(f, folhas.MARCA_FOLHA)), None)

@@ -11,6 +11,15 @@ def _combo_formato(padrao=regras_folhas.FORMATO_PADRAO):
     return combo
 
 
+def _combo_destaque(opcoes, atual, padrao):
+    """Lista editável: a disciplina ou a fase do catálogo, ou outro nome escrito à mão."""
+    combo = QtWidgets.QComboBox()
+    combo.setEditable(True)
+    combo.addItems(list(opcoes))
+    combo.setCurrentText(str(atual or "").strip() or padrao)
+    return combo
+
+
 def _botoes(dialogo, layout):
     botoes = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel)
     botoes.accepted.connect(dialogo.accept)
@@ -71,8 +80,9 @@ class DetalhamentosDialog(QtWidgets.QDialog):
 class FolhasProjetoDialog(QtWidgets.QDialog):
     """O que entra no jogo de folhas do projeto e o formato."""
 
-    def __init__(self, contagem, parent=None):
+    def __init__(self, contagem, destaque=None, parent=None):
         super().__init__(parent)
+        destaque = destaque or {}
         self.setWindowTitle("Folhas do projeto")
         layout = QtWidgets.QVBoxLayout(self)
         ajuda = QtWidgets.QLabel("Monta as folhas do projeto com o carimbo preenchido e a escala escolhida sozinha. "
@@ -95,9 +105,19 @@ class FolhasProjetoDialog(QtWidgets.QDialog):
         linha.addWidget(self.formato)
         linha.addStretch(1)
         layout.addLayout(linha)
+        carimbo = QtWidgets.QFormLayout()  # faixa de fundo colorido do carimbo, igual em todas as folhas
+        self.disciplina = _combo_destaque(regras_folhas.DISCIPLINAS, destaque.get("disciplina"),
+                                          regras_folhas.DISCIPLINA_PADRAO)
+        self.fase = _combo_destaque(regras_folhas.FASES, destaque.get("fase"), regras_folhas.FASE_PADRAO)
+        self.disciplina.setToolTip("Disciplina do projeto, em destaque no carimbo (cada uma com a sua cor)")
+        self.fase.setToolTip("Fase do projeto no carimbo: pré-projeto, executivo, para execução, as built...")
+        carimbo.addRow("Disciplina (carimbo):", self.disciplina)
+        carimbo.addRow("Fase do projeto:", self.fase)
+        layout.addLayout(carimbo)
         _botoes(self, layout)
 
     def get_dados(self):
         return {"formato": self.formato.currentData(), "plantas": self.plantas.isChecked(),
                 "com_diagramas": self.diagramas.isChecked(), "com_detalhes": self.detalhes.isChecked(),
-                "com_quantitativos": self.quantitativos.isChecked()}
+                "com_quantitativos": self.quantitativos.isChecked(),
+                "disciplina": self.disciplina.currentText().strip(), "fase": self.fase.currentText().strip()}

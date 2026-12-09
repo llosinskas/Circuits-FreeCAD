@@ -3,6 +3,7 @@ detalhes (``services.detalhes``) e quantitativos. As folhas montadas pela bancad
 (``detalhes.MARCA_CONTEUDO``) e, no clique seguinte, apagadas e montadas de novo, na ordem; as feitas à mão não
 mudam (vistas postas à mão numa folha da bancada se perdem)."""
 from freecad.Circuits.services import detalhes, folhas, pavimentos, quantitativos
+from freecad.Circuits.services import parametros as servico_parametros
 
 MARCAS_DIAGRAMAS = ("quadro_origem", "multifilar_de", "diagrama_gerador")
 
@@ -16,18 +17,31 @@ def pavimentos_com_desenho(doc):
     return [p for p in sorted(pavimentos.listar(doc), key=pavimentos.elevacao) if folhas.objetos_2d([p])]
 
 
+def destaque_do_projeto(doc):
+    """{'disciplina', 'fase'} da planilha de parâmetros (em branco valem os padrões do carimbo)."""
+    textos = servico_parametros.textos(doc)
+    return {"disciplina": textos.get("disciplina", ""), "fase": textos.get("fase", "")}
+
+
 def diagramas(doc):
     return [o for o in doc.Objects if any(hasattr(o, m) for m in MARCAS_DIAGRAMAS) and hasattr(o, "Group")]
 
 
-def montar(doc, formato="A1", plantas=True, com_diagramas=True, com_detalhes=True, com_quantitativos=True):
+def montar(doc, formato="A1", plantas=True, com_diagramas=True, com_detalhes=True, com_quantitativos=True,
+           disciplina=None, fase=None):
     """Monta (ou refaz) as folhas pedidas.
+
+    ``disciplina`` e ``fase`` (da faixa colorida do carimbo), quando dados, vão para os parâmetros do
+    projeto e valem para todas as folhas.
 
     Returns:
         {'plantas': [rótulos das folhas], 'diagramas': [...], 'detalhes': [...], 'quantitativos': [...],
          'itens_detalhes': itens de ``detalhes.levantar``}.
     """
     resumo = {"plantas": [], "diagramas": [], "detalhes": [], "quantitativos": [], "itens_detalhes": []}
+    destaque = {chave: valor for chave, valor in (("disciplina", disciplina), ("fase", fase)) if valor}
+    if destaque:
+        servico_parametros.gravar(doc, destaque)
     # as folhas da bancada dos tipos pedidos saem e voltam nesta ordem: plantas, diagramas, detalhes, quantitativos
     prefixos = tuple(p for p, pedido in (("planta:", plantas), ("diagramas", com_diagramas), ("detalhes", com_detalhes),
                                          ("quantitativos", com_quantitativos)) if pedido)

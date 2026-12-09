@@ -44,6 +44,13 @@ CAMPOS = {
     "desenhista": ("", "Carimbo: desenho (desenhista)", "Quem desenhou; aparece no carimbo de todas as folhas"),
     "responsavel": ("", "Carimbo: responsável técnico", "Aparece no carimbo de todas as folhas"),
     "registro": ("", "Carimbo: CREA / CFT", "Registro do responsável técnico"),
+    # faixa de destaque do carimbo, com fundo colorido (``core.folhas.DISCIPLINAS`` e ``FASES``)
+    "disciplina": ("Elétrico", "Carimbo: disciplina",
+                   "Elétrico, Hidráulico, Sanitário, Águas pluviais, Arquitetônico, Estrutural, Climatização, "
+                   "Incêndio, Gás, Telecomunicações, SPDA ou Paisagismo; cada uma com a sua cor no carimbo"),
+    "fase": ("Projeto executivo", "Carimbo: fase do projeto",
+             "Estudo preliminar, Pré-projeto, Anteprojeto, Para aprovação, Projeto básico, Projeto executivo, "
+             "Para execução ou As built; cada uma com a sua cor no carimbo"),
 }
 PADROES = {nome: dados[0] for nome, dados in CAMPOS.items()}
 _ESCOLHAS = {

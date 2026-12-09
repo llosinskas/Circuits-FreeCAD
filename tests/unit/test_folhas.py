@@ -28,7 +28,7 @@ class TestFormato(unittest.TestCase):
         self.assertEqual([e for e in editaveis if e], folhas.campos_do_carimbo())
 
     def test_campos_cabem_no_carimbo(self):
-        for linha in range(4):
+        for linha in range(folhas.LINHAS_CARIMBO):
             campos = [c for c in folhas.CAMPOS_CARIMBO if c[4] == linha]
             self.assertEqual(sum(c[3] for c in campos), folhas.CARIMBO_LARGURA)
 
@@ -158,6 +158,49 @@ class TestCarimboParametrico(unittest.TestCase):
         self.assertEqual(folhas.mudancas_no_carimbo(editados, valores, "Casa"), ({"obra": "Rua B"}, {}))
         self.assertEqual(folhas.mudancas_no_carimbo(dict(valores, Projeto="Casa Nova"), valores, "Casa"),
                          ({"projeto": "Casa Nova"}, {}))
+
+
+class TestFaixaDeDestaque(unittest.TestCase):
+    def test_disciplina_e_fase_pelo_nome(self):
+        self.assertEqual(folhas.disciplina("ELETRICA"), ("Elétrico", "#F5C400"))
+        self.assertEqual(folhas.disciplina("Hidráulica")[0], "Hidráulico")
+        self.assertEqual(folhas.disciplina(""), ("Elétrico", "#F5C400"))
+        self.assertEqual(folhas.disciplina("Mecânico"), ("Mecânico", folhas.COR_OUTRA_DISCIPLINA))
+        self.assertEqual(folhas.fase("asbuilt")[0], "As built")
+        self.assertEqual(folhas.fase("pre projeto")[0], "Pré-projeto")
+        self.assertEqual(folhas.fase("liberado para obra")[0], "Para execução")
+        self.assertEqual(folhas.fase(None)[0], folhas.FASE_PADRAO)
+        cores = [c for c, _ in folhas.DISCIPLINAS.values()]
+        self.assertEqual(len(cores), len(set(cores)))  # cada disciplina com a sua cor
+
+    def test_texto_legivel_sobre_o_fundo(self):
+        self.assertEqual(folhas.cor_do_texto("#F5C400"), "#000000")
+        self.assertEqual(folhas.cor_do_texto("#1565C0"), "#FFFFFF")
+        self.assertEqual(folhas.cor_do_texto("#FFFFFF"), "#000000")
+        self.assertEqual(folhas.cor_do_texto("#000000"), "#FFFFFF")
+
+    def test_folha_com_a_sua_fase(self):
+        parametros = {"disciplina": "Elétrico", "fase": "Projeto executivo"}
+        valores = folhas.valores_do_carimbo(parametros, "Casa", {"CarimboFase": "As built"}, 1, 1)
+        self.assertEqual((valores["Disciplina"], valores["Fase"]), ("ELÉTRICO", "AS BUILT"))
+        destaque = folhas.destaque_da_folha(parametros, {"CarimboFase": "As built"})
+        self.assertEqual(folhas.cores_do_destaque(destaque), ("#F5C400", "#B71C1C"))
+        editados = dict(valores, Disciplina="hidráulico", Fase="executivo")
+        self.assertEqual(folhas.mudancas_no_carimbo(editados, valores, "Casa", {"CarimboFase": "As built"}),
+                         ({"disciplina": "Hidráulico"}, {"CarimboFase": "Projeto executivo"}))
+
+    def test_modelo_com_a_faixa_colorida(self):
+        raiz = ET.fromstring(folhas.modelo_svg("A3", ("#1565C0", "#B71C1C")))
+        svg = "{http://www.w3.org/2000/svg}"
+        fundos = [r.get("style") for r in raiz.iter(f"{svg}rect") if "fill:#" in (r.get("style") or "")]
+        self.assertEqual(fundos, ["fill:#1565C0;stroke:none", "fill:#B71C1C;stroke:none"])
+        textos = {t.get(f"{{{FREECAD_NS}}}editable"): t.get("style") for t in raiz.iter(f"{svg}text")}
+        self.assertIn("fill:#FFFFFF", textos["Disciplina"])
+        self.assertIn("font-weight:bold", textos["Fase"])
+        x0, y0, x1, y1 = folhas.retangulo_do_carimbo("A3")
+        faixa = [r for r in raiz.iter(f"{svg}rect") if "fill:#1565C0" in (r.get("style") or "")][0]
+        self.assertAlmostEqual(float(faixa.get("y")), 297 - y1)  # no alto do carimbo
+        self.assertIn("#F5C400", folhas.modelo_svg("A3"))  # padrão: Elétrico
 
 
 if __name__ == "__main__":

@@ -505,12 +505,19 @@ def scenario(doc):
     locate("freecad.Circuits.UI.dialogs.detalhes_dialog:FolhasProjetoDialog").exec_ = lambda self: 1
     run("Detalhamentos")
     run("FolhasDoProjeto")
-    run("FolhasDoProjeto")  # segunda vez: refaz as mesmas folhas
+    dialogo_folhas = locate("freecad.Circuits.UI.dialogs.detalhes_dialog:FolhasProjetoDialog")
+    dados_folhas = dialogo_folhas.get_dados
+    dialogo_folhas.get_dados = lambda self: dict(dados_folhas(self), fase="As built")
+    run("FolhasDoProjeto")  # segunda vez: refaz as mesmas folhas, na fase As built (faixa colorida do carimbo)
+    dialogo_folhas.get_dados = dados_folhas
     folhas_bancada = [o for o in doc.Objects if o.TypeId == "TechDraw::DrawPage"]
     result["steps"]["detalhamentos"] = {
         "detalhes": sorted(o.Label for o in doc.Objects if hasattr(o, "detalhe_tipico")),
         "planilha": [o.Label for o in doc.Objects if hasattr(o, "detalhamentos_do_projeto")],
         "folhas": sorted((f.Label, str(getattr(f, "conteudo_folha", "")), len(f.Views)) for f in folhas_bancada),
+        "faixa_do_carimbo": sorted({(f.Template.EditableTexts.get("Disciplina", ""),
+                                     f.Template.EditableTexts.get("Fase", ""),
+                                     str(getattr(f.Template, "cores_do_carimbo", ""))) for f in folhas_bancada}),
     }
 
     run("Add_Node")  # sem seleção: não pode quebrar

@@ -1,4 +1,5 @@
 """Diálogo do botão Novo projeto: identificação, edificação e pavimentos, fornecimento, condutores e proteção."""
+from freecad.Circuits.core import folhas as regras_folhas
 from freecad.Circuits.core import novo_projeto as regras
 from freecad.Circuits.core import parametros as campos
 from freecad.Circuits.qt import QtCore, QtWidgets
@@ -78,6 +79,16 @@ class NovoProjetoDialog(QtWidgets.QDialog):
             campo.setToolTip(campos.CAMPOS[chave][2])
             self.textos[chave] = campo
             formulario.addRow(rotulo + ":", campo)
+        self.destaque = {}  # faixa colorida do carimbo: aceita também um nome fora da lista
+        for chave, rotulo, opcoes in (("disciplina", "Disciplina", regras_folhas.DISCIPLINAS),
+                                      ("fase", "Fase do projeto", regras_folhas.FASES)):
+            combo = QtWidgets.QComboBox()
+            combo.setEditable(True)
+            combo.addItems(list(opcoes))
+            combo.setCurrentText(str(self.dados.get(chave, "") or campos.CAMPOS[chave][0]))
+            combo.setToolTip("Aparece no carimbo das folhas, com fundo colorido. " + campos.CAMPOS[chave][2])
+            self.destaque[chave] = combo
+            formulario.addRow(rotulo + ":", combo)
         self.tipo = _combo(regras.TIPOS_EDIFICACAO, self.dados.get("tipo_edificacao"))
         self.tipo.setToolTip("Ao trocar, sugere pavimentos, tensões, fornecimento e curto na entrada")
         formulario.addRow("Tipo de edificação:", self.tipo)
@@ -250,6 +261,7 @@ class NovoProjetoDialog(QtWidgets.QDialog):
 
     def get_dados(self):
         dados = {chave: campo.text().strip() for chave, campo in self.textos.items()}
+        dados.update({chave: combo.currentText().strip() for chave, combo in self.destaque.items()})
         dados.update({
             "tipo_edificacao": self.tipo.currentText(),
             "pavimentos": self.pavimentos(),
