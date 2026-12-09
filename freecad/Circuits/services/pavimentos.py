@@ -404,6 +404,27 @@ def cota_3d(doc, obj):
     return regras.cota_3d(elevacao_do_objeto(doc, obj), altura_de_montagem(obj))
 
 
+def _eh_polilinha(obj):
+    return hasattr(obj, "Points") and hasattr(obj, "Placement") and \
+        getattr(getattr(obj, "Proxy", None), "Type", "") == "Wire"
+
+
+def _polilinha_na_cota(obj, z):
+    """Leva a polilinha (ambiente) inteira para a cota ``z``, mantendo a planta.
+
+    Os ``Points`` do Draft Wire são relativos ao ``Placement``: mexer só no ``Placement.Base.z``
+    de uma polilinha desenhada com os pontos já na cota do piso somava a cota duas vezes (o ambiente
+    de um pavimento a 3 m ia para 6 m)."""
+    posicao = obj.Placement
+    globais = [posicao.multVec(p) for p in obj.Points]
+    if all(abs(p.z - z) < 1e-6 for p in globais) and abs(posicao.Base.z - z) < 1e-6:
+        return
+    nova = App.Placement(App.Vector(posicao.Base.x, posicao.Base.y, z), posicao.Rotation)
+    inversa = nova.inverse()
+    obj.Placement = nova
+    obj.Points = [inversa.multVec(App.Vector(p.x, p.y, z)) for p in globais]
+
+
 def ajustar_cota(doc, obj, pavimento=None):
     """Põe o símbolo 2D na cota do piso do pavimento.
 
@@ -414,7 +435,9 @@ def ajustar_cota(doc, obj, pavimento=None):
     piso = elevacao(pavimento) if pavimento is not None else 0.0
     if hasattr(obj, "CotaPiso"):
         obj.CotaPiso = piso
-    if hasattr(obj, "Placement"):
+    if _eh_polilinha(obj):
+        _polilinha_na_cota(obj, regras.cota_de_desenho(piso))
+    elif hasattr(obj, "Placement"):
         z = regras.cota_de_desenho(piso)
         base = obj.Placement.Base
         if abs(base.z - z) > 1e-6:

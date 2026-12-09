@@ -1,6 +1,7 @@
 """Folhas no documento (services/folhas.py), com o FreeCAD e o TechDraw simulados."""
 import importlib
 import json
+import os
 import sys
 import tempfile
 import types
@@ -20,6 +21,10 @@ class ParametrosFalsos:
 
     def __init__(self):
         self.valores = {}
+        self.folha = None
+
+    def planilha(self, doc, criar=False):
+        return self.folha
 
     def completar(self, doc):
         return None
@@ -157,11 +162,46 @@ class TestFolhasServico(unittest.TestCase):
         self.s.atualizar_carimbos(self.doc)
         self.assertEqual(segunda.Template.EditableTexts["Folha"], "01/01")
 
+    @staticmethod
+    def _ler(caminho):
+        with open(caminho, encoding="utf-8") as arquivo:
+            return arquivo.read()
+
+    def test_logotipo_no_carimbo(self):
+        folha = self.s.nova_folha(self.doc, "A1", "Planta baixa")
+        self.assertNotIn("<image", self._ler(folha.Template.Template))
+        # folha de antes do quadro do logotipo (marca sem a versão, mesmo arquivo): ganha o modelo novo
+        folha.Template.cores_do_carimbo = "#F5C400|#43A047"
+        self.assertEqual(self.s.atualizar_carimbos(self.doc), 1)
+        self.assertEqual(folha.Template.cores_do_carimbo, "2|#F5C400|#43A047")
+        self.assertIn("LOGOTIPO", self._ler(folha.Template.Template))
+        imagem = os.path.join(self.pasta.name, "logo.png")
+        with open(imagem, "wb") as arquivo:
+            arquivo.write(b"\x89PNG\r\n\x1a\n" + b"\x01" * 40)
+        self.parametros.folha = Objeto()
+        self.parametros.valores["logo"] = imagem
+        folha.Template.EditableTexts = dict(folha.Template.EditableTexts, Escala="1:50")
+        self.assertEqual(self.s.atualizar_carimbos(self.doc), 1)
+        modelo = folha.Template
+        self.assertRegex(os.path.basename(modelo.Template), r"^Circuits_A1_logo[0-9a-f]{10}\.svg$")
+        self.assertIn("data:image/png;base64,", self._ler(modelo.Template))
+        self.assertIn("|logo ", modelo.cores_do_carimbo)
+        self.assertEqual(modelo.EditableTexts["Escala"], "1:50")  # os textos ficam
+        self.assertTrue(self.parametros.folha.LogoCarimbo.startswith("image/png;"))  # guardado no projeto
+        self.assertEqual(self.s.atualizar_carimbos(self.doc), 0)
+        # o arquivo sumiu (projeto em outro computador): vale o guardado, a folha não muda
+        os.remove(imagem)
+        self.assertEqual(self.s.atualizar_carimbos(self.doc), 0)
+        # sem logotipo no parâmetro: o quadro volta vazio
+        self.parametros.valores["logo"] = ""
+        self.assertEqual(self.s.atualizar_carimbos(self.doc), 1)
+        self.assertTrue(folha.Template.Template.endswith("Circuits_A1.svg"))
+
     def test_faixa_de_disciplina_e_fase(self):
         folha = self.s.nova_folha(self.doc, "A1", "Planta baixa")
         textos = folha.Template.EditableTexts
         self.assertEqual((textos["Disciplina"], textos["Fase"]), ("ELÉTRICO", "PROJETO EXECUTIVO"))
-        self.assertEqual(folha.Template.cores_do_carimbo, "#F5C400|#43A047")
+        self.assertEqual(folha.Template.cores_do_carimbo, "2|#F5C400|#43A047")
         folha.Template.EditableTexts = dict(folha.Template.EditableTexts, Escala="1:50")
         # outra disciplina no projeto: o modelo da folha vira o das cores novas, sem perder a escala
         self.parametros.valores.update(disciplina="hidraulica", fase="as built")
@@ -231,6 +271,11 @@ class TestFolhasServico(unittest.TestCase):
         self.assertEqual((tabela.TypeId, tabela.CellEnd), ("TechDraw::DrawViewSpreadsheet", "P14"))
         self.s.organizar(self.doc, folha)
         self.assertEqual(tabela.Scale, 1.0)
+        # fonte legível, não a osifont padrão (símbolos no lugar das minúsculas em algumas instalações)
+        self.assertEqual(tabela.Font, regras.fonte_das_tabelas(sys.platform))
+        tabela.Font = "osifont"  # tabela de antes: Atualizar folhas troca a fonte
+        self.s.atualizar(self.doc)
+        self.assertNotEqual(tabela.Font, "osifont")
 
     def test_detalhe_recorta_a_planta(self):
         regiao = desenho("Circulo", '<circle cx="1000" cy="-1000" r="500"/>')

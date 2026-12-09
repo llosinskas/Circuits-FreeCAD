@@ -16,6 +16,12 @@ class GerarAmbientes:
         if not doc:
             return
         selecao = Gui.Selection.getSelection()
+        # o pavimento (ou uma pasta dele) selecionado na árvore escolhe o pavimento; não é um contorno
+        formas = [o for o in selecao if not pavimentos.eh_pavimento(o) and not hasattr(o, "pasta")]
+        if formas != selecao and not formas:
+            self._pelas_paredes(doc, selecao)
+            return
+        selecao = formas
         if not selecao and not ambientes.listar_espacos(doc):
             self._pelas_paredes(doc)
             return
@@ -34,9 +40,10 @@ class GerarAmbientes:
         linhas += ["", "Confira o tipo de cada um (propriedade TipoAmbiente) e use Pontos automáticos."]
         concluido("Ambientes", "\n".join(linhas), janela=True)
 
-    def _pelas_paredes(self, doc):
-        """Sem espaços do BIM nem seleção: um ambiente em cada região fechada pelas paredes do pavimento."""
-        pav = pavimentos.pavimento_para_insercao(doc)
+    def _pelas_paredes(self, doc, selecao=()):
+        """Sem espaços do BIM nem seleção: um ambiente em cada região fechada pelas paredes do pavimento
+        (o nível ativo do BIM, o selecionado na árvore ou o ativo da bancada)."""
+        pav = pavimentos.pavimento_para_insercao(doc, selecao)
         lista = ambientes_paredes.regioes(doc, pav)
         if not lista:
             avisar("Ambientes", "Nenhum espaço do BIM nem região fechada pelas paredes neste pavimento. Desenhe as "
@@ -132,7 +139,7 @@ class AmbientesNasParedes:
         doc = documento_ou_aviso()
         if not doc:
             return
-        pav = pavimentos.pavimento_para_insercao(doc)
+        pav = pavimentos.pavimento_para_insercao(doc, Gui.Selection.getSelection())
         lista = ambientes_paredes.regioes(doc, pav)
         if not lista:
             avisar("Ambiente nas paredes", f"Nenhuma região fechada pelas paredes em {pav.Label if pav else 'planta'}. "

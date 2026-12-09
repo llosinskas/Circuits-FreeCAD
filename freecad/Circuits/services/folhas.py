@@ -17,6 +17,7 @@ numa escala maior.
 import datetime
 import json
 import os
+import sys
 import re
 
 import Draft
@@ -66,18 +67,18 @@ def folha_ativa(doc, selecao=()):
     return folhas[-1] if folhas else None
 
 
-def caminho_modelo(formato, cores=None):
+def caminho_modelo(formato, cores=None, logo=None):
     """Grava (se mudou) e devolve o modelo SVG do formato na pasta de dados do usuário.
 
-    ``cores`` (disciplina, fase) da faixa de destaque; cada combinação é um arquivo
-    (``Circuits_A1.svg`` com as do padrão, ``Circuits_A1_1565C0_B71C1C.svg`` com outras)."""
+    ``cores`` (disciplina, fase) da faixa de destaque e ``logo`` (``core.folhas.dados_do_logo``);
+    cada combinação é um arquivo (``core.folhas.nome_do_modelo``: ``Circuits_A1.svg`` com as cores
+    do padrão e sem logotipo)."""
     pasta = os.path.join(App.getUserAppDataDir(), "Circuits", "Folhas")
     os.makedirs(pasta, exist_ok=True)
     padrao = regras.cores_do_destaque({"Disciplina": regras.disciplina(""), "Fase": regras.fase("")})
     cores = tuple(cores) if cores else padrao
-    sufixo = "" if cores == padrao else "_" + "_".join(c.lstrip("#").upper() for c in cores)
-    caminho = os.path.join(pasta, f"Circuits_{formato}{sufixo}.svg")
-    conteudo = regras.modelo_svg(formato, cores)
+    caminho = os.path.join(pasta, regras.nome_do_modelo(formato, cores, logo, padrao))
+    conteudo = regras.modelo_svg(formato, cores, logo)
     try:
         with open(caminho, encoding="utf-8") as arquivo:
             igual = arquivo.read() == conteudo
@@ -87,6 +88,73 @@ def caminho_modelo(formato, cores=None):
         with open(caminho, "w", encoding="utf-8") as arquivo:
             arquivo.write(conteudo)
     return caminho
+
+
+# --- logotipo da empresa de projeto ---------------------------------------------------------------
+
+LOGO_GUARDADO = "LogoCarimbo"  # na planilha de parâmetros: a imagem lida da última vez ("tipo;base64")
+
+
+def caminho_do_logo(doc, texto):
+    """Caminho do arquivo do logotipo: como está, ou relativo à pasta do projeto salvo."""
+    texto = os.path.expanduser(str(texto or "").strip().strip('"'))
+    if not texto or os.path.isabs(texto):
+        return texto
+    pasta = os.path.dirname(getattr(doc, "FileName", "") or "")
+    return os.path.join(pasta, texto) if pasta else texto
+
+
+def _logo_guardado(planilha):
+    texto = str(getattr(planilha, LOGO_GUARDADO, "") or "") if planilha is not None else ""
+    tipo, _, dados = texto.partition(";")
+    return (tipo, dados) if tipo and dados else None
+
+
+def _guardar_logo(planilha, logo):
+    if planilha is None:
+        return
+    texto = f"{logo[0]};{logo[1]}" if logo else ""
+    if not hasattr(planilha, LOGO_GUARDADO):
+        if not texto:
+            return
+        planilha.addProperty("App::PropertyString", LOGO_GUARDADO, "Circuits",
+                             "Logotipo do carimbo, guardado no projeto (para abrir em outro computador)")
+        try:
+            planilha.setEditorMode(LOGO_GUARDADO, 2)
+        except Exception:
+            pass
+    if getattr(planilha, LOGO_GUARDADO) != texto:
+        setattr(planilha, LOGO_GUARDADO, texto)
+
+
+def logo_do_projeto(doc, parametros=None, avisar=True):
+    """(tipo MIME, base64) do logotipo do parâmetro ``logo``, ou None sem logotipo.
+
+    A imagem lida fica guardada na planilha de parâmetros (``LOGO_GUARDADO``): se o arquivo não for
+    achado (projeto aberto em outro computador), vale a guardada, e as folhas não perdem o logotipo.
+    Arquivo inválido ou grande demais: aviso no console e a guardada.
+    """
+    if parametros is None:
+        parametros = servico_parametros.textos(doc)
+    texto = str(parametros.get("logo", "") or "").strip()
+    if not texto:
+        return None
+    planilha = servico_parametros.planilha(doc)
+    caminho = caminho_do_logo(doc, texto)
+    try:
+        with open(caminho, "rb") as arquivo:
+            logo = regras.dados_do_logo(arquivo.read())
+    except OSError:
+        logo = _logo_guardado(planilha)
+        if logo is None and avisar:
+            App.Console.PrintWarning(f"Circuits: logotipo do carimbo não encontrado: {caminho}\n")
+        return logo
+    except ValueError as erro:
+        if avisar:
+            App.Console.PrintWarning(f"Circuits: logotipo do carimbo não usado: {erro}\n")
+        return _logo_guardado(planilha)
+    _guardar_logo(planilha, logo)
+    return logo
 
 
 def textos_do_carimbo(folha):
@@ -121,7 +189,7 @@ def valores_iniciais(doc, titulo):
 ATUALIZANDO_CARIMBOS = False  # o observador ignora as mudanças feitas por ``atualizar_carimbos``
 
 
-MARCA_CORES = "cores_do_carimbo"  # no modelo da folha: as cores da faixa de destaque desenhadas nele
+MARCA_CORES = "cores_do_carimbo"  # no modelo da folha: ``core.folhas.marca_do_modelo`` (versão, cores, logotipo)
 DICAS_DA_FOLHA = {
     "CarimboTitulo": "Conteúdo da folha no carimbo",
     "CarimboData": "Data no carimbo",
@@ -169,9 +237,10 @@ def _marcar_cores(modelo, marca):
     setattr(modelo, MARCA_CORES, marca)
 
 
-def _aplicar_cores(folha, cores):
-    """Troca o modelo SVG da folha pelo das cores da faixa de destaque, se for outro, mantendo os
-    textos do carimbo (o TechDraw volta os campos ao modelo quando o arquivo muda).
+def _aplicar_cores(folha, cores, logo=None):
+    """Troca o modelo SVG da folha pelo das cores da faixa de destaque e do logotipo, se for outro,
+    mantendo os textos do carimbo (o TechDraw volta os campos ao modelo quando o arquivo muda).
+    Folhas de versões anteriores do carimbo (marca sem a ``VERSAO_CARIMBO``) ganham o modelo novo.
 
     Returns: True se trocou.
     """
@@ -179,11 +248,14 @@ def _aplicar_cores(folha, cores):
     formato = getattr(folha, MARCA_FOLHA, "")
     if modelo is None or formato not in regras.FORMATOS:
         return False
-    marca = "|".join(cores)
+    marca = regras.marca_do_modelo(cores, logo)
     if _cores_do_modelo(modelo) == marca:
         return False
     textos = textos_do_carimbo(folha)
-    modelo.Template = caminho_modelo(formato, cores)
+    caminho = caminho_modelo(formato, cores, logo)
+    if os.path.normcase(str(modelo.Template)) == os.path.normcase(caminho):
+        modelo.Template = ""  # o mesmo arquivo com outro conteúdo (carimbo antigo): força a releitura
+    modelo.Template = caminho
     _marcar_cores(modelo, marca)
     novos = textos_do_carimbo(folha)
     if novos:
@@ -233,12 +305,14 @@ def atualizar_carimbos(doc, folhas=None):
             _garantir_propriedades(folha)
         _levar_carimbos_antigos_ao_projeto(doc, todas)
         parametros = servico_parametros.textos(doc)
+        logo = logo_do_projeto(doc, parametros)
         mudaram = 0
         for numero, folha in enumerate(todas, start=1):
             if folhas is not None and folha not in folhas:
                 continue
             dados = _propriedades_da_folha(folha)
-            trocou = _aplicar_cores(folha, regras.cores_do_destaque(regras.destaque_da_folha(parametros, dados)))
+            cores = regras.cores_do_destaque(regras.destaque_da_folha(parametros, dados))
+            trocou = _aplicar_cores(folha, cores, logo)
             valores = regras.valores_do_carimbo(parametros, doc.Label, dados, numero, len(todas))
             textos = textos_do_carimbo(folha)
             if textos and any(textos.get(campo) != valor for campo, valor in valores.items() if campo in textos):
@@ -290,12 +364,13 @@ def nova_folha(doc, formato=regras.FORMATO_PADRAO, titulo="Planta baixa"):
     except ImportError:
         pass
     valores = valores_iniciais(doc, titulo)  # antes de criar: copia da última folha, não desta
-    destaque = regras.destaque_da_folha(servico_parametros.textos(doc), {})
-    cores = regras.cores_do_destaque(destaque)
+    parametros = servico_parametros.textos(doc)
+    cores = regras.cores_do_destaque(regras.destaque_da_folha(parametros, {}))
+    logo = logo_do_projeto(doc, parametros)
     folha = doc.addObject("TechDraw::DrawPage", "Folha")
     modelo = doc.addObject("TechDraw::DrawSVGTemplate", "Carimbo")
-    modelo.Template = caminho_modelo(formato, cores)
-    _marcar_cores(modelo, "|".join(cores))
+    modelo.Template = caminho_modelo(formato, cores, logo)
+    _marcar_cores(modelo, regras.marca_do_modelo(cores, logo))
     folha.Template = modelo
     folha.addProperty("App::PropertyString", MARCA_FOLHA, "Circuits", "Formato da folha da bancada")
     setattr(folha, MARCA_FOLHA, formato)
@@ -453,6 +528,27 @@ def _celula_final(planilha):
     return f"{ultima}{max(linhas)}", max(colunas), max(linhas)
 
 
+def _letras(n):
+    letras = ""
+    while n:
+        n, resto = divmod(n - 1, 26)
+        letras = chr(65 + resto) + letras
+    return letras
+
+
+def _tamanho_da_tabela(planilha, colunas, linhas):
+    """(largura, altura) [mm] da tabela na folha, pelas larguras das colunas e alturas das linhas da
+    planilha (o TechDraw usa ``core.folhas.MM_POR_PX_TABELA``); sem elas, 25 mm por coluna e 6 por linha."""
+    try:
+        largura = sum(float(planilha.getColumnWidth(_letras(c))) for c in range(1, colunas + 1))
+        altura = sum(float(planilha.getRowHeight(str(n))) for n in range(1, linhas + 1))
+        if largura > 0 and altura > 0:
+            return largura * regras.MM_POR_PX_TABELA, altura * regras.MM_POR_PX_TABELA
+    except Exception:
+        pass
+    return 25.0 * colunas, 6.0 * linhas
+
+
 def inserir(doc, folha, objetos):
     """Põe os objetos na folha: planilha vira tabela; o resto, desenho 2D (pavimento = planta).
 
@@ -465,10 +561,14 @@ def inserir(doc, folha, objetos):
             continue
         if _eh_planilha(obj):
             final, colunas, linhas = _celula_final(obj)
-            info = {"tipo": "tabela", "fontes": [obj.Name], "largura": 25.0 * colunas, "altura": 6.0 * linhas}
+            largura, altura = _tamanho_da_tabela(obj, colunas, linhas)
+            # o rótulo no título: o Label da vista ganha número quando repete o da planilha
+            info = {"tipo": "tabela", "fontes": [obj.Name], "largura": largura, "altura": altura,
+                    "rotulo": _rotulo_da_fonte(doc, obj)}
             vista = _nova_vista(doc, folha, "TechDraw::DrawViewSpreadsheet", "Tabela", obj.Label, info)
             vista.Source = obj
             vista.CellStart, vista.CellEnd = "A1", final
+            ajustar_fonte(vista)
         else:
             info = {"tipo": "desenho", "fontes": [obj.Name]}
             vista = _nova_vista(doc, folha, "TechDraw::DrawViewSymbol", "Vista", _rotulo_da_fonte(doc, obj), info)
@@ -704,8 +804,20 @@ def organizar(doc, folha, escala=None):
     return resultado
 
 
+def ajustar_fonte(vista):
+    """Fonte legível na tabela (``core.folhas.fonte_das_tabelas``) no lugar da padrão do TechDraw.
+
+    Returns: True se mudou."""
+    fonte = regras.fonte_das_tabelas(sys.platform)
+    if str(getattr(vista, "Font", "")) == fonte:
+        return False
+    vista.Font = fonte
+    return True
+
+
 def atualizar(doc, folhas=None):
-    """Refaz o desenho das vistas 2D a partir do modelo, mantendo o lugar e a escala de cada uma.
+    """Refaz o desenho das vistas 2D a partir do modelo, mantendo o lugar e a escala de cada uma;
+    nas tabelas, troca a fonte padrão pela legível (``ajustar_fonte``).
 
     Returns:
         Quantidade de vistas refeitas.
@@ -714,6 +826,9 @@ def atualizar(doc, folhas=None):
     for folha in folhas or listar_folhas(doc):
         for vista in _vistas(folha):
             info = _info(vista)
+            if info.get("tipo") == "tabela":
+                total += ajustar_fonte(vista)
+                continue
             if info.get("tipo") not in ("desenho", "detalhe") or "fator" not in info:
                 continue
             # no lugar atual, mesmo que o usuário tenha arrastado a vista

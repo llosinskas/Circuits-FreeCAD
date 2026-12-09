@@ -79,6 +79,18 @@ class NovoProjetoDialog(QtWidgets.QDialog):
             campo.setToolTip(campos.CAMPOS[chave][2])
             self.textos[chave] = campo
             formulario.addRow(rotulo + ":", campo)
+        self.textos["logo"] = logo = QtWidgets.QLineEdit(str(self.dados.get("logo", "") or ""))
+        logo.setPlaceholderText("Arquivo PNG, JPG ou SVG (em branco, o quadro fica vazio)")
+        logo.setToolTip(campos.CAMPOS["logo"][2])
+        procurar = QtWidgets.QPushButton("…")
+        procurar.setToolTip("Escolher o arquivo do logotipo")
+        procurar.setFixedWidth(32)
+        procurar.clicked.connect(self._escolher_logo)
+        linha_logo = QtWidgets.QHBoxLayout()
+        linha_logo.setContentsMargins(0, 0, 0, 0)
+        linha_logo.addWidget(logo)
+        linha_logo.addWidget(procurar)
+        formulario.addRow("Logotipo da empresa:", linha_logo)
         self.destaque = {}  # faixa colorida do carimbo: aceita também um nome fora da lista
         for chave, rotulo, opcoes in (("disciplina", "Disciplina", regras_folhas.DISCIPLINAS),
                                       ("fase", "Fase do projeto", regras_folhas.FASES)):
@@ -93,6 +105,13 @@ class NovoProjetoDialog(QtWidgets.QDialog):
         self.tipo.setToolTip("Ao trocar, sugere pavimentos, tensões, fornecimento e curto na entrada")
         formulario.addRow("Tipo de edificação:", self.tipo)
         return aba
+
+    def _escolher_logo(self):
+        arquivo, _ = QtWidgets.QFileDialog.getOpenFileName(
+            self, "Logotipo da empresa de projeto", self.textos["logo"].text().strip(),
+            "Imagens (*.png *.jpg *.jpeg *.gif *.svg);;Todos os arquivos (*)")
+        if arquivo:
+            self.textos["logo"].setText(arquivo)
 
     def _aba_pavimentos(self, bim_disponivel, editando):
         aba = QtWidgets.QWidget()

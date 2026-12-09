@@ -1,4 +1,5 @@
 """Folhas de desenho: formato e carimbo NBR, escala, arrumação, SVG das vistas, cortes (core/folhas.py)."""
+import struct
 import unittest
 import xml.etree.ElementTree as ET
 
@@ -30,7 +31,65 @@ class TestFormato(unittest.TestCase):
     def test_campos_cabem_no_carimbo(self):
         for linha in range(folhas.LINHAS_CARIMBO):
             campos = [c for c in folhas.CAMPOS_CARIMBO if c[4] == linha]
-            self.assertEqual(sum(c[3] for c in campos), folhas.CARIMBO_LARGURA)
+            x, primeira, largura, linhas = folhas.LOGO_CARIMBO
+            logo = largura if primeira <= linha < primeira + linhas else 0
+            self.assertEqual(sum(c[3] for c in campos) + logo, folhas.CARIMBO_LARGURA)
+
+    def test_quadro_do_logotipo(self):
+        PNG = b"\x89PNG\r\n\x1a\n" + b"\x00\x00\x00\rIHDR" + struct.pack(">II", 900, 300) + b"\x00" * 8
+        self.assertEqual(folhas.tipo_da_imagem(PNG), "image/png")
+        self.assertEqual(folhas.tipo_da_imagem(b"\xff\xd8\xff\xe0abc"), "image/jpeg")
+        self.assertEqual(folhas.tipo_da_imagem(b'<?xml version="1.0"?>\n<svg xmlns="x"/>'), "image/svg+xml")
+        self.assertIsNone(folhas.tipo_da_imagem(b"texto qualquer"))
+        with self.assertRaises(ValueError):
+            folhas.dados_do_logo(b"texto qualquer")
+        with self.assertRaises(ValueError):
+            folhas.dados_do_logo(b"")
+        with self.assertRaises(ValueError):
+            folhas.dados_do_logo(PNG + b"\x00" * folhas.LOGO_MAXIMO_BYTES)
+        logo = folhas.dados_do_logo(PNG)
+        self.assertEqual(logo[0], "image/png")
+        # sem logotipo: o quadro vazio com o rótulo; com ele, a imagem dentro do quadro, sem deformar
+        vazio = ET.fromstring(folhas.modelo_svg("A3"))
+        self.assertIn("LOGOTIPO", [t.text for t in vazio.iter("{http://www.w3.org/2000/svg}text")])
+        raiz = ET.fromstring(folhas.modelo_svg("A3", None, logo))
+        imagem = next(raiz.iter("{http://www.w3.org/2000/svg}image"))
+        x0, y0, x1, y1 = folhas.retangulo_do_carimbo("A3")
+        lx, ly, lw, lh = folhas.retangulo_do_logo()
+        # 900 × 300 (3:1) no quadro de 46 × 24 mm: toda a largura, 15,33 mm de altura, centrada na vertical
+        self.assertAlmostEqual(float(imagem.get("x")), x0 + lx + folhas.FOLGA_LOGO, places=2)
+        self.assertAlmostEqual(float(imagem.get("width")), lw - 2 * folhas.FOLGA_LOGO, places=2)
+        self.assertAlmostEqual(float(imagem.get("height")), (lw - 2 * folhas.FOLGA_LOGO) / 3, places=2)
+        self.assertAlmostEqual(float(imagem.get("y")) + float(imagem.get("height")) / 2, 297 - y1 + ly + lh / 2,
+                               places=2)
+        self.assertEqual(imagem.get("preserveAspectRatio"), "xMidYMid meet")
+        self.assertTrue(imagem.get("{http://www.w3.org/1999/xlink}href").startswith("data:image/png;base64,"))
+        self.assertNotIn("LOGOTIPO", [t.text for t in raiz.iter("{http://www.w3.org/2000/svg}text")])
+        # a linha entre o projeto e o conteúdo não atravessa o logotipo
+        y_meio = 297 - y1 + 2 * folhas.ALTURA_LINHA_CARIMBO
+        for caminho in raiz.iter("{http://www.w3.org/2000/svg}path"):
+            if caminho.get("d", "").startswith("M") and f",{y_meio:g} H" in caminho.get("d"):
+                self.assertTrue(caminho.get("d").startswith(f"M {x0 + lw:g},"))
+        self.assertEqual(folhas.tamanho_da_imagem(PNG), (900, 300))
+        self.assertEqual(folhas.tamanho_da_imagem(b"GIF89a" + struct.pack("<HH", 40, 20)), (40, 20))
+        jpeg = b"\xff\xd8\xff\xe0" + struct.pack(">H", 4) + b"ab" + b"\xff\xc0" + struct.pack(">HBHH", 17, 8, 120, 640)
+        self.assertEqual(folhas.tamanho_da_imagem(jpeg + b"\x00" * 12), (640, 120))
+        self.assertEqual(folhas.tamanho_da_imagem(b'<svg xmlns="x" viewBox="0 0 400 200">'), (400.0, 200.0))
+        self.assertEqual(folhas.tamanho_da_imagem(b'<svg width="30" height="60">'), (30.0, 60.0))
+        self.assertIsNone(folhas.tamanho_da_imagem(b"<svg>"))
+        self.assertEqual(folhas.encaixar_imagem((0, 0, 40, 20), (10, 10)), (10.0, 0.0, 20.0, 20.0))
+        self.assertEqual(folhas.encaixar_imagem((0, 0, 40, 20), None), (0, 0, 40, 20))
+        # a marca e o nome do arquivo mudam com o logotipo
+        cores = ("#F5C400", "#43A047")
+        self.assertEqual(folhas.marca_do_modelo(cores), "2|#F5C400|#43A047")
+        self.assertTrue(folhas.marca_do_modelo(cores, logo).startswith("2|#F5C400|#43A047|logo "))
+        self.assertEqual(folhas.nome_do_modelo("A1", cores, None, cores), "Circuits_A1.svg")
+        self.assertRegex(folhas.nome_do_modelo("A1", cores, logo, cores), r"^Circuits_A1_logo[0-9a-f]{10}\.svg$")
+
+    def test_fonte_das_tabelas(self):
+        self.assertEqual(folhas.fonte_das_tabelas("win32"), "Arial")
+        self.assertEqual(folhas.fonte_das_tabelas("darwin"), "Helvetica")
+        self.assertEqual(folhas.fonte_das_tabelas("linux"), "DejaVu Sans")
 
     def test_numeros_e_nomes(self):
         self.assertEqual(folhas.rotulo_folha(2, 5), "02/05")

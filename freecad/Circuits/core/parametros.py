@@ -44,6 +44,9 @@ CAMPOS = {
     "desenhista": ("", "Carimbo: desenho (desenhista)", "Quem desenhou; aparece no carimbo de todas as folhas"),
     "responsavel": ("", "Carimbo: responsável técnico", "Aparece no carimbo de todas as folhas"),
     "registro": ("", "Carimbo: CREA / CFT", "Registro do responsável técnico"),
+    "logo": ("", "Carimbo: logotipo (arquivo)",
+             "Imagem PNG, JPG ou SVG da empresa de projeto, no quadro do canto esquerdo do carimbo de todas as "
+             "folhas; caminho completo ou relativo à pasta do projeto. Em branco, o quadro fica vazio"),
     # faixa de destaque do carimbo, com fundo colorido (``core.folhas.DISCIPLINAS`` e ``FASES``)
     "disciplina": ("Elétrico", "Carimbo: disciplina",
                    "Elétrico, Hidráulico, Sanitário, Águas pluviais, Arquitetônico, Estrutural, Climatização, "

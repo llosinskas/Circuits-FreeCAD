@@ -9,8 +9,11 @@ das usuais). O carimbo é um modelo SVG do TechDraw com campos editáveis
 Coordenadas da folha em mm, com origem no canto inferior esquerdo (como o TechDraw);
 as do SVG do modelo têm o Y para baixo. Escala ``n`` quer dizer 1:n.
 """
+import base64
+import hashlib
 import math
 import re
+import struct
 import unicodedata
 from xml.sax.saxutils import escape
 
@@ -18,7 +21,7 @@ FORMATOS = {"A0": (1189.0, 841.0), "A1": (841.0, 594.0), "A2": (594.0, 420.0), "
             "A4": (297.0, 210.0)}
 FORMATO_PADRAO = "A1"
 MARGEM_ESQUERDA = 25.0
-CARIMBO_LARGURA = 180.0
+CARIMBO_LARGURA = 200.0
 CARIMBO_ALTURA = 70.0  # cinco linhas de 14 mm: a faixa de destaque e as quatro do carimbo
 FOLGA = 5.0  # da margem até a primeira vista e entre o carimbo e as vistas
 ESPACO_ENTRE_VISTAS = 10.0
@@ -29,24 +32,42 @@ ESCALAS = (1, 2, 5, 10, 20, 25, 50, 75, 100, 125, 200, 250, 500, 1000)
 AMPLIACAO_DETALHE = 2.0  # o detalhe sai em pelo menos o dobro da escala da folha
 
 # (chave, rótulo, x, largura, linha) — linhas de 14 mm de cima para baixo, x a partir da esquerda do carimbo;
-# a linha 0 é a faixa de destaque (disciplina e fase, com fundo colorido)
+# a linha 0 é a faixa de destaque (disciplina e fase, com fundo colorido); nas linhas 1 e 2, à esquerda,
+# o quadro do logotipo da empresa de projeto (``LOGO_CARIMBO``)
 CAMPOS_CARIMBO = (
-    ("Disciplina", "DISCIPLINA", 0, 105, 0),
-    ("Fase", "FASE DO PROJETO", 105, 75, 0),
-    ("Projeto", "PROJETO", 0, 180, 1),
-    ("Titulo", "CONTEÚDO DA FOLHA", 0, 180, 2),
-    ("Obra", "OBRA / ENDEREÇO", 0, 80, 3),
-    ("Cliente", "CLIENTE", 80, 60, 3),
-    ("Desenho", "DESENHO", 140, 40, 3),
-    ("Responsavel", "RESPONSÁVEL TÉCNICO", 0, 70, 4),
-    ("Registro", "CREA / CFT", 70, 30, 4),
-    ("Data", "DATA", 100, 25, 4),
-    ("Escala", "ESCALA", 125, 25, 4),
-    ("Folha", "FOLHA", 150, 15, 4),
-    ("Revisao", "REV.", 165, 15, 4),
+    ("Disciplina", "DISCIPLINA", 0, 115, 0),
+    ("Fase", "FASE DO PROJETO", 115, 85, 0),
+    ("Projeto", "PROJETO", 50, 150, 1),
+    ("Titulo", "CONTEÚDO DA FOLHA", 50, 150, 2),
+    ("Obra", "OBRA / ENDEREÇO", 0, 90, 3),
+    ("Cliente", "CLIENTE", 90, 70, 3),
+    ("Desenho", "DESENHO", 160, 40, 3),
+    ("Responsavel", "RESPONSÁVEL TÉCNICO", 0, 80, 4),
+    ("Registro", "CREA / CFT", 80, 30, 4),
+    ("Data", "DATA", 110, 25, 4),
+    ("Escala", "ESCALA", 135, 25, 4),
+    ("Folha", "FOLHA", 160, 20, 4),
+    ("Revisao", "REV.", 180, 20, 4),
 )
+# quadro do logotipo: (x, primeira linha, largura, quantas linhas) — 50 × 28 mm
+LOGO_CARIMBO = (0, 1, 50, 2)
+FOLGA_LOGO = 2.0  # da imagem até a borda do quadro
 LINHAS_CARIMBO = 5
 ALTURA_LINHA_CARIMBO = 14.0
+
+
+# Fonte das tabelas na folha (planilha no TechDraw): ele usa uma fonte só, sem alternativa, e a padrão
+# (osifont) tem, em algumas instalações, os símbolos de tolerância geométrica no lugar das minúsculas
+# (o quantitativo saía com "Q—∠Ø..." em vez de "Quantitativo").
+FONTES_TABELA = {"win32": "Arial", "darwin": "Helvetica"}
+FONTE_TABELA_PADRAO = "DejaVu Sans"  # Linux; o FreeCAD também a traz
+MM_POR_PX_TABELA = 25.4 / 96  # o TechDraw desenha a coluna da planilha (largura em px) a 96 px por polegada
+
+
+def fonte_das_tabelas(plataforma):
+    """Fonte das tabelas na folha para a plataforma (``sys.platform``)."""
+    return next((fonte for prefixo, fonte in FONTES_TABELA.items() if str(plataforma).startswith(prefixo)),
+                FONTE_TABELA_PADRAO)
 
 
 def margens(formato):
@@ -189,6 +210,121 @@ def cores_do_destaque(destaque):
     return destaque["Disciplina"][1], destaque["Fase"][1]
 
 
+# --- logotipo da empresa de projeto ---------------------------------------------------------------
+
+VERSAO_CARIMBO = "2"  # muda quando o desenho do carimbo muda: as folhas antigas ganham o modelo novo
+LOGO_MAXIMO_BYTES = 2 * 1024 * 1024  # o modelo leva a imagem dentro, e o FreeCAD guarda uma cópia por folha
+FORMATOS_LOGO = {"image/png": "PNG", "image/jpeg": "JPG", "image/gif": "GIF", "image/svg+xml": "SVG"}
+
+
+def retangulo_do_logo():
+    """(x, y, largura, altura) do quadro do logotipo, a partir do canto superior esquerdo do carimbo
+    (Y para baixo, como no SVG do modelo)."""
+    x, linha, largura, linhas = LOGO_CARIMBO
+    return float(x), linha * ALTURA_LINHA_CARIMBO, float(largura), linhas * ALTURA_LINHA_CARIMBO
+
+
+def tipo_da_imagem(conteudo):
+    """Tipo MIME da imagem pelos primeiros bytes (PNG, JPEG, GIF ou SVG); None se não for uma delas."""
+    if conteudo.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png"
+    if conteudo.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg"
+    if conteudo[:6] in (b"GIF87a", b"GIF89a"):
+        return "image/gif"
+    inicio = conteudo[:4096].lstrip(b"\xef\xbb\xbf \t\r\n").lower()
+    if (inicio.startswith(b"<?xml") or inicio.startswith(b"<svg") or inicio.startswith(b"<!--")) and b"<svg" in inicio:
+        return "image/svg+xml"
+    return None
+
+
+def tamanho_da_imagem(conteudo):
+    """(largura, altura) da imagem pelo cabeçalho (PNG, JPEG, GIF; SVG pelo viewBox ou width e height),
+    ou None se não der para saber."""
+    try:
+        if conteudo.startswith(b"\x89PNG"):
+            return struct.unpack(">II", conteudo[16:24])
+        if conteudo[:6] in (b"GIF87a", b"GIF89a"):
+            return struct.unpack("<HH", conteudo[6:10])
+        if conteudo.startswith(b"\xff\xd8"):
+            i = 2
+            while i + 9 < len(conteudo):
+                if conteudo[i] != 0xFF:
+                    i += 1
+                    continue
+                marca = conteudo[i + 1]
+                if 0xC0 <= marca <= 0xCF and marca not in (0xC4, 0xC8, 0xCC):
+                    altura, largura = struct.unpack(">HH", conteudo[i + 5:i + 9])
+                    return largura, altura
+                i += 2 + struct.unpack(">H", conteudo[i + 2:i + 4])[0]
+            return None
+        texto = conteudo[:8192].decode("utf-8", "ignore")
+        cabeca = re.search(r"<svg\b[^>]*>", texto, re.S)
+        if cabeca:
+            atributos = cabeca.group(0)
+            caixa = re.search(r'viewBox\s*=\s*["\']([^"\']+)["\']', atributos)
+            if caixa:
+                numeros = [float(n) for n in re.split(r"[\s,]+", caixa.group(1).strip())]
+                if len(numeros) == 4:
+                    return numeros[2], numeros[3]
+            medidas = [re.search(rf'\b{nome}\s*=\s*["\']\s*([0-9.]+)', atributos) for nome in ("width", "height")]
+            if all(medidas):
+                return float(medidas[0].group(1)), float(medidas[1].group(1))
+    except (struct.error, ValueError, IndexError):
+        pass
+    return None
+
+
+def encaixar_imagem(caixa, tamanho_imagem):
+    """(x, y, largura, altura) da imagem centrada na caixa (x, y, largura, altura) sem deformar.
+
+    O Qt (TechDraw) não respeita o ``preserveAspectRatio`` do ``<image>``: a proporção vai na conta."""
+    x, y, largura, altura = caixa
+    if not tamanho_imagem or tamanho_imagem[0] <= 0 or tamanho_imagem[1] <= 0:
+        return caixa
+    fator = min(largura / tamanho_imagem[0], altura / tamanho_imagem[1])
+    w, h = tamanho_imagem[0] * fator, tamanho_imagem[1] * fator
+    return x + (largura - w) / 2.0, y + (altura - h) / 2.0, w, h
+
+
+def dados_do_logo(conteudo):
+    """(tipo MIME, imagem em base64) do arquivo do logotipo, para ir dentro do modelo da folha.
+
+    Raises:
+        ValueError: arquivo vazio, maior que ``LOGO_MAXIMO_BYTES`` ou fora de PNG, JPG, GIF e SVG.
+    """
+    if not conteudo:
+        raise ValueError("o arquivo do logotipo está vazio")
+    if len(conteudo) > LOGO_MAXIMO_BYTES:
+        raise ValueError(f"o logotipo tem {len(conteudo) / 1024 / 1024:.1f} MB; use uma imagem de até "
+                         f"{LOGO_MAXIMO_BYTES // 1024 // 1024} MB (cada folha guarda uma cópia)")
+    tipo = tipo_da_imagem(conteudo)
+    if tipo is None:
+        raise ValueError("o logotipo precisa ser uma imagem PNG, JPG, GIF ou SVG")
+    return tipo, base64.b64encode(conteudo).decode("ascii")
+
+
+def _codigo_do_logo(logo):
+    return hashlib.sha1(logo[1].encode("ascii")).hexdigest()[:10] if logo else ""
+
+
+def marca_do_modelo(cores, logo=None):
+    """O que está desenhado no modelo da folha (versão do carimbo, cores da faixa e o logotipo),
+    para saber quando trocar o arquivo."""
+    marca = "|".join((VERSAO_CARIMBO,) + tuple(cores))
+    return marca + (f"|logo {_codigo_do_logo(logo)}" if logo else "")
+
+
+def nome_do_modelo(formato, cores, logo=None, padrao=None):
+    """Nome do arquivo do modelo: ``Circuits_A1.svg`` com as cores ``padrao`` e sem logotipo;
+    ``Circuits_A1_1565C0_B71C1C.svg`` com outras cores; ``..._logo<código>.svg`` com o logotipo."""
+    sufixo = "" if padrao is not None and tuple(cores) == tuple(padrao) else \
+        "_" + "_".join(c.lstrip("#").upper() for c in cores)
+    if logo:
+        sufixo += "_logo" + _codigo_do_logo(logo)
+    return f"Circuits_{formato}{sufixo}.svg"
+
+
 def valores_do_carimbo(parametros, nome_documento, folha, numero, total):
     """Textos do carimbo de uma folha, a partir das fontes (a escala fica com ``organizar``).
 
@@ -264,12 +400,15 @@ def proximo_detalhe(usados):
 
 # --- modelo SVG com o carimbo ----------------------------------------------------------------
 
-def modelo_svg(formato, cores=None):
-    """Modelo do TechDraw: borda nas margens, carimbo com os campos editáveis de ``CAMPOS_CARIMBO``.
+def modelo_svg(formato, cores=None, logo=None):
+    """Modelo do TechDraw: borda nas margens, carimbo com os campos editáveis de ``CAMPOS_CARIMBO``
+    e o quadro do logotipo (``LOGO_CARIMBO``).
 
     Args:
         cores: (cor da disciplina, cor da fase), #RRGGBB, do fundo da faixa de destaque
             (``cores_do_destaque``); None, as do padrão (Elétrico, Projeto executivo).
+        logo: (tipo MIME, base64) de ``dados_do_logo``: a imagem vai dentro do quadro, centrada e
+            sem deformar; None, o quadro fica vazio, com o rótulo LOGOTIPO.
     """
     if cores is None:
         cores = (DISCIPLINAS[DISCIPLINA_PADRAO][0], FASES[FASE_PADRAO][0])
@@ -281,6 +420,7 @@ def modelo_svg(formato, cores=None):
     linhas = [
         '<?xml version="1.0" encoding="UTF-8" standalone="no"?>',
         '<svg xmlns="http://www.w3.org/2000/svg" version="1.1" '
+        'xmlns:xlink="http://www.w3.org/1999/xlink" '
         'xmlns:freecad="http://www.freecadweb.org/wiki/index.php?title=Svg_Namespace" '
         f'width="{largura:g}mm" height="{altura:g}mm" viewBox="0 0 {largura:g} {altura:g}">',
         f'<!-- Folha {formato} da bancada Circuits: margens da NBR 10068 e carimbo -->',
@@ -297,15 +437,28 @@ def modelo_svg(formato, cores=None):
         f'<rect x="{cx0:g}" y="{cy0:g}" width="{CARIMBO_LARGURA:g}" height="{CARIMBO_ALTURA:g}" '
         'style="stroke-width:0.5"/>',
     ]
+    lx, ly, lw, lh = retangulo_do_logo()
+    logo_x, logo_linha, _, logo_linhas = LOGO_CARIMBO
     for linha in range(1, LINHAS_CARIMBO):
         y = cy0 + linha * ALTURA_LINHA_CARIMBO
         espessura = 0.5 if linha == 1 else 0.35  # a faixa de destaque separada por uma linha mais forte
-        linhas.append(f'<path d="M {cx0:g},{y:g} H {cx0 + CARIMBO_LARGURA:g}" style="stroke-width:{espessura}"/>')
+        inicio = cx0 + lx + lw if logo_linha < linha < logo_linha + logo_linhas else cx0  # não corta o logotipo
+        linhas.append(f'<path d="M {inicio:g},{y:g} H {cx0 + CARIMBO_LARGURA:g}" style="stroke-width:{espessura}"/>')
     divisores = sorted({(x, linha) for _, _, x, _, linha in CAMPOS_CARIMBO if x > 0})
     for x, linha in divisores:
         y = cy0 + linha * ALTURA_LINHA_CARIMBO
         linhas.append(f'<path d="M {cx0 + x:g},{y:g} V {y + ALTURA_LINHA_CARIMBO:g}" style="stroke-width:0.35"/>')
     linhas.append('</g>')
+    if logo:
+        tipo, dados = logo
+        caixa = (cx0 + lx + FOLGA_LOGO, cy0 + ly + FOLGA_LOGO, lw - 2 * FOLGA_LOGO, lh - 2 * FOLGA_LOGO)
+        ix, iy, iw, ih = encaixar_imagem(caixa, tamanho_da_imagem(base64.b64decode(dados)))
+        linhas.append(f'<image x="{ix:.3f}" y="{iy:.3f}" width="{iw:.3f}" height="{ih:.3f}" '
+                      f'preserveAspectRatio="xMidYMid meet" xlink:href="data:{tipo};base64,{dados}"/>')
+    else:
+        linhas.append(f'<text x="{cx0 + lx + lw / 2:g}" y="{cy0 + ly + lh / 2 + 1.0:g}" '
+                      'style="font-family:osifont,sans-serif;font-size:3px;fill:#9E9E9E;stroke:none;'
+                      'text-anchor:middle">LOGOTIPO</text>')
     linhas.append('<g style="font-family:osifont,sans-serif;fill:#000000;stroke:none">')
     for chave, rotulo, x, _, linha in CAMPOS_CARIMBO:
         x0, y0 = cx0 + x + 1.5, cy0 + linha * ALTURA_LINHA_CARIMBO
