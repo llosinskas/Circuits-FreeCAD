@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- Legenda do unifilar: disjuntor (terminais e arco), DR (retângulo) e condutores, com o texto de cada linha -->
+  <path d="M4 16H8M16 16H22M8 16A4 4 0 0 1 16 16M4 34H8M16 34H22M8 30H16V38H8ZM4 52H22M9 48V56M15 48V56M12 48H18M30 16H58M30 34H58M30 52H58" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#ffffff" stroke-width="7" stroke-opacity="0.85"/>
+  <path d="M4 16H8M16 16H22M8 16A4 4 0 0 1 16 16M4 34H8M16 34H22M8 30H16V38H8ZM4 52H22M9 48V56M15 48V56M12 48H18" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#b06000" stroke-width="3"/>
+  <circle cx="8" cy="16" r="1.6" fill="#b06000"/>
+  <circle cx="16" cy="16" r="1.6" fill="#b06000"/>
+  <path d="M30 16H58M30 34H58M30 52H58" fill="none" stroke-linecap="round" stroke="#1a73e8" stroke-width="3"/>
+</svg>

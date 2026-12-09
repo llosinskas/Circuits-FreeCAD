@@ -35,7 +35,7 @@ PLANILHAS = ("parametros_do_projeto", "notas_do_projeto", "centro_medicao", "est
              "lista_de_verticais", "ocupacao_eletrodutos", "calculo_aterramento", "quadro", "circuitos_de",
              "componentes_de", "quadro_cargas_de", "revisao_componentes", "quantitativos_do_projeto",
              "detalhamentos_do_projeto")
-DIAGRAMAS = ("quadro_origem", "multifilar_de", "diagrama_gerador")
+DIAGRAMAS = ("quadro_origem", "multifilar_de", "diagrama_gerador", "legenda_unifilar")
 DOCUMENTOS_POR_NOME = ("Legenda_simbolos", "Notas_projeto", "Detalhes_verticais", "Identificacao_pontos")
 DOCUMENTOS_POR_MARCA = ("esquema_grupo_de", "detalhe_tipico")
 TIPOS_DE_FOLHA = ("TechDraw::DrawPage",)

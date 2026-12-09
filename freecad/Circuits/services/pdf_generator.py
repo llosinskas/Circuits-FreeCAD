@@ -20,6 +20,7 @@ TIPOS_DE_DIAGRAMA = (
     ("quadro_origem", "Unifilar", "quadro_origem"),
     ("multifilar_de", "Multifilar", "multifilar_de"),
     ("diagrama_gerador", "Transferência rede/gerador (QTA)", None),
+    ("legenda_unifilar", "Legenda do unifilar", None),
 )
 LARGURA_IMAGEM = 2000  # px
 ALTURA_MAXIMA_IMAGEM = 2800  # px

@@ -309,6 +309,7 @@ def scenario(doc):
     result["steps"]["demanda"] = avisos[-1]
     run("GerarUnifilar")
     result["steps"]["unifilar"] = snapshot(doc)
+    run("LegendaUnifilar")
 
     base_quantitativo = os.path.join(tempfile.gettempdir(), "circuits_smoke_quantitativo")
     salvar_original = QtWidgets.QFileDialog.getSaveFileName
@@ -321,6 +322,8 @@ def scenario(doc):
     }
     run("GerarUnifilar")  # segunda execução: precisa substituir, não duplicar
     result["steps"]["unifilar_repetido"] = [o["name"] for o in snapshot(doc)]
+    result["steps"]["legenda_unifilar"] = [str(o.legenda_unifilar) for o in doc.Objects
+                                           if hasattr(o, "legenda_unifilar")]  # refeita pelo Unifilar, sem duplicar
 
     import Draft
     wire = Draft.make_wire([App.Vector(0, 0, 0), App.Vector(1000, 0, 0), App.Vector(1000, 1000, 0)])

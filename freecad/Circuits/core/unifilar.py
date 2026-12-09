@@ -80,6 +80,17 @@ def polos_do_disjuntor(centro, raio, fases, h):
             for i in range(n)]
 
 
+def marca_do_condutor(x, t, condutor):
+    """Traço de um condutor cruzando a linha em ``x`` (altura ``t``): fase 'F' reto, neutro 'N' em L
+    invertido (barra para a esquerda no topo) e terra 'T' em T, como na planta."""
+    linhas = [(x, -t / 2, x, t / 2)]
+    if condutor == "N":
+        linhas.append((x - t / 3, t / 2, x, t / 2))
+    elif condutor == "T":
+        linhas.append((x - t / 3, t / 2, x + t / 3, t / 2))
+    return linhas
+
+
 def geometria(h, dr=False, fases=1, neutro=True, terra=True):
     """Primitivas do circuito, na origem do barramento.
 
@@ -121,14 +132,8 @@ def geometria(h, dr=False, fases=1, neutro=True, terra=True):
     base = X_CONDUTORES * h
     t, passo = ALTURA_TRACO * h, PASSO_TRACO * h
     xc = base
-    for _ in range(max(1, min(3, int(fases)))):
-        linhas.append((xc, -t / 2, xc, t / 2))
-        xc += passo
-    if neutro:
-        linhas += [(xc, -t / 2, xc, t / 2), (xc - t / 3, t / 2, xc, t / 2)]
-        xc += passo
-    if terra:
-        linhas += [(xc, -t / 2, xc, t / 2), (xc - t / 3, t / 2, xc + t / 3, t / 2)]
+    for marca in ["F"] * max(1, min(3, int(fases))) + (["N"] if neutro else []) + (["T"] if terra else []):
+        linhas += marca_do_condutor(xc, t, marca)
         xc += passo
 
     # Seta
@@ -380,3 +385,227 @@ def transferencia(dados, cargas, h, destino=None, saida_ate=None):
     for indice, descricao in enumerate(listadas):
         textos.append((fim + 0.4 * h, y_saida - (0.6 + 0.55 * indice) * h, descricao, texto))
     return {"linhas": linhas, "arcos": arcos, "circulos": circulos, "textos": textos, "saida": (fim, y_saida)}
+
+
+# --- Legenda do diagrama -------------------------------------------------------
+
+# (chave, descrição), na ordem da legenda: proteção, quadro, condutores, circuito e transferência.
+LEGENDA = (
+    ("disjuntor_1", "Disjuntor termomagnético monopolar"),
+    ("disjuntor_2", "Disjuntor termomagnético bipolar"),
+    ("disjuntor_3", "Disjuntor termomagnético tripolar"),
+    ("dr", "Interruptor diferencial residual (DR) do circuito"),
+    ("dr_grupo", "DR de um grupo de circuitos, com o sub-barramento"),
+    ("idr", "Interruptor DR geral do quadro (IDR)"),
+    ("dps", "Dispositivo de proteção contra surtos (DPS), ligado à terra"),
+    ("medidor", "Medidor de energia (kWh)"),
+    ("barramento", "Barramento de fases do quadro, de onde saem os circuitos"),
+    ("barras", "Barras de neutro (N) e de terra (PE) do quadro"),
+    ("fase", "Condutor fase: traço simples"),
+    ("neutro", "Condutor neutro: traço em L invertido"),
+    ("terra", "Condutor de proteção (PE): traço em T"),
+    ("circuito", "Circuito terminal: a seta vai para a carga"),
+    ("gerador", "Grupo motor-gerador (GMG)"),
+    ("contator", "Contato do contator (K1 rede, K2 gerador)"),
+    ("intertravamento", "Intertravamento entre K1 e K2 (tracejado)"),
+    ("qta", "Quadro de transferência automática (QTA)"),
+)
+CHAVES_LEGENDA = tuple(chave for chave, _ in LEGENDA)
+TITULO_LEGENDA = "LEGENDA DO DIAGRAMA UNIFILAR"
+# Circuito de exemplo da "leitura de um circuito", com o significado de cada texto.
+EXEMPLO_LEGENDA = {"protecao": "C16A", "fases": "R", "dr": "DR", "sensibilidade": "30mA", "secao": "#2,5 mm²",
+                   "potencia": "1200 W", "numero": "C1", "descricao": "Tomadas sala"}
+LEITURA_DO_EXEMPLO = (
+    "C16A: curva (B, C ou D) e corrente nominal do disjuntor",
+    "R: fase(s) ligada(s) (R, S, T)",
+    "30mA: sensibilidade do DR",
+    "#2,5 mm²: seção dos condutores",
+    "1200 W: potência do circuito",
+    "C1 Tomadas sala: número e destino do circuito",
+)
+X_DESCRICAO_LEGENDA = 4.0  # início das descrições, em alturas de texto
+ALTURA_TEXTO_LEGENDA = 0.5
+ALTURA_TITULO_LEGENDA = 0.8
+FOLGA_LEGENDA = 0.6  # entre as linhas da legenda, em alturas de texto
+MARGEM_LEGENDA = 0.8  # do quadro em volta ao conteúdo
+
+
+def itens_usados(quadros, gerador=False):
+    """Chaves de ``LEGENDA`` usadas nos diagramas, na ordem da legenda.
+
+    Args:
+        quadros: [(dados do quadro, circuitos completos, tem medição)] de cada diagrama desenhado.
+        gerador: há o diagrama da transferência rede/gerador.
+    """
+    usados = set()
+    for dados, circuitos, medicao in quadros:
+        usados.update(("barramento", "fase"))
+        try:
+            fases_geral = int(float(str(dados.get("numero_fases", "") or 3).replace(",", ".")))
+        except ValueError:
+            fases_geral = 3
+        usados.add(f"disjuntor_{max(1, min(3, fases_geral))}")
+        if regras_quadro.verdadeiro(dados.get("neutro", "")):
+            usados.update(("neutro", "barras"))
+        if regras_quadro.verdadeiro(dados.get("terra", "")):
+            usados.update(("terra", "barras"))
+        if regras_quadro.idr_geral(dados):
+            usados.add("idr")
+        if regras_quadro.verdadeiro(dados.get("DPS", "")):
+            usados.add("dps")
+        if medicao:
+            usados.add("medidor")
+        for circuito in circuitos:
+            fases, neutro, terra = condutores_do_circuito(circuito)
+            usados.update((f"disjuntor_{fases}", "circuito"))
+            usados.update(chave for chave, sim in (("neutro", neutro), ("terra", terra)) if sim)
+            if regras_quadro.grupo_dr(circuito):
+                usados.add("dr_grupo")
+            elif textos(circuito).get("dr"):
+                usados.add("dr")
+    if gerador:
+        usados.update(("disjuntor_3", "gerador", "contator", "intertravamento", "qta"))
+    return [chave for chave in CHAVES_LEGENDA if chave in usados]
+
+
+def _retangulo(x1, y1, x2, y2):
+    return [(x1, y1, x2, y1), (x2, y1, x2, y2), (x2, y2, x1, y2), (x1, y2, x1, y1)]
+
+
+def simbolo_da_legenda(chave, h):
+    """Desenho de um item da legenda, com a ponta esquerda em x = 0 e a linha do diagrama em y = 0.
+
+    Returns:
+        {'linhas', 'arcos', 'circulos', 'textos': [(x, y, texto, altura)]}, como ``transferencia``.
+    """
+    linhas, arcos, circulos, rotulos = [], [], [], []
+    r = RAIO_TERMINAL * h
+    pequeno = ALTURA_TEXTO * h * 0.8
+    if chave.startswith("disjuntor_"):
+        terminais, arco = _disjuntor(0.6 * h, 0.0, h)
+        circulos += terminais
+        arcos += arco
+        linhas += [(0.0, 0.0, 0.6 * h - r, 0.0), (1.6 * h + r, 0.0, 2.2 * h, 0.0)]
+        linhas += polos_do_disjuntor(1.1 * h, h / 2, int(chave[-1]), h)
+    elif chave in ("dr", "idr", "dr_grupo"):
+        largura, altura = (LARGURA_IDR, ALTURA_IDR) if chave == "idr" else (LARGURA_DR, ALTURA_DR)
+        e, d, meia = 0.4 * h, (0.4 + largura) * h, altura * h / 2
+        linhas += [(0.0, 0.0, e, 0.0)] + _retangulo(e, -meia, d, meia)
+        rotulos.append((e + 0.25 * h, -0.2 * h, "IDR" if chave == "idr" else "DR", ALTURA_TEXTO * h))
+        if chave == "dr_grupo":  # sub-barramento com dois circuitos saindo dele
+            sub = d + 0.6 * h
+            linhas += [(d, 0.0, sub, 0.0), (sub, 0.0, sub, -h)]
+            for y in (0.0, -h):
+                circulos.append((sub, y, r))
+                linhas.append((sub, y, sub + 0.8 * h, y))
+        else:
+            linhas.append((d, 0.0, d + 0.5 * h, 0.0))
+    elif chave == "dps":  # o do quadro (``services.unifilar.desenhar_dps``) reduzido, pendurado na linha
+        s, cx = 0.35, 1.1 * h
+        linhas.append((0.0, 0.0, 2.2 * h, 0.0))
+        for x1, y1, x2, y2 in ((0, 0, 0, -0.5), (-1, -0.5, 1, -0.5), (-1, -0.5, -1, -4), (1, -0.5, 1, -4),
+                               (-1, -4, 1, -4), (-0.5, -1, 0.5, -1), (-0.5, -1, 0, -2), (0.5, -1, 0, -2),
+                               (0, -4, 0, -4.5), (-0.5, -4.5, 0.5, -4.5), (-0.25, -4.75, 0.25, -4.75),
+                               (-0.125, -5, 0.125, -5)):
+            linhas.append((cx + x1 * s * h, y1 * s * h, cx + x2 * s * h, y2 * s * h))
+    elif chave == "medidor":
+        raio = 0.5 * h
+        linhas.append((0.0, 0.0, 2.2 * h, 0.0))
+        circulos.append((1.1 * h, 0.0, raio))
+        rotulos.append((0.8 * h, 0.12 * h, "kWh", pequeno * 0.8))
+    elif chave == "barramento":
+        linhas += [(0.4 * h, 0.6 * h, 0.4 * h, -0.6 * h), (0.4 * h, 0.4 * h, 2.2 * h, 0.4 * h),
+                   (0.4 * h, -0.4 * h, 2.2 * h, -0.4 * h)]
+    elif chave == "barras":
+        for y, nome in ((0.3 * h, "N"), (-0.3 * h, "PE")):
+            linhas.append((0.0, y, 1.6 * h, y))
+            rotulos.append((1.8 * h, y - 0.15 * h, nome, pequeno))
+    elif chave in ("fase", "neutro", "terra"):
+        linhas.append((0.0, 0.0, 2.2 * h, 0.0))
+        linhas += marca_do_condutor(1.1 * h, ALTURA_TRACO * h, {"fase": "F", "neutro": "N", "terra": "T"}[chave])
+    elif chave == "circuito":
+        s = TAMANHO_SETA * h
+        linhas += [(0.0, 0.0, 2.2 * h, 0.0), (2.2 * h, 0.0, 2.2 * h - s, 0.6 * s), (2.2 * h, 0.0, 2.2 * h - s, -0.6 * s)]
+    elif chave == "gerador":
+        raio = 0.5 * h
+        circulos.append((raio, 0.0, raio))
+        arcos += _senoide(raio, 0.0, raio)
+        linhas.append((2 * raio, 0.0, 2.2 * h, 0.0))
+    elif chave == "contator":
+        linhas += [(0.0, 0.0, 0.6 * h, 0.0), (0.6 * h, 0.0, 1.7 * h, 0.5 * h), (1.8 * h, 0.0, 2.2 * h, 0.0)]
+    elif chave == "intertravamento":
+        y = 0.5 * h
+        while y > -0.5 * h:
+            linhas.append((1.1 * h, y, 1.1 * h, y - 0.25 * h))
+            y -= 0.5 * h
+    elif chave == "qta":
+        linhas += _retangulo(0.0, -0.5 * h, 2.2 * h, 0.5 * h)
+        rotulos.append((0.45 * h, -0.2 * h, "QTA", ALTURA_TEXTO * h))
+    else:
+        raise KeyError(f"Item da legenda desconhecido: {chave}")
+    return {"linhas": linhas, "arcos": arcos, "circulos": circulos, "textos": rotulos}
+
+
+def _faixa_vertical(forma):
+    """(y mínimo, y máximo) das linhas, arcos (com o raio inteiro) e círculos."""
+    ys = [y for x1, y1, x2, y2 in forma["linhas"] for y in (y1, y2)]
+    ys += [y for cx, cy, raio, *_ in forma["arcos"] + forma["circulos"] for y in (cy - raio, cy + raio)]
+    return (min(ys), max(ys)) if ys else (0.0, 0.0)
+
+
+def legenda(chaves, h, exemplo=True):
+    """Desenho da legenda do unifilar: título, um símbolo e uma descrição por item e, com ``exemplo``
+    e algum circuito, a leitura de um circuito (o desenho com os textos e o significado de cada um),
+    dentro de um retângulo.
+
+    Coordenadas com o canto de cima à esquerda do retângulo na origem (y para baixo é negativo).
+
+    Args:
+        chaves: itens de ``LEGENDA`` (``itens_usados``).
+        h: altura do texto do diagrama [mm].
+    Returns:
+        {'linhas', 'arcos', 'circulos', 'textos': [(x, y, texto, altura)], 'largura', 'altura'}.
+    """
+    linhas, arcos, circulos, rotulos = [], [], [], []
+    texto = ALTURA_TEXTO_LEGENDA * h
+    margem = MARGEM_LEGENDA * h
+    descricoes = dict(LEGENDA)
+    y = -margem - ALTURA_TITULO_LEGENDA * h
+    rotulos.append((margem, y, TITULO_LEGENDA, ALTURA_TITULO_LEGENDA * h))
+    largura = margem + len(TITULO_LEGENDA) * 0.6 * ALTURA_TITULO_LEGENDA * h
+    y -= FOLGA_LEGENDA * h
+    for chave in chaves:
+        forma = simbolo_da_legenda(chave, h)
+        baixo, cima = _faixa_vertical(forma)
+        cima, baixo = max(cima, texto / 2), min(baixo, -texto / 2)
+        linha = y - cima  # a linha do diagrama do item
+        linhas += [(margem + x1, linha + y1, margem + x2, linha + y2) for x1, y1, x2, y2 in forma["linhas"]]
+        arcos += [(margem + cx, linha + cy, raio, a, b) for cx, cy, raio, a, b in forma["arcos"]]
+        circulos += [(margem + cx, linha + cy, raio) for cx, cy, raio in forma["circulos"]]
+        rotulos += [(margem + x, linha + yt, t, alt) for x, yt, t, alt in forma["textos"]]
+        x_texto = margem + X_DESCRICAO_LEGENDA * h
+        rotulos.append((x_texto, linha - texto / 2, descricoes[chave], texto))
+        largura = max(largura, x_texto + len(descricoes[chave]) * 0.6 * texto)
+        y = linha + baixo - FOLGA_LEGENDA * h
+    if exemplo and "circuito" in chaves:
+        y -= 0.4 * h
+        rotulos.append((margem, y - texto, "Leitura de um circuito", texto * 1.2))
+        y -= texto * 1.2 + 1.8 * h
+        forma = geometria(h, dr=True, fases=1, neutro=True, terra=True)
+        linhas += [(margem + x1, y + y1, margem + x2, y + y2) for x1, y1, x2, y2 in forma["linhas"]]
+        arcos += [(margem + cx, y + cy, raio, a, b) for cx, cy, raio, a, b in forma["arcos"]]
+        circulos += [(margem + cx, y + cy, raio) for cx, cy, raio in forma["circulos"]]
+        for chave, valor in EXEMPLO_LEGENDA.items():
+            x, yt = forma["textos"][chave]
+            rotulos.append((margem + x, y + yt, valor, ALTURA_TEXTO * h * (1.25 if chave == "numero" else 1.0)))
+        largura = max(largura, margem + (COMPRIMENTO + 0.4) * h + len(EXEMPLO_LEGENDA["descricao"]) * 0.6 * ALTURA_TEXTO * h)
+        y -= 1.6 * h
+        for frase in LEITURA_DO_EXEMPLO:
+            rotulos.append((margem, y - texto, frase, texto))
+            largura = max(largura, margem + len(frase) * 0.6 * texto)
+            y -= texto * 1.6
+    largura += margem
+    altura = -y + margem
+    linhas += _retangulo(0.0, 0.0, largura, -altura)
+    return {"linhas": linhas, "arcos": arcos, "circulos": circulos, "textos": rotulos,
+            "largura": largura, "altura": altura}

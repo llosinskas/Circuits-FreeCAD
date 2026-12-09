@@ -5,7 +5,7 @@ mudam (vistas postas à mão numa folha da bancada se perdem)."""
 from freecad.Circuits.services import detalhes, folhas, pavimentos, quantitativos
 from freecad.Circuits.services import parametros as servico_parametros
 
-MARCAS_DIAGRAMAS = ("quadro_origem", "multifilar_de", "diagrama_gerador")
+MARCAS_DIAGRAMAS = ("quadro_origem", "multifilar_de", "diagrama_gerador", "legenda_unifilar")
 
 
 def _por_nome(doc, nome):

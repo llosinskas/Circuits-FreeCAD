@@ -476,3 +476,88 @@ def gerar_multifilares(doc, quadros, h=ALTURA_PADRAO):
         feitos += 1
     doc.recompute()
     return feitos
+
+
+MARCA_LEGENDA = "legenda_unifilar"
+AFASTAMENTO_LEGENDA = 4  # em alturas de texto: a legenda fica à direita de todos os diagramas
+
+
+def _dados_dos_diagramas(doc):
+    """([(dados, circuitos, tem medição)] dos quadros com unifilar desenhado, há transferência do gerador)."""
+    quadros = []
+    for grupo in [o for o in doc.Objects if hasattr(o, "quadro_origem") and hasattr(o, "Group")]:
+        quadro = doc.getObject(grupo.quadro_origem)
+        if quadro is None:
+            continue
+        try:
+            dados = planilhas.ler_quadro(quadro)
+            quadros.append((dados, planilhas.ler_circuitos_completos(quadro), tem_medicao(doc, dados.get("origem", ""))))
+        except Exception as e:
+            App.Console.PrintWarning(f"Legenda do unifilar sem o quadro {quadro.Label}: {e}\n")
+    gerador = any(hasattr(o, "diagrama_gerador") and hasattr(o, "Group") for o in doc.Objects)
+    return quadros, gerador
+
+
+def _canto_dos_diagramas(doc):
+    """(x máximo, y máximo) das formas dos diagramas unifilar, multifilar e da transferência, ou None."""
+    caixas = []
+    for grupo in [o for o in doc.Objects if hasattr(o, "Group")
+                  and any(hasattr(o, m) for m in ("quadro_origem", "multifilar_de", "diagrama_gerador"))]:
+        for obj in grupo.Group:
+            try:
+                caixa = obj.Shape.BoundBox
+            except Exception:
+                continue
+            if caixa.isValid():
+                caixas.append(caixa)
+    if not caixas:
+        return None
+    return max(c.XMax for c in caixas), max(c.YMax for c in caixas)
+
+
+def tem_diagrama(doc):
+    """Há algum unifilar ou o diagrama da transferência desenhado."""
+    return any(hasattr(o, "Group") and (hasattr(o, "quadro_origem") or hasattr(o, "diagrama_gerador"))
+               for o in doc.Objects)
+
+
+def gerar_legenda(doc, h=ALTURA_PADRAO):
+    """Recria a legenda do diagrama unifilar (``core.unifilar.legenda``) com os símbolos usados nos
+    diagramas desenhados (``core.unifilar.itens_usados``).
+
+    É um grupo com a propriedade ``legenda_unifilar`` (as chaves dos itens), com um Sketch e os textos,
+    à direita de todos os diagramas e alinhado ao topo deles, ou onde o usuário a deixou.
+
+    Returns:
+        Quantidade de símbolos da legenda (0 sem diagrama).
+    """
+    quadros, gerador = _dados_dos_diagramas(doc)
+    chaves = desenho.itens_usados(quadros, gerador)
+    posicao = None
+    for antigo in [o for o in doc.Objects if hasattr(o, MARCA_LEGENDA) and hasattr(o, "Group")]:
+        sketch = next((o for o in antigo.Group if o.TypeId == "Sketcher::SketchObject"), None)
+        if sketch is not None:
+            posicao = sketch.Placement.Base  # mantém onde o usuário deixou
+        nome = antigo.Name
+        antigo.removeObjectsFromDocument()
+        doc.removeObject(nome)
+    if not chaves:
+        doc.recompute()
+        return 0
+    if posicao is None:
+        canto = _canto_dos_diagramas(doc)
+        posicao = App.Vector(canto[0] + AFASTAMENTO_LEGENDA * h, canto[1], 0) if canto else App.Vector(0, 0, 0)
+    grupo = doc.addObject("App::DocumentObjectGroup", "legenda_unifilar")
+    grupo.Label = "Legenda_unifilar"
+    grupo.addProperty("App::PropertyString", MARCA_LEGENDA, "Diagrama", "Símbolos da legenda do diagrama unifilar")
+    setattr(grupo, MARCA_LEGENDA, ", ".join(chaves))
+    _desenhar_forma(doc, desenho.legenda(chaves, h), grupo, "Legenda_unifilar")
+    _deslocar(grupo, posicao)
+    doc.recompute()
+    return len(chaves)
+
+
+def atualizar_legenda(doc, h=ALTURA_PADRAO):
+    """Refaz a legenda do unifilar, se ela já foi gerada (depois de gerar os diagramas de novo)."""
+    if any(hasattr(o, MARCA_LEGENDA) for o in doc.Objects):
+        gerar_legenda(doc, h)

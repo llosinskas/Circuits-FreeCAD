@@ -183,6 +183,7 @@ class GerarUnifilar:
         if doc:
             unifilar.gerar_diagramas(doc, _quadros_ou_criar(doc))
             unifilar.gerar_diagrama_gerador(doc)  # só se o projeto tiver gerador calculado
+            unifilar.atualizar_legenda(doc)  # a legenda já gerada acompanha os símbolos usados
 
     def IsActive(self):
         return True
@@ -255,6 +256,34 @@ class GerarMultifilar:
             "Multifilar",
             "Gera o diagrama multifilar de cada quadro: barramentos R, S, T, N e PE, e cada circuito com um "
             "condutor por fase, neutro e terra, os polos do disjuntor e o DR",
+        )
+
+
+class LegendaUnifilar:
+    """Legenda dos símbolos do diagrama unifilar: só os usados nos diagramas desenhados."""
+
+    TITULO = "Legenda do unifilar"
+
+    def Activated(self):
+        doc = documento_ou_aviso()
+        if not doc:
+            return
+        if not unifilar.tem_diagrama(doc):
+            avisar(self.TITULO, "Nenhum diagrama unifilar no projeto. Gere primeiro o diagrama com o botão Unifilar.")
+            return
+        quantidade = unifilar.gerar_legenda(doc)
+        if quantidade:
+            concluido(self.TITULO, f"Legenda com {quantidade} símbolo(s), à direita dos diagramas.")
+        else:
+            avisar(self.TITULO, "Os diagramas não têm quadro legível: confira as planilhas dos quadros.")
+
+    def GetResources(self):
+        return recursos(
+            "legenda_unifilar.svg",
+            self.TITULO,
+            "Gera a legenda do diagrama unifilar com os símbolos usados nos diagramas (disjuntores, DR, IDR, DPS, "
+            "medidor, barramentos, condutores, gerador e QTA) e a leitura dos textos de um circuito. "
+            "Gerar o unifilar de novo atualiza a legenda",
         )
 
 
@@ -340,5 +369,6 @@ Gui.addCommand("CircuitosQuadro", padronizar(CircuitosQuadro()))
 Gui.addCommand("MontarCircuitos", padronizar(MontarCircuitos()))
 Gui.addCommand("ComponentesQuadro", padronizar(ComponentesQuadro()))
 Gui.addCommand("GerarUnifilar", padronizar(GerarUnifilar()))
+Gui.addCommand("LegendaUnifilar", padronizar(LegendaUnifilar()))
 Gui.addCommand("GerarPlanilha", padronizar(GerarPlanilha()))
 Gui.addCommand("QuadroCargas", padronizar(QuadroCargas(), transacao=False))

@@ -271,6 +271,7 @@ O IDR aparece na entrada, depois do disjuntor geral e do DPS, com a especificaç
 
 - **Diagramas ▾ > Unifilar** desenha um diagrama por quadro: entrada, medição (se houver), disjuntor geral, DPS, barramentos, os circuitos com disjuntor, DR, condutores, seção, potência e descrição, os grupos de DR (seção 7) e as barras de neutro e de terra.
 - **Diagramas ▾ > Multifilar** desenha cada condutor separado, com os barramentos R, S, T, N e PE na vertical e os circuitos distribuídos dos dois lados: C1, C3, C5... à esquerda e C2, C4... à direita.
+- **Diagramas ▾ > Legenda do unifilar** desenha, à direita dos diagramas, a legenda só com os símbolos usados neles (disjuntores, DR, IDR, DPS, medidor, barramentos, condutores e, com gerador, o GMG e o QTA) e a leitura dos textos de um circuito. Gere o unifilar antes; quando você gerar o unifilar de novo, a legenda é atualizada no mesmo lugar. Ela entra na folha dos diagramas (**Folhas do projeto**) e no relatório PDF.
 - Os símbolos seguem a prática brasileira: disjuntor com dois terminais e o arco, com um traço por polo sobre o arco (um no monopolar, dois no bipolar, três no tripolar), DR como retângulo, DPS com a seta para a terra. Nos condutores, a fase é um traço simples, o neutro um L invertido e o terra (PE) um T, as mesmas marcas da fiação na planta.
 - Depois de mudar a planilha de circuitos, gere o diagrama de novo: ele é recriado no mesmo lugar.
 - Os diagramas ficam na pasta do quadro (*Térreo > Quadros e medição*).
