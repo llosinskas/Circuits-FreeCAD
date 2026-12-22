@@ -106,6 +106,16 @@ class TestCorDaTensao(unittest.TestCase):
         for chave in ("quadro_distribuicao", "caixa_passagem", "haste_aterramento", "fotocelula"):
             self.assertIsNone(simbolos.tensao_do_simbolo(chave, "127V"), chave)
 
+    def test_quem_nao_e_carga_tem_a_cor_do_tipo(self):
+        cor = simbolos.cor_do_simbolo
+        self.assertEqual(cor("fotocelula", "127V"), simbolos.COR_INTERRUPTOR)
+        self.assertEqual(cor("captor_franklin", "127V"), cor("haste_aterramento", "127V"))
+        self.assertIsNone(cor("caixa_passagem", "127V"))
+        self.assertEqual(cor("chuveiro", "220V"), simbolos.cor_da_tensao(220))
+        usadas = {cor(s, "") for s in ("quadro_distribuicao", "fotocelula", "bep")}
+        usadas |= {simbolos.cor_da_tensao(v) for v in (127, 220, 380)}
+        self.assertEqual(len(usadas), 6)
+
     def test_cores_diferentes(self):
         cores = [simbolos.cor_da_tensao(v) for v in (127, 220, 380, None)]
         self.assertEqual(len(set(cores)), 4)

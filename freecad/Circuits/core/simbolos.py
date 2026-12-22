@@ -36,6 +36,23 @@ CORES_DA_TENSAO = (  # (abaixo de [V], cor RGB de 0 a 1, nome da cor)
     (float("inf"), (0.48, 0.12, 0.64), "roxo"),  # 380, 440
 )
 
+# Cor dos que não são carga, pelo tipo (longe do azul, do vermelho e do roxo das tensões).
+COR_INTERRUPTOR = (0.1, 0.5, 0.1)  # verde: interruptores, botão de campainha e fotocélula
+CORES_DA_CATEGORIA = {
+    QUADRO: (0.0, 0.6, 0.7),  # azul-petróleo
+    COMANDO: COR_INTERRUPTOR,
+    ATERRAMENTO: (0.75, 0.45, 0.2),  # cobre, como os condutores do SPDA
+    SPDA: (0.75, 0.45, 0.2),
+}
+
+
+def cor_do_simbolo(simbolo, tensao):
+    """Cor do símbolo na planta: a da tensão nas cargas, a do tipo nos outros; None se não tem (caixa de passagem)."""
+    volts = tensao_do_simbolo(simbolo, tensao)
+    if volts is not None:
+        return cor_da_tensao(volts)
+    return CORES_DA_CATEGORIA.get(CATALOGO.get(simbolo, {}).get("categoria"))
+
 
 def tensao_em_volts(texto):
     """Volts (inteiro) do texto da propriedade Tensao; "Bifásica" (tomada antiga) é 220. None se não for número."""

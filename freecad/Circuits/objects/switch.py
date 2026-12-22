@@ -8,13 +8,22 @@ import FreeCAD as App
 import Part
 import math
 
-from freecad.Circuits.objects.ponto import acompanhar_cota
+from freecad.Circuits.core.simbolos import COR_INTERRUPTOR
+from freecad.Circuits.objects.ponto import acompanhar_cota, cor_e_a_padrao, pintar
 
 try:
     import FreeCADGui as Gui
     GUI_AVAILABLE = True
 except ImportError:
     GUI_AVAILABLE = False
+
+
+def pintar_interruptor(obj, ao_abrir=False):
+    """Pinta o interruptor de verde; ao abrir um arquivo, só se ele ainda está no preto padrão."""
+    vista = getattr(obj, "ViewObject", None)
+    if vista is None or not getattr(obj, "CorAutomatica", False) or (ao_abrir and not cor_e_a_padrao(vista)):
+        return
+    pintar(vista, COR_INTERRUPTOR)
 
 
 class Switch:
@@ -73,6 +82,14 @@ class Switch:
                 "App::PropertyFloat", "Escala", "Símbolo 2D",
                 "Multiplica o tamanho do símbolo (2 = dobro)"
             ).Escala = 1.0
+
+        if not hasattr(obj, "CorAutomatica"):
+            self._criando = True  # criar a propriedade não repinta (a cor pode ser do usuário)
+            obj.addProperty(
+                "App::PropertyBool", "CorAutomatica", "Símbolo 2D",
+                "Interruptor em verde na planta. Desligue para escolher a cor na aba Vista"
+            ).CorAutomatica = True
+            self._criando = False
 
         # --- Geração 3D ---
         if not hasattr(obj, "Altura3D"):
@@ -153,12 +170,15 @@ class Switch:
         obj.Shape = compound
 
     def onChanged(self, fp, prop):
-        """Mantém o símbolo 2D do interruptor na cota do piso do pavimento."""
+        """Mantém o símbolo 2D do interruptor na cota do piso do pavimento e na cor automática."""
         acompanhar_cota(fp, prop)
+        if prop == "CorAutomatica" and not getattr(self, "_criando", False) and "Restore" not in getattr(fp, "State", ()):
+            pintar_interruptor(fp)
 
     def onDocumentRestored(self, obj):
         """Acrescenta propriedades criadas em versões mais novas da bancada (como CotaPiso)."""
         self._add_properties(obj)
+        pintar_interruptor(obj, ao_abrir=True)
 
     def dumps(self):
         return {"Type": self.Type}
@@ -218,6 +238,7 @@ def create_switch(name="Interruptor", placement=None):
 
     if GUI_AVAILABLE:
         ViewProviderSwitch(obj.ViewObject)
+        pintar_interruptor(obj)
 
     if placement:
         obj.Placement = placement

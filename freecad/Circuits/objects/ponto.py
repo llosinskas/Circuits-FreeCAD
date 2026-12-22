@@ -63,23 +63,40 @@ def adicionar_cor_por_tensao(obj):
     """Propriedade que liga a cor automática (False deixa a cor da aba Vista por conta do usuário)."""
     if not hasattr(obj, "CorPorTensao"):
         obj.addProperty("App::PropertyBool", "CorPorTensao", "Símbolo 2D",
-                        "Cor do símbolo pela tensão: 127 V azul, 220 V vermelho, 380 V roxo (115, 230, 254 e 440 V, a cor da faixa). "
+                        "Cor do símbolo pela tensão: 127 V azul, 220 V vermelho, 380 V roxo (115, 230, 254 e 440 V, a cor da faixa); "
+                        "quadros, comandos, SPDA e aterramento, pela cor do tipo. "
                         "Desligue para escolher a cor na aba Vista")
         obj.CorPorTensao = True
 
 
-def pintar_pela_tensao(obj):
-    """Pinta o símbolo com a cor da tensão dele; os que não são carga ficam como estão."""
-    vista = getattr(obj, "ViewObject", None)
-    if vista is None or not getattr(obj, "CorPorTensao", False):
-        return
-    volts = simbolos.tensao_do_simbolo(str(getattr(obj, "Simbolo", "")), getattr(obj, "Tensao", ""))
-    if volts is None:
-        return
-    cor = simbolos.cor_da_tensao(volts)
+def cor_e_a_padrao(vista):
+    """Se a linha ainda está no preto padrão do FreeCAD (ninguém escolheu a cor)."""
+    return max(vista.LineColor[:3]) <= 0.11
+
+
+def pintar(vista, cor):
+    """Pinta as linhas e os pontos, sem regravar a cor que já está lá."""
     for nome in ("LineColor", "PointColor"):
         if hasattr(vista, nome) and any(abs(a - b) > 0.005 for a, b in zip(getattr(vista, nome), cor)):
             setattr(vista, nome, cor)
+
+
+def pintar_pela_tensao(obj, ao_abrir=False):
+    """Pinta o símbolo com a cor da tensão ou, nos que não são carga, a do tipo.
+
+    Ao abrir um arquivo, os que não são carga só mudam se ainda estão no preto padrão: antes de
+    terem cor automática, o usuário podia tê-los pintado sem desligar ``CorPorTensao``.
+    """
+    vista = getattr(obj, "ViewObject", None)
+    if vista is None or not getattr(obj, "CorPorTensao", False):
+        return
+    simbolo, tensao = str(getattr(obj, "Simbolo", "")), getattr(obj, "Tensao", "")
+    cor = simbolos.cor_do_simbolo(simbolo, tensao)
+    if cor is None:
+        return
+    if ao_abrir and simbolos.tensao_do_simbolo(simbolo, tensao) is None and not cor_e_a_padrao(vista):
+        return
+    pintar(vista, cor)
 
 
 def acompanhar_tensao(obj, prop):
@@ -222,7 +239,7 @@ class PontoEletrico:
     def onDocumentRestored(self, obj):
         """Acrescenta propriedades criadas em versões mais novas da bancada."""
         self._add_properties(obj, getattr(obj, "Simbolo", "tomada_baixa"))
-        pintar_pela_tensao(obj)  # projetos de antes da cor por tensão
+        pintar_pela_tensao(obj, ao_abrir=True)  # projetos de antes da cor automática
 
     def dumps(self):
         return {"Type": self.Type}

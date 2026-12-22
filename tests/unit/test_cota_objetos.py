@@ -59,6 +59,21 @@ class TestAcompanharCota(unittest.TestCase):
         self.switch.Switch.onChanged(None, fp, "CotaPiso")
         self.assertEqual(fp.Placement.Base.z, 3000.0)
 
+    def test_cor_do_tipo_e_cor_escolhida_pelo_usuario(self):
+        preto, rosa = (0.1, 0.1, 0.1, 0.0), (0.9, 0.2, 0.6, 0.0)
+
+        def quadro(cor, **props):
+            return types.SimpleNamespace(Simbolo="quadro_distribuicao", Tensao="220V", CorPorTensao=True,
+                                         CorAutomatica=True, ViewObject=types.SimpleNamespace(LineColor=cor), **props)
+        for pintar in (self.ponto.pintar_pela_tensao, self.switch.pintar_interruptor):
+            antigo, pintado = quadro(preto), quadro(rosa)
+            pintar(antigo, ao_abrir=True)
+            pintar(pintado, ao_abrir=True)
+            self.assertNotEqual(antigo.ViewObject.LineColor, preto)
+            self.assertEqual(pintado.ViewObject.LineColor, rosa)  # projeto antigo com a cor do usuário
+            pintar(pintado)
+            self.assertEqual(pintado.ViewObject.LineColor, antigo.ViewObject.LineColor)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
