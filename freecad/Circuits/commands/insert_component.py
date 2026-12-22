@@ -156,18 +156,45 @@ class InsertSwitch(_CriarEPosicionar):
         return recursos(
             "interruptor.svg",
             "Interruptor simples",
-            "Insere um interruptor simples (uma tecla, um ponto de comando) e posiciona com o mouse",
+            "Insere um interruptor simples (uma tecla, um ponto de comando); clique na parede: a ponta da linha fica nela",
         )
 
 
-def _criar_interruptor(tipo):
+def _criar_interruptor(tipo, secoes=1):
     def criar():
         obj = create_switch()
         if obj:
             obj.Tipo = tipo
+            if secoes > 1:
+                obj.Secoes = secoes
+                obj.Comando = ""  # cada seção recebe a letra dela no Ligar interruptor
             App.activeDocument().recompute()
         return obj
     return criar
+
+
+class InsertSwitch2(_CriarEPosicionar):
+    criar = staticmethod(_criar_interruptor("Simples", 2))
+    mensagem = "Interruptor de 2 seções criado."
+
+    def GetResources(self):
+        return recursos(
+            "interruptor_2.svg",
+            "Interruptor 2 seções",
+            "Insere dois interruptores na mesma caixa (círculo cortado ao meio); ligue cada seção às luzes dela",
+        )
+
+
+class InsertSwitch3(_CriarEPosicionar):
+    criar = staticmethod(_criar_interruptor("Simples", 3))
+    mensagem = "Interruptor de 3 seções criado."
+
+    def GetResources(self):
+        return recursos(
+            "interruptor_3.svg",
+            "Interruptor 3 seções",
+            "Insere três interruptores na mesma caixa (círculo em três partes); ligue cada seção às luzes dela",
+        )
 
 
 class InsertSwitchParalelo(_CriarEPosicionar):
@@ -178,7 +205,7 @@ class InsertSwitchParalelo(_CriarEPosicionar):
         return recursos(
             "interruptor_paralelo.svg",
             "Interruptor paralelo",
-            "Insere um interruptor paralelo (three-way), para comandar a luz de dois lugares",
+            "Insere um interruptor paralelo (three-way, sigla P), para comandar a luz de dois lugares",
         )
 
 
@@ -189,8 +216,8 @@ class InsertSwitchIntermediario(_CriarEPosicionar):
     def GetResources(self):
         return recursos(
             "interruptor_intermediario.svg",
-            "Interruptor intermed.",
-            "Insere um interruptor intermediário (four-way), para comandar a luz de três ou mais lugares",
+            "Interruptor four-way",
+            "Insere um interruptor intermediário (four-way, sigla FW), para comandar a luz de três ou mais lugares",
         )
 
 
@@ -370,6 +397,8 @@ Gui.addCommand("InsertEquipaments", padronizar(Equipaments(), transacao=False))
 Gui.addCommand("InsertWire", padronizar(Wire(), transacao=False))
 Gui.addCommand("InsertConduit", padronizar(Conduit(), transacao=False))
 Gui.addCommand("InsertSwitch", padronizar(InsertSwitch(), transacao=False))
+Gui.addCommand("InsertSwitch2", padronizar(InsertSwitch2(), transacao=False))
+Gui.addCommand("InsertSwitch3", padronizar(InsertSwitch3(), transacao=False))
 Gui.addCommand("InsertSwitchParalelo", padronizar(InsertSwitchParalelo(), transacao=False))
 Gui.addCommand("InsertSwitchIntermediario", padronizar(InsertSwitchIntermediario(), transacao=False))
 Gui.addCommand("InsertLighting", padronizar(InsertLighting(), transacao=False))

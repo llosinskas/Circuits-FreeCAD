@@ -37,7 +37,7 @@ class TestLegenda(unittest.TestCase):
         self.assertEqual([chave for chave, *_ in itens],
                          ["tomada_baixa", "luz_teto", "interruptor_simples", "interruptor_paralelo"])
         self.assertTrue(itens[3][2].startswith("Interruptor paralelo - "))
-        self.assertEqual(len(itens[3][1]), 3)  # círculo e duas linhas
+        self.assertEqual(len(itens[3][1]), 3 + 6)  # círculo, duas linhas e a sigla P
 
     def test_cor_de_cada_tensao_usada(self):
         def ponto(simbolo, tensao, cor=True):

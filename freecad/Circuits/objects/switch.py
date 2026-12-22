@@ -1,14 +1,16 @@
 """
 Objeto FeaturePython para Interruptor (Switch).
-Desenha o símbolo 2D na planta (círculo + linha na borda; RaioSimbolo x Escala)
+Desenha o símbolo 2D na planta (círculo cortado pelo número de seções + linha na borda; RaioSimbolo x Escala),
+fixado pela ponta da linha, na parede,
 e armazena propriedades para geração posterior da caixa 3D.
 """
 
-import FreeCAD as App
-import Part
 import math
 
-from freecad.Circuits.core.simbolos import COR_INTERRUPTOR
+import FreeCAD as App
+import Part
+
+from freecad.Circuits.core.simbolos import COR_INTERRUPTOR, FIXACOES, MAXIMO_SECOES, geometria_interruptor, sigla_interruptor
 from freecad.Circuits.objects.ponto import acompanhar_cota, cor_e_a_padrao, pintar
 
 try:
@@ -26,6 +28,39 @@ def pintar_interruptor(obj, ao_abrir=False):
     pintar(vista, COR_INTERRUPTOR)
 
 
+def secoes_do(obj):
+    """Número de interruptores na caixa; 1 nos objetos de versões antigas."""
+    return max(1, int(getattr(obj, "Secoes", 1) or 1))
+
+
+def fixado_pela_linha(obj):
+    return str(getattr(obj, "Fixacao", "")) == "Linha"
+
+
+def _angulo(obj):
+    """Rotação do símbolo na planta [graus]."""
+    eixo = obj.Placement.Rotation.multVec(App.Vector(1, 0, 0))
+    return math.degrees(math.atan2(eixo.y, eixo.x))
+
+
+def centro_do_simbolo(obj):
+    """Centro do desenho, na planta: o do círculo no interruptor fixado pela linha; senão, o ponto de inserção."""
+    if not fixado_pela_linha(obj):
+        return obj.Placement.Base
+    escala = float(getattr(obj, "Escala", 1.0) or 1.0)
+    distancia = (float(obj.RaioSimbolo) + float(obj.LinhaComprimento)) * (escala if escala > 0 else 1.0)
+    return obj.Placement.multVec(App.Vector(distancia, 0, 0))
+
+
+def lado_do_ambiente(obj):
+    """1 se o interruptor fixado pela linha está virado para cima na planta (parede embaixo dele), -1 se
+    para baixo, 0 nos outros casos. Diz de que lado do símbolo os textos não caem na parede."""
+    if not fixado_pela_linha(obj):
+        return 0
+    y = obj.Placement.Rotation.multVec(App.Vector(1, 0, 0)).y
+    return 1 if y > 0.5 else -1 if y < -0.5 else 0
+
+
 class Switch:
     """FeaturePython customizado para representar um Interruptor na planta 2D."""
 
@@ -33,9 +68,11 @@ class Switch:
 
     def __init__(self, obj):
         obj.Proxy = self
-        self._add_properties(obj)
+        self._add_properties(obj, fixacao="Linha")
 
-    def _add_properties(self, obj):
+    def _add_properties(self, obj, fixacao="Centro"):
+        """Cria as propriedades que faltam. ``fixacao`` vale só para a propriedade nova: os
+        interruptores de projetos antigos foram postos pelo centro e continuam onde estão."""
         # --- Snap especial do Draft: o eletroduto prende no ponto da caixa ---
         if not hasattr(obj, "SnapPoints"):
             obj.addProperty("App::PropertyVectorList", "SnapPoints", "Símbolo 2D",
@@ -53,7 +90,7 @@ class Switch:
         if not hasattr(obj, "Comando"):
             obj.addProperty(
                 "App::PropertyString", "Comando", "Interruptor",
-                "Letra do comando (a, b, c, ...)"
+                "Letra do comando (a, b, c, ...); com mais de uma seção, uma letra para cada (a,b)"
             ).Comando = "a"
 
         if not hasattr(obj, "Tipo"):
@@ -64,7 +101,20 @@ class Switch:
             obj.Tipo = ["Simples", "Paralelo", "Intermediário"]
             obj.Tipo = "Simples"
 
+        if not hasattr(obj, "Secoes"):
+            obj.addProperty(
+                "App::PropertyIntegerConstraint", "Secoes", "Interruptor",
+                "Número de interruptores na mesma caixa: o círculo do símbolo é cortado em tantas partes"
+            ).Secoes = (1, 1, MAXIMO_SECOES, 1)
+
         # --- Geometria 2D ---
+        if not hasattr(obj, "Fixacao"):
+            obj.addProperty(
+                "App::PropertyEnumeration", "Fixacao", "Símbolo 2D",
+                "Ponto do símbolo que fica na parede: a ponta da linha ou o centro do círculo"
+            ).Fixacao = list(FIXACOES)
+            obj.Fixacao = fixacao
+
         if not hasattr(obj, "RaioSimbolo"):
             obj.addProperty(
                 "App::PropertyDistance", "RaioSimbolo", "Símbolo 2D",
@@ -82,6 +132,12 @@ class Switch:
                 "App::PropertyFloat", "Escala", "Símbolo 2D",
                 "Multiplica o tamanho do símbolo (2 = dobro)"
             ).Escala = 1.0
+
+        if not hasattr(obj, "MostrarTipo"):
+            obj.addProperty(
+                "App::PropertyBool", "MostrarTipo", "Símbolo 2D",
+                "Escreve o tipo ao lado do círculo: S (simples), P (paralelo) ou FW (four-way)"
+            ).MostrarTipo = True
 
         if not hasattr(obj, "CorAutomatica"):
             self._criando = True  # criar a propriedade não repinta (a cor pode ser do usuário)
@@ -126,7 +182,7 @@ class Switch:
             ).CaixaProfundidade = 40.0
 
     def execute(self, obj):
-        """Gera o símbolo 2D: círculo + linha saindo da borda, no plano Z=0."""
+        """Gera o símbolo 2D (``core.simbolos.geometria_interruptor``), no plano Z=0."""
         raio = obj.RaioSimbolo.Value if hasattr(obj.RaioSimbolo, "Value") else float(obj.RaioSimbolo)
         linha = obj.LinhaComprimento.Value if hasattr(obj.LinhaComprimento, "Value") else float(obj.LinhaComprimento)
 
@@ -136,42 +192,28 @@ class Switch:
             linha *= escala
         if raio <= 0:
             return
-        afastamento = raio * 0.2  # distância entre as linhas do paralelo e do intermediário
-
         edges = []
+        tipo, fixacao = str(getattr(obj, "Tipo", "Simples")), str(getattr(obj, "Fixacao", "Centro"))
+        formas = geometria_interruptor(tipo, secoes=secoes_do(obj), fixacao=fixacao, raio=raio, linha=linha)
+        if getattr(obj, "MostrarTipo", True):
+            formas += sigla_interruptor(tipo, fixacao=fixacao, angulo=_angulo(obj), raio=raio, linha=linha)
+        for forma in formas:
+            if forma[0] == "circulo":
+                edges.append(Part.makeCircle(forma[3], App.Vector(forma[1], forma[2], 0), App.Vector(0, 0, 1)))
+            else:
+                edges.append(Part.makeLine(App.Vector(forma[1], forma[2], 0), App.Vector(forma[3], forma[4], 0)))
 
-        # Círculo no plano XY (Z=0), centrado na origem local do objeto
-        circle = Part.makeCircle(raio, App.Vector(0, 0, 0), App.Vector(0, 0, 1))
-        edges.append(circle)
-
-        # Linha horizontal saindo da borda direita do círculo
-        if linha > 0:
-            p_start = App.Vector(raio, 0, 0)
-            p_end = App.Vector(raio + linha, 0, 0)
-            line = Part.makeLine(p_start, p_end)
-            edges.append(line)
-
-        # Adiciona linhas extras baseado no tipo
-        tipo = obj.Tipo if hasattr(obj, "Tipo") else "Simples"
-        if tipo == "Paralelo":
-            # Segunda linha paralela (deslocada 20 % do raio para cima)
-            p_start2 = App.Vector(raio, afastamento, 0)
-            p_end2 = App.Vector(raio + linha, afastamento, 0)
-            edges.append(Part.makeLine(p_start2, p_end2))
-        elif tipo == "Intermediário":
-            # Duas linhas extras (paralelas acima e abaixo)
-            for dy in [afastamento, -afastamento]:
-                p_s = App.Vector(raio, dy, 0)
-                p_e = App.Vector(raio + linha, dy, 0)
-                edges.append(Part.makeLine(p_s, p_e))
-
-        # Vértice no centro (a caixa), onde o snap do Draft prende o eletroduto.
+        # Vértice no ponto de inserção (a caixa), onde o snap do Draft prende o eletroduto.
         compound = Part.makeCompound(edges + [Part.Vertex(App.Vector(0, 0, 0))])
         obj.Shape = compound
 
     def onChanged(self, fp, prop):
         """Mantém o símbolo 2D do interruptor na cota do piso do pavimento e na cor automática."""
         acompanhar_cota(fp, prop)
+        if prop == "Secoes" and hasattr(fp, "CaixaLargura") and "Restore" not in getattr(fp, "State", ()):
+            de, para = (60.0, 100.0) if secoes_do(fp) > 3 else (100.0, 60.0)  # caixa 4x4 ou 4x2; outra medida fica
+            if float(fp.CaixaLargura) == de:
+                fp.CaixaLargura = para
         if prop == "CorAutomatica" and not getattr(self, "_criando", False) and "Restore" not in getattr(fp, "State", ()):
             pintar_interruptor(fp)
 
@@ -238,6 +280,7 @@ def create_switch(name="Interruptor", placement=None):
 
     if GUI_AVAILABLE:
         ViewProviderSwitch(obj.ViewObject)
+        obj.ViewObject.PointSize = 1  # os vértices borrariam a sigla do tipo
         pintar_interruptor(obj)
 
     if placement:

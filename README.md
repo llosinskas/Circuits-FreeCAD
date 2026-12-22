@@ -80,7 +80,7 @@ O [Guia de uso](docs/Guia_de_uso.md) mostra este caminho passo a passo, com o qu
 | Tomadas | Tomada baixa, média, alta, de piso |
 | Energia | Chuveiro, ar-condicionado, ventilador, ponto de força, campainha |
 | Iluminação | Luz de teto, arandela, luminária tubular, luz embutida, luz de emergência |
-| Comandos | Interruptor simples, paralelo, intermediário, botão de campainha, fotocélula |
+| Comandos | Interruptor simples, de 2 e 3 seções, paralelo, four-way (intermediário), botão de campainha, fotocélula |
 | Eletrodutos (barra *Infraestrutura*) | Caixa de passagem (além das ferramentas de eletroduto, altura e descidas) |
 | Aterramento | Haste de aterramento, caixa de inspeção, BEP |
 | Quadros | Quadro de distribuição (QD), de comando (QC), de medição (QM), medição agrupada (CM), grupo gerador (GMG) e quadro de transferência (QTA) |
@@ -222,7 +222,8 @@ Tudo o que é gerado a partir dos símbolos fica no pavimento deles: a identific
 ### Circuitos e interruptores
 
 - **Definir circuito:** dá o mesmo circuito (e, se quiser, o quadro) aos pontos selecionados; sugere o próximo número livre.
-- **Ligar interruptor:** dá a mesma letra de comando (a, b, c...) ao interruptor e às luminárias selecionadas. Para paralelos, selecione os dois interruptores junto.
+- **Ligar interruptor:** dá a mesma letra de comando (a, b, c...) ao interruptor e às luminárias selecionadas. Para paralelos, selecione os dois interruptores junto. No interruptor de 2 ou 3 seções, repita com cada grupo de luzes: cada seção recebe a letra dela (`a,b`).
+- **Símbolo do interruptor:** o círculo é cortado pelo número de interruptores na caixa (propriedade *Secoes*, de 1 a 6), e a sigla ao lado diz o tipo: **S** simples, **P** paralelo, **FW** four-way (desligue em *MostrarTipo*). O símbolo é fixado pela ponta da linha: clique na parede e o círculo fica para dentro do ambiente (**R** gira). Interruptores de projetos antigos continuam fixados pelo centro; mude *Fixacao* para *Linha* se quiser.
 - **Cor pela tensão:** o símbolo de cada ponto de carga tem a cor da propriedade *Tensao*: 127 V azul, 220 V vermelho, 380 V roxo. A cor muda junto com a tensão, sai nas folhas, e a legenda ganha uma linha por tensão usada. A legenda mostra cada símbolo na cor em que ele está na planta; a mesma tomada em 127 V e em 220 V aparece em duas linhas, uma de cada cor. Clique de novo em **Legenda** depois de mudar tensões. As outras tensões do Novo projeto usam a cor da faixa: 115 V azul, 230 V e 254 V vermelho, 440 V roxo. Projetos antigos são pintados ao abrir. Para escolher outra cor num símbolo, desligue *CorPorTensao* nele.
 - **Cor pelo tipo:** os símbolos que não são carga também têm cor: quadros e medição em azul-petróleo; interruptores, botão de campainha e fotocélula em verde; SPDA e aterramento em cobre. A caixa de passagem continua preta. Para escolher outra cor, desligue *CorPorTensao* no símbolo (*CorAutomatica* no interruptor). Ao abrir um projeto antigo, só os que ainda estão em preto são pintados.
 - **Fiação:** o botão **Fiação** desenha ao lado de cada ponto os condutores que chegam à caixa, no estilo da NBR 5444: uma linha cruzada por um traço por condutor; fase é o traço simples, neutro um L invertido, retorno uma bandeirinha e terra (PE) um T. Os condutores são os mesmos da identificação: tomada F+N+T, luminária comandada R+N+T, chuveiro 2F+T, interruptor simples F+R, paralelo F+2R, intermediário 4R. A legenda explica as marcas usadas.

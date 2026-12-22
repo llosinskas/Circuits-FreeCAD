@@ -4,6 +4,8 @@ import FreeCAD as App
 
 from freecad.Circuits.core import revisao as regras
 from freecad.Circuits.core import simbolos
+from freecad.Circuits.core.simbolos import com_secoes
+from freecad.Circuits.objects.switch import secoes_do
 from freecad.Circuits.services import identificacao, pavimentos
 from freecad.Circuits.services.planilhas import limpar_planilha
 
@@ -77,9 +79,9 @@ def _do_ponto(doc, obj):
 
 def _do_interruptor(doc, obj):
     base = obj.Placement.Base
-    c = _base(doc, obj, "Interruptores", f"Interruptor {obj.Tipo}".lower().capitalize())
+    c = _base(doc, obj, "Interruptores", com_secoes(f"Interruptor {obj.Tipo}".lower().capitalize(), secoes_do(obj)))
     c.update(circuito=str(obj.Circuito), comando=str(obj.Comando), altura=_mm(obj.Altura3D), x=base.x / 1000.0,
-             y=base.y / 1000.0, ponto=(base.x, base.y), interruptor=True,
+             y=base.y / 1000.0, ponto=(base.x, base.y), interruptor=True, secoes=secoes_do(obj),
              editaveis=("circuito", "comando", "altura"))
     return c
 

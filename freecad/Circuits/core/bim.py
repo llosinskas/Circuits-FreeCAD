@@ -20,6 +20,8 @@ Comprimentos chegam em mm e saem na unidade do arquivo IFC (``fator_comprimento`
 o padrão do exportador); potência em W, tensão em V, corrente em A.
 """
 
+from freecad.Circuits.core.simbolos import com_secoes
+
 PSET_CIRCUITS = "Circuits_Eletrica"
 FREQUENCIA_HZ = 60.0
 FATOR_METRO = 0.001
@@ -200,12 +202,13 @@ def do_interruptor(dados, fator=FATOR_METRO):
     tipo = dados.get("tipo") or "Simples"
     nomes = {"Simples": "Interruptor simples", "Paralelo": "Interruptor paralelo",
              "Intermediário": "Interruptor intermediário"}
-    legenda = nomes.get(tipo, f"Interruptor {tipo.lower()}")
+    secoes = int(dados.get("secoes") or 1)
+    legenda = com_secoes(nomes.get(tipo, f"Interruptor {tipo.lower()}"), secoes)
     funcao = {"Simples": "ONOFFSWITCH", "Paralelo": "TWOWAYSWITCH", "Intermediário": "INTERMEDIATESWITCH"}
     dados = dict(dados, simbolo=dados.get("simbolo") or "interruptor", descricao=dados.get("descricao") or legenda)
     props = _comum(dados, fator)
     p = "Pset_SwitchingDeviceTypeCommon"
-    props += [(p, "Reference", "IfcIdentifier", legenda), (p, "NumberOfGangs", "IfcCountMeasure", 1),
+    props += [(p, "Reference", "IfcIdentifier", legenda), (p, "NumberOfGangs", "IfcCountMeasure", secoes),
               (p, "Legend", "IfcLabel", dados.get("comando")),
               ("Pset_SwitchingDeviceTypeToggleSwitch", "SwitchFunction", "IfcLabel", funcao.get(tipo, "OTHER"))]
     return _resultado("Switching Device", "TOGGLESWITCH", legenda, tag_do_circuito(dados), props)

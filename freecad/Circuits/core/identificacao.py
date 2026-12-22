@@ -16,9 +16,18 @@ def _letras():
             yield primeira + segunda
 
 
+def letras_do_comando(comando):
+    """Letras de um comando: 'a' -> ['a']; 'a, b' -> ['a', 'b'] (interruptor de duas seções); '' -> []."""
+    return list(dict.fromkeys(letra for letra in re.split(r"[^0-9a-z]+", str(comando or "").lower()) if letra))
+
+
+def _todas_as_letras(comandos):
+    return {letra for comando in comandos for letra in letras_do_comando(comando)}
+
+
 def proximo_comando(usados):
     """Primeira letra de comando que ainda não está em uso."""
-    ocupados = {str(comando).strip().lower() for comando in usados if str(comando).strip()}
+    ocupados = _todas_as_letras(usados)
     return next(letra for letra in _letras() if letra not in ocupados)
 
 
@@ -32,12 +41,46 @@ def escolher_comando(dos_interruptores, usados_fora):
         dos_interruptores: letras atuais dos interruptores selecionados.
         usados_fora: letras dos interruptores e pontos de luz fora da seleção.
     """
-    ocupados = {str(comando).strip().lower() for comando in usados_fora if str(comando).strip()}
+    ocupados = _todas_as_letras(usados_fora)
     for comando in dos_interruptores:
         comando = str(comando).strip().lower()
         if comando and comando not in ocupados:
             return comando
     return proximo_comando(ocupados)
+
+
+def ligar_secoes(interruptores, das_luzes, usados_fora):
+    """Letra para ligar interruptores de uma ou mais seções a um grupo de luzes.
+
+    Cada seção tem a própria letra. Luzes já ligadas a um dos interruptores mantêm a letra (serve
+    para acrescentar uma luz ao grupo); senão, vale uma seção sem luz ou a próxima letra livre.
+
+    Args:
+        interruptores: [(comando atual, número de seções)] dos selecionados.
+        das_luzes: comandos atuais das luzes selecionadas.
+        usados_fora: comandos dos interruptores e luzes fora da seleção.
+    Returns:
+        (letra, [novo comando de cada interruptor]).
+    Raises:
+        ValueError: se um interruptor não tem seção livre para a letra.
+    """
+    if all(secoes <= 1 for _, secoes in interruptores):
+        letra = escolher_comando([comando for comando, _ in interruptores], usados_fora)
+        return letra, [letra] * len(interruptores)
+    ocupados = _todas_as_letras(usados_fora)
+    proprias = [letra for comando, _ in interruptores for letra in letras_do_comando(comando)]
+    letra = next((l for comando in das_luzes for l in letras_do_comando(comando) if l in proprias), None)
+    letra = letra or next((l for l in proprias if l not in ocupados), None) or proximo_comando(ocupados | set(proprias))
+    novos = []
+    for comando, secoes in interruptores:
+        letras = letras_do_comando(comando) if secoes > 1 else []
+        if letra not in letras:
+            letras.append(letra)
+        if len(letras) > secoes:
+            raise ValueError(f"As {secoes} seções do interruptor já comandam outras luzes ({comando}). "
+                             "Aumente a propriedade Secoes dele ou use outro interruptor.")
+        novos.append(",".join(sorted(letras, key=lambda l: (len(l), l))))
+    return letra, novos
 
 
 def ordenar_circuitos(circuitos):
@@ -77,7 +120,7 @@ _CONDUTORES_INTERRUPTOR = {
 }
 
 
-def condutores_no_ponto(tipo, ligacao="F+N", comando="", tipo_interruptor="Simples"):
+def condutores_no_ponto(tipo, ligacao="F+N", comando="", tipo_interruptor="Simples", secoes=1):
     """Condutores que chegam à caixa, para a identificação dos cabos na planta.
 
     F = fase, N = neutro, T = terra, R = retorno. Exemplos: tomada 'F+N+T';
@@ -91,9 +134,14 @@ def condutores_no_ponto(tipo, ligacao="F+N", comando="", tipo_interruptor="Simpl
         ligacao: 'F+N', 'F+F' ou '3F' (pontos).
         comando: letra do interruptor que comanda o ponto; vazia se não houver.
         tipo_interruptor: Simples, Paralelo, Intermediário, Botão de campainha ou Fotocélula.
+        secoes: interruptores na mesma caixa: a fase é uma só, e os retornos, os de cada seção ('F+3R').
     """
     if tipo == "interruptor":
-        return _CONDUTORES_INTERRUPTOR.get(tipo_interruptor, "F+R")
+        texto = _CONDUTORES_INTERRUPTOR.get(tipo_interruptor, "F+R")
+        if secoes <= 1:
+            return texto
+        *outros, retornos = texto.split("+")
+        return "+".join(outros + [f"{int(retornos[:-1] or 1) * secoes}R"])
     fases = _FASES.get(str(ligacao).strip(), 1)
     if str(comando).strip():  # a fase vai ao interruptor e volta como retorno
         partes = ["R"] + (["N"] if fases == 1 else ["F"] * (fases - 1))

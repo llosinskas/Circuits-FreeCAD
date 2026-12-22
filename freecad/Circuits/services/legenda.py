@@ -4,6 +4,7 @@ import FreeCAD as App
 
 from freecad.Circuits.core import simbolos
 from freecad.Circuits.objects.ponto import TAMANHO_PADRAO, forma_das_primitivas
+from freecad.Circuits.objects.switch import secoes_do
 from freecad.Circuits.services.estilo import COR_SKETCH, pintar_linha
 
 NOME_GRUPO = "Legenda_simbolos"
@@ -20,12 +21,12 @@ def simbolos_usados(doc):
 
 
 def interruptores_usados(doc):
-    """Tipos de interruptor (Simples, Paralelo, Intermediário) presentes no documento, nessa ordem."""
+    """[(tipo, seções)] dos interruptores do documento, na ordem Simples, Paralelo, Intermediário."""
     usados = {
-        str(obj.Tipo) for obj in doc.Objects
+        (str(obj.Tipo), secoes_do(obj)) for obj in doc.Objects
         if getattr(getattr(obj, "Proxy", None), "Type", "") == "Switch"
     }
-    return [tipo for tipo in simbolos.INTERRUPTORES if tipo in usados]
+    return [par for tipo in simbolos.INTERRUPTORES for par in sorted(usados) if par[0] == tipo]
 
 
 def tensoes_usadas(doc):
@@ -89,11 +90,15 @@ def itens_da_legenda(doc, tamanho=TAMANHO_PADRAO):
         for cor, sufixo, alturas in _cores_do_simbolo(doc, chave):
             texto = f"{dados['legenda']} - {simbolos.dica_da_tomada(chave, alturas)}{sufixo}"
             itens.append((chave, simbolos.geometria(chave, tamanho), texto, cor))
-    for tipo in interruptores_usados(doc):
+    for tipo, secoes in interruptores_usados(doc):
         legenda, dica = simbolos.INTERRUPTORES[tipo]
         chave = "interruptor_" + {"Simples": "simples", "Paralelo": "paralelo"}.get(tipo, "intermediario")
-        itens.append((chave, simbolos.geometria_interruptor(tipo, tamanho), f"{legenda} - {dica}",
-                      _cor_do_primeiro(o for o in doc.Objects if str(getattr(o, "Tipo", "")) == tipo
+        if secoes > 1:
+            chave, legenda = f"{chave}_{secoes}", simbolos.com_secoes(legenda, secoes)
+            dica += ", um interruptor por parte do círculo"
+        itens.append((chave, simbolos.geometria_interruptor(tipo, tamanho, secoes)
+                      + simbolos.sigla_interruptor(tipo, tamanho), f"{legenda} - {dica}",
+                      _cor_do_primeiro(o for o in doc.Objects if str(getattr(o, "Tipo", "")) == tipo and secoes_do(o) == secoes
                                        and getattr(getattr(o, "Proxy", None), "Type", "") == "Switch")))
     for volts in sorted(tensoes_usadas(doc)):
         itens += _com_cor(simbolos.itens_de_legenda_tensao([volts], tamanho), simbolos.cor_da_tensao(volts))

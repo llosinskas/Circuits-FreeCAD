@@ -8,6 +8,8 @@ Comprimentos: altura em mm; x, y e comprimento em m.
 """
 import math
 
+from freecad.Circuits.core.identificacao import letras_do_comando
+
 # chave, título, editável pela planilha
 COLUNAS = [
     ("nome", "Objeto", False),
@@ -67,8 +69,9 @@ def verificar(componentes):
     Confere: carga sem circuito ou sem potência, luz sem comando, interruptor sem comando, comando sem luz ou
     sem interruptor, quadro sem planilha, fora de pavimento e dois símbolos no mesmo ponto.
     """
-    luzes = {(c["pavimento"], c["comando"]) for c in componentes if c.get("luz") and c.get("comando")}
-    interruptores = {(c["pavimento"], c["comando"]) for c in componentes if c.get("interruptor") and c.get("comando")}
+    luzes, interruptores = (
+        {(c["pavimento"], letra) for c in componentes if c.get(papel) for letra in letras_do_comando(c.get("comando"))}
+        for papel in ("luz", "interruptor"))
     for c in componentes:
         avisos = []
         if not c.get("pavimento"):
@@ -78,17 +81,19 @@ def verificar(componentes):
                 avisos.append("sem circuito")
             if (c.get("potencia") or 0) <= 0:
                 avisos.append("potência zero")
-        comando = str(c.get("comando") or "").strip()
+        letras = letras_do_comando(c.get("comando"))
         if c.get("luz"):
-            if not comando:
+            if not letras:
                 avisos.append("luz sem comando")
-            elif (c["pavimento"], comando) not in interruptores:
-                avisos.append(f"comando {comando} sem interruptor no pavimento")
+            avisos += [f"comando {letra} sem interruptor no pavimento" for letra in letras
+                       if (c["pavimento"], letra) not in interruptores]
         if c.get("interruptor"):
-            if not comando:
+            if not letras:
                 avisos.append("interruptor sem comando")
-            elif (c["pavimento"], comando) not in luzes:
-                avisos.append(f"comando {comando} sem luz no pavimento")
+            elif len(letras) < c.get("secoes", 1):
+                avisos.append(f"{len(letras)} de {c['secoes']} seções com comando")
+            avisos += [f"comando {letra} sem luz no pavimento" for letra in letras
+                       if (c["pavimento"], letra) not in luzes]
         if c.get("quadro_sem_planilha"):
             avisos.append("quadro sem planilha (Gerar planilha)")
         c["verificacao"] = avisos

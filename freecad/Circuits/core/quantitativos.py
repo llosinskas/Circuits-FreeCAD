@@ -24,6 +24,7 @@ PERDA_ELETRODUTO = 0.10
 
 CAIXAS = {
     "4x2": "Caixa 4x2\" de embutir",
+    "4x4": "Caixa 4x4\" de embutir",
     "octogonal": "Caixa octogonal 4x4\" de laje",
     "piso": "Caixa de piso 4x4\"",
     "passagem": "Caixa de passagem 4x4\"",

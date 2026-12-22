@@ -418,24 +418,107 @@ def geometria(simbolo, tamanho=1.0):
 
 # Tipo do interruptor (propriedade Tipo do objeto Switch) -> (legenda, dica).
 INTERRUPTORES = {
-    "Simples": ("Interruptor simples", "Interruptor de uma seção"),
-    "Paralelo": ("Interruptor paralelo", "Comanda a luz de dois lugares (three-way)"),
-    "Intermediário": ("Interruptor intermediário", "Comanda a luz de três ou mais lugares (four-way)"),
+    "Simples": ("Interruptor simples", "Comanda a luz de um lugar, sigla S"),
+    "Paralelo": ("Interruptor paralelo", "Comanda a luz de dois lugares (three-way), sigla P"),
+    "Intermediário": ("Interruptor intermediário (four-way)", "Comanda a luz de três ou mais lugares, sigla FW"),
 }
 
 
-def geometria_interruptor(tipo, tamanho=1.0):
-    """Primitivas do interruptor, iguais às do objeto Switch: círculo e linha saindo da borda.
+MAXIMO_SECOES = 6  # 1 a 3 seções na caixa 4x2; acima, na 4x4
+# Ponto de inserção do interruptor: a ponta da linha, na parede, ou o centro do círculo (projetos antigos).
+FIXACOES = ("Linha", "Centro")
 
-    O paralelo tem uma linha a mais, e o intermediário duas. Com ``tamanho`` 200
-    dá o mesmo desenho do interruptor padrão (raio 80, linha de 40).
+
+def com_secoes(texto, secoes):
+    """'Interruptor simples' -> 'Interruptor simples, 2 seções' (nada a mais com uma seção)."""
+    return f"{texto}, {secoes} seções" if secoes > 1 else texto
+
+
+def caixa_do_interruptor(secoes):
+    """Caixa de embutir: 4x2 até três seções, 4x4 acima."""
+    return "4x2" if secoes <= 3 else "4x4"
+
+
+def _cortes(raio, secoes):
+    """Linhas que dividem o círculo em ``secoes`` partes iguais, com a linha do símbolo no meio de uma delas."""
+    if secoes < 2:
+        return []
+    if secoes == 2:  # um corte só, atravessando o círculo
+        return [("linha", 0, -raio, 0, raio)]
+    angulos = [math.radians(180.0 / secoes + 360.0 / secoes * k) for k in range(secoes)]
+    return [("linha", 0, 0, raio * math.cos(a), raio * math.sin(a)) for a in angulos]
+
+
+def geometria_interruptor(tipo, tamanho=1.0, secoes=1, fixacao="Centro", raio=None, linha=None):
+    """Primitivas do interruptor, as mesmas do objeto Switch: círculo e linha saindo da borda.
+
+    O paralelo tem uma linha a mais, e o intermediário duas. O círculo é cortado
+    pelo número de seções (NBR 5444): ao meio com duas, em três setores com
+    três... Com ``tamanho`` 200 dá o desenho do interruptor padrão (raio 80,
+    linha de 40).
+
+    Args:
+        secoes: interruptores na mesma caixa (1 a ``MAXIMO_SECOES``).
+        fixacao: 'Centro', com a origem no centro do círculo e a linha para +x;
+            'Linha', com a origem na ponta da linha (a parede) e o círculo para +x (o ambiente).
+        raio, linha: medidas do símbolo; None usa as proporções de ``tamanho``.
     """
-    raio, linha = 0.4 * tamanho, 0.2 * tamanho
+    raio = 0.4 * tamanho if raio is None else raio
+    linha = 0.2 * tamanho if linha is None else linha
     afastamento = raio * 0.2
-    primitivas = [("circulo", 0, 0, raio), ("linha", raio, 0, raio + linha, 0)]
-    deslocamentos = {"Paralelo": [afastamento], "Intermediário": [afastamento, -afastamento]}.get(tipo, [])
-    primitivas += [("linha", raio, dy, raio + linha, dy) for dy in deslocamentos]
-    return primitivas
+    primitivas = [("circulo", 0, 0, raio)]
+    if linha > 0:
+        deslocamentos = {"Paralelo": [afastamento], "Intermediário": [afastamento, -afastamento]}.get(tipo, [])
+        primitivas += [("linha", raio, dy, raio + linha, dy) for dy in [0] + deslocamentos]
+    primitivas += _cortes(raio, int(secoes))
+    if fixacao != "Linha":
+        return primitivas
+    ponta = raio + max(linha, 0)  # espelha o desenho e leva a ponta da linha para a origem
+    return [("circulo", ponta, 0, raio) if p[0] == "circulo" else ("linha", ponta - p[1], p[2], ponta - p[3], p[4])
+            for p in primitivas]
+
+
+# Sigla do tipo, escrita ao lado do círculo: simples, paralelo e four-way.
+SIGLAS_INTERRUPTOR = {"Simples": "S", "Paralelo": "P", "Intermediário": "FW"}
+# Traços das letras: (largura, [polilinhas]), com altura 1.
+_LETRAS = {
+    "S": (0.6, [[(0.6, 0.85), (0.45, 1), (0.15, 1), (0, 0.85), (0, 0.65), (0.6, 0.35), (0.6, 0.15), (0.45, 0),
+                 (0.15, 0), (0, 0.15)]]),
+    "P": (0.6, [[(0, 0), (0, 1), (0.45, 1), (0.6, 0.85), (0.6, 0.62), (0.45, 0.47), (0, 0.47)]]),
+    "F": (0.55, [[(0, 0), (0, 1), (0.55, 1)], [(0, 0.52), (0.42, 0.52)]]),
+    "W": (0.8, [[(0, 1), (0.2, 0), (0.4, 0.7), (0.6, 0), (0.8, 1)]]),
+}
+_ESPACO_LETRAS = 0.2
+
+
+def sigla_interruptor(tipo, tamanho=1.0, fixacao="Centro", angulo=0.0, raio=None, linha=None):
+    """Linhas com a sigla do tipo (S, P ou FW), depois do círculo, do lado oposto ao da linha do símbolo.
+
+    Args:
+        angulo: rotação do símbolo na planta [graus]: as letras giram ao contrário e ficam de pé.
+        fixacao, raio, linha: como em ``geometria_interruptor``.
+    """
+    raio = 0.4 * tamanho if raio is None else raio
+    linha = 0.2 * tamanho if linha is None else linha
+    altura = raio * 0.75
+    letras = [_LETRAS[letra] for letra in SIGLAS_INTERRUPTOR.get(tipo, "")]
+    largura = sum(l for l, _ in letras) + _ESPACO_LETRAS * (len(letras) - 1)
+    cosseno, seno = math.cos(math.radians(angulo)), math.sin(math.radians(angulo))
+    # Meia caixa da sigla na direção do símbolo, para ela não encostar no círculo.
+    distancia = raio * 1.3 + altura / 2 * (abs(cosseno) * largura + abs(seno))
+    cx = raio + max(linha, 0) + distancia if fixacao == "Linha" else -distancia
+
+    def ponto(x, y):
+        x, y = (x - largura / 2) * altura, (y - 0.5) * altura
+        return cx + x * cosseno + y * seno, y * cosseno - x * seno
+
+    linhas, inicio = [], 0.0
+    for largura_letra, polilinhas in letras:
+        for pontos in polilinhas:
+            for (x1, y1), (x2, y2) in zip(pontos, pontos[1:]):
+                linhas.append(("linha", *ponto(inicio + x1, y1), *ponto(inicio + x2, y2)))
+        inicio += largura_letra + _ESPACO_LETRAS
+    return linhas
 
 
 def limites_de(primitivas):

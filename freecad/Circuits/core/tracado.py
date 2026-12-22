@@ -26,6 +26,8 @@ Comprimentos em mm; os eletrodutos são retos, de caixa a caixa.
 """
 import math
 
+from freecad.Circuits.core.identificacao import letras_do_comando
+
 TETO = "teto"
 PISO = "piso"
 ALTURA_BAIXA_MM = 600.0  # tomada baixa (300 mm) e de piso: ligam-se entre si pelo piso
@@ -155,13 +157,16 @@ def arvore(quadro, caixas, rede=(), tolerancia=TOLERANCIA_MM):
 
     melhor = [(math.inf, None)] * len(nos)  # (peso, de) de cada nó fora da árvore
     # comando com luz neste quadro: o interruptor dele só recebe eletroduto de uma dessas luzes
-    comandos_com_luz = {n["comando"] for n in nos if n["papel"] == LUZ and n.get("comando")}
+    letras = [set(letras_do_comando(n.get("comando"))) for n in nos]  # várias no interruptor de mais de uma seção
+    for no, do_no in zip(nos, letras):
+        no["letras"] = do_no
+    comandos_com_luz = set().union(*(n["letras"] for n in nos if n["papel"] == LUZ))
 
     def permitido(de, para):
         if not pode_alimentar(de["papel"], para["papel"]):
             return False
-        if para["papel"] == INTERRUPTOR and para.get("comando") in comandos_com_luz:
-            return de["papel"] == LUZ and de.get("comando") == para["comando"]
+        if para["papel"] == INTERRUPTOR and para["letras"] & comandos_com_luz:
+            return de["papel"] == LUZ and bool(de["letras"] & para["letras"])
         return True
 
     def relaxar(i):

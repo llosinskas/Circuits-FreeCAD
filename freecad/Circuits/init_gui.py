@@ -103,6 +103,8 @@ LIGHTING_TOOLS = [
 ]
 SWITCH_TOOLS = [
     "InsertSwitch",
+    "InsertSwitch2",
+    "InsertSwitch3",
     "InsertSwitchParalelo",
     "InsertSwitchIntermediario",
     "Ponto_botao_campainha",
@@ -183,7 +185,7 @@ GROUPS = {
     "Grupo_Energia": ("Energia", "Chuveiro, ar-condicionado, ventilador, ponto de força e campainha", POWER_TOOLS),
     "Grupo_Iluminacao": ("Iluminação", "Luz de teto, arandela, tubular, embutida, de emergência e o luminotécnico", LIGHTING_TOOLS),
     "Grupo_Interruptores": (
-        "Comandos", "Interruptor simples, paralelo e intermediário, botão de campainha e fotocélula", SWITCH_TOOLS
+        "Comandos", "Interruptor simples, de 2 e 3 seções, paralelo e intermediário, botão de campainha e fotocélula", SWITCH_TOOLS
     ),
     "Grupo_Circuitos": ("Circuitos", "Definir o circuito dos pontos, ligar interruptores e identificar os pontos", CIRCUIT_TOOLS),
     "Grupo_Aterramento": (

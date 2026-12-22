@@ -6,6 +6,7 @@ from freecad.Circuits.core import identificacao
 from freecad.Circuits.core.simbolos import CATALOGO, COMANDO, SEM_CARGA
 from freecad.Circuits.core.simbologia import fiacao, lista_de_condutores
 from freecad.Circuits.objects.ponto import tamanho_do_ponto
+from freecad.Circuits.objects.switch import centro_do_simbolo, lado_do_ambiente, secoes_do
 from freecad.Circuits.services import pavimentos
 from freecad.Circuits.services.documento import create_group
 from freecad.Circuits.services.estilo import pintar_sketch
@@ -77,7 +78,8 @@ def condutores_do_ponto(obj):
             texto = identificacao.condutores_no_ponto("ponto", obj.Ligacao, getattr(obj, "Comando", ""))
         return lista_de_condutores(texto), tamanho_do_ponto(obj) / 2
     if tipo == "Switch":
-        texto = identificacao.condutores_no_ponto("interruptor", tipo_interruptor=str(getattr(obj, "Tipo", "Simples")))
+        texto = identificacao.condutores_no_ponto("interruptor", tipo_interruptor=str(getattr(obj, "Tipo", "Simples")),
+                                                  secoes=secoes_do(obj))
         return lista_de_condutores(texto), _tamanho_do_interruptor(obj)
     if tipo == "Outlet":
         return lista_de_condutores("2F+T" if str(obj.Tensao) == "Bifásica" else "F+N+T"), ALTURA_SIMBOLO
@@ -126,7 +128,10 @@ def desenhar_cabos_planta(doc, pontos=None):
         if grupo is None:
             sem_pavimento = sem_pavimento or create_group("Cabos", doc)
             grupo = sem_pavimento
-        _desenhar_simbolo_planta(doc, ponto.Placement.Base, lista, h, grupo, ponto.Name)
+        centro = centro_do_simbolo(ponto)
+        if lado_do_ambiente(ponto) < 0:  # parede logo em cima: a fiação fica ao lado do símbolo
+            centro = centro + App.Vector(h * 0.1, -h * 0.85, 0)
+        _desenhar_simbolo_planta(doc, centro, lista, h, grupo, ponto.Name)
         desenhados += 1
     doc.recompute()
     return desenhados

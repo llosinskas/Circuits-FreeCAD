@@ -19,6 +19,7 @@ Como a fiação é estimada:
 import heapq
 import math
 
+from freecad.Circuits.core.identificacao import letras_do_comando
 from freecad.Circuits.core.tables.eletrodutos import DIAMETROS_EXTERNOS
 
 TOLERANCIA_ALTURA_MM = 10.0
@@ -500,9 +501,9 @@ def analisar(caminhos, caixas, info_circuito, folga=FOLGA_PONTA_MM, tolerancia=T
     # Retornos: um por letra de comando, do primeiro interruptor até as luminárias.
     comandos = {}
     for caixa in caixas:
-        letra = str(caixa.get("comando", "")).strip().lower()
-        if letra and caixa["id"] in ligadas and caixa["tipo"] in ("ponto", "interruptor"):
-            comandos.setdefault((caixa.get("pavimento", ""), letra), []).append(caixa)
+        if caixa["id"] in ligadas and caixa["tipo"] in ("ponto", "interruptor"):
+            for letra in letras_do_comando(caixa.get("comando", "")):  # várias no interruptor de mais de uma seção
+                comandos.setdefault((caixa.get("pavimento", ""), letra), []).append(caixa)
     for (_, letra), membros in sorted(comandos.items()):
         interruptores = [m for m in membros if m["tipo"] == "interruptor"]
         luzes = [m for m in membros if m["tipo"] == "ponto"]

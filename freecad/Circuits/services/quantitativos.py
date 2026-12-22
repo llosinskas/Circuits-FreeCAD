@@ -7,7 +7,9 @@ from freecad.Circuits.core import quantitativos as regras
 from freecad.Circuits.core import verticais as regras_verticais
 from freecad.Circuits.core import quadro as regras_quadro
 from freecad.Circuits.core import spda as regras_spda
-from freecad.Circuits.core.simbolos import ATERRAMENTO, CATALOGO, COMANDO, PASSAGEM, QUADRO, SPDA
+from freecad.Circuits.core.simbolos import (ATERRAMENTO, CATALOGO, COMANDO, PASSAGEM, QUADRO, SPDA, caixa_do_interruptor,
+                                            com_secoes)
+from freecad.Circuits.objects.switch import secoes_do
 from freecad.Circuits.services import (bandejas, centro_medicao, eletrodutos_planta, pavimentos, planilhas, rede,
                                        verticais)
 from freecad.Circuits.services.planilhas import limpar_planilha
@@ -68,7 +70,8 @@ def coletar_pontos(doc):
         if tipo == "Ponto" and obj.Simbolo in CATALOGO:
             dados = _ponto(obj)
         elif tipo == "Switch":
-            dados = {"grupo": "Interruptores", "item": "Interruptor", "especificacao": str(obj.Tipo), "caixa": "4x2"}
+            dados = {"grupo": "Interruptores", "item": "Interruptor", "especificacao": com_secoes(str(obj.Tipo), secoes_do(obj)),
+                     "caixa": caixa_do_interruptor(secoes_do(obj))}
         elif tipo == "Outlet":
             dados = {"grupo": "Pontos", "item": "Tomada (antiga)", "especificacao": str(obj.Tensao), "caixa": "4x2"}
         elif tipo == "Lighting":

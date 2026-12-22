@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- Interruptor de 3 seções: círculo cortado em 3 partes e a linha de fixação -->
+  <path d="M44 32A16 16 0 1 1 12 32A16 16 0 1 1 44 32 M44 32H58M28 32H12M28 32L36 18.1M28 32L36 45.9" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#ffffff" stroke-width="7" stroke-opacity="0.85"/>
+  <path d="M44 32A16 16 0 1 1 12 32A16 16 0 1 1 44 32M28 32H12M28 32L36 18.1M28 32L36 45.9" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#b06000" stroke-width="3"/>
+  <path d="M44 32H58" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#1a73e8" stroke-width="3"/>
+</svg>

@@ -20,6 +20,7 @@ import FreeCAD as App
 from freecad.Circuits.core import bim as regras
 from freecad.Circuits.core import simbolos
 from freecad.Circuits.core.tables.eletrodutos import DIAMETROS_EXTERNOS
+from freecad.Circuits.objects.switch import secoes_do
 from freecad.Circuits.services import pavimentos
 
 GRUPO_IFC = "IFC"
@@ -89,7 +90,7 @@ def _dados_do_ponto(doc, obj):
 
 
 def _dados_do_interruptor(doc, obj):
-    return {"tipo": _texto(getattr(obj, "Tipo", "Simples")), "circuito": _texto(getattr(obj, "Circuito", "")),
+    return {"tipo": _texto(getattr(obj, "Tipo", "Simples")), "secoes": secoes_do(obj), "circuito": _texto(getattr(obj, "Circuito", "")),
             "comando": _texto(getattr(obj, "Comando", "")), "pavimento": _pavimento(doc, obj),
             "altura_mm": _mm(getattr(obj, "Altura3D", None)), "quadro": _texto(getattr(obj, "Quadro", ""))}
 

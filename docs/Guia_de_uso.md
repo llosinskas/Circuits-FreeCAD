@@ -136,6 +136,9 @@ Coloque o quadro de distribuição com **Quadros ▾ > Quadro de distribuição*
 
 1. Selecione os pontos de um circuito e clique em **Circuitos ▾ > Definir circuito**. A bancada sugere o próximo número livre; informe também o quadro, se o projeto tiver mais de um.
 2. Selecione um interruptor e as luminárias que ele acende e clique em **Circuitos ▾ > Ligar interruptor**. Eles recebem a mesma letra (a, b, c...). Para interruptores paralelos, selecione os dois junto com as luminárias.
+   - **Mais de um interruptor na caixa:** use **Comandos ▾ > Interruptor 2 seções** ou **3 seções** (ou mude a propriedade *Secoes*, até 6). O círculo sai cortado em tantas partes quantos são os interruptores. Ligue uma seção por vez: selecione o interruptor com o primeiro grupo de luzes e clique em **Ligar interruptor**; repita com o segundo grupo. O interruptor fica com as letras `a,b`.
+   - **Tipo:** a sigla ao lado do círculo é **S** (simples), **P** (paralelo) ou **FW** (four-way). Para trocar, mude a propriedade *Tipo*.
+   - **Posição:** ao inserir, clique na linha da parede: a ponta da linha do símbolo fica nela. **R** gira o símbolo para o lado do ambiente.
 3. **Circuitos ▾ > Identificar pontos** escreve ao lado de cada símbolo o circuito, a letra e a potência (`C1 · a · 100 VA`) e os condutores que chegam à caixa (`#2,5 F+N+T`).
 
 > **Regra prática:** separe iluminação e tomadas em circuitos diferentes, e dê um circuito próprio a cada equipamento acima de 10 A (chuveiro, forno, ar-condicionado), como pede a NBR 5410.

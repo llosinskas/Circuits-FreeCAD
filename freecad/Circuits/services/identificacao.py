@@ -6,6 +6,7 @@ from freecad.Circuits.core import circuitos as calculo
 from freecad.Circuits.core import quadro as regras_quadro
 from freecad.Circuits.core import identificacao, simbolos
 from freecad.Circuits.core.simbologia import tamanho_efetivo
+from freecad.Circuits.objects.switch import centro_do_simbolo, lado_do_ambiente, secoes_do
 from freecad.Circuits.services import pavimentos, planilhas
 from freecad.Circuits.services.alinhamento import listar_simbolos
 
@@ -91,12 +92,13 @@ def definir_circuito(doc, objetos, circuito, quadro=None):
 def ligar_interruptor(doc, objetos):
     """Liga interruptores a pontos de luz: todos recebem a mesma letra de comando.
 
-    Os interruptores também recebem o circuito do primeiro ponto de luz.
+    No interruptor de mais de uma seção, cada seção guarda a letra dela (``a,b``;
+    ``core.identificacao.ligar_secoes``): repita com cada grupo de luzes. Os interruptores também recebem o circuito do primeiro ponto de luz.
 
     Returns:
         A letra de comando usada.
     Raises:
-        ValueError: se a seleção não tiver pelo menos um interruptor e um ponto de luz.
+        ValueError: se a seleção não tiver pelo menos um interruptor e um ponto de luz, ou se não houver seção livre.
     """
     interruptores = [obj for obj in objetos if eh_interruptor(obj)]
     luzes = [obj for obj in objetos if eh_ponto_de_luz(obj)]
@@ -111,13 +113,15 @@ def ligar_interruptor(doc, objetos):
         obj.Comando for obj in listar_simbolos(doc)
         if obj.Name not in nomes and hasattr(obj, "Comando") and (eh_interruptor(obj) or eh_ponto_de_luz(obj))
     ]
-    comando = identificacao.escolher_comando([obj.Comando for obj in interruptores], fora)
+    comando, dos_interruptores = identificacao.ligar_secoes(
+        [(obj.Comando, secoes_do(obj)) for obj in interruptores], [obj.Comando for obj in luzes], fora)
 
     doc.openTransaction("Ligar interruptor")
     try:
-        for obj in interruptores + luzes:
+        for obj in luzes:
             obj.Comando = comando
-        for obj in interruptores:
+        for obj, letras in zip(interruptores, dos_interruptores):
+            obj.Comando = letras
             obj.Circuito = str(luzes[0].Circuito)
         doc.commitTransaction()
     except Exception:
@@ -244,7 +248,8 @@ def texto_dos_cabos(obj, secoes):
     quadro = str(getattr(obj, "Quadro", "")).strip()
     secao = secoes.get((quadro, circuito)) or secoes.get(("", circuito)) or _secao_minima(obj)
     if eh_interruptor(obj):
-        condutores = identificacao.condutores_no_ponto("interruptor", tipo_interruptor=tipo_de_comando(obj))
+        condutores = identificacao.condutores_no_ponto("interruptor", tipo_interruptor=tipo_de_comando(obj),
+                                                      secoes=secoes_do(obj))
     else:
         tensao = str(getattr(obj, "Tensao", ""))
         ligacao = getattr(obj, "Ligacao", "F+F" if tensao == "Bifásica" else "F+N")
@@ -281,9 +286,13 @@ def anotar(doc):
     sem_pavimento = None
     for obj, linhas in alvos:
         tamanho = _tamanho(obj)
-        base = obj.Placement.Base
-        # Embaixo e à direita do ponto de inserção, fora do desenho do símbolo, na cota do símbolo.
+        base = centro_do_simbolo(obj)
+        # Embaixo e à direita do símbolo, fora do desenho do símbolo, na cota do símbolo.
         posicao = App.Vector(base.x + tamanho * 0.2, base.y - tamanho * 1.1, base.z)
+        if lado_do_ambiente(obj) > 0:  # parede logo embaixo: o texto fica ao lado do símbolo
+            posicao = App.Vector(base.x + tamanho * 0.7, base.y - tamanho * 0.05, base.z)
+        elif lado_do_ambiente(obj) < 0:  # a sigla do tipo fica logo embaixo do círculo
+            posicao = App.Vector(base.x + tamanho * 0.45, base.y - tamanho * 1.1, base.z)
         anotacao = Draft.make_text(linhas, placement=App.Placement(posicao, App.Rotation()), height=tamanho * 0.45)
         anotacao.addProperty("App::PropertyString", "identificacao_de", "Identificação", "Símbolo identificado por este texto")
         anotacao.identificacao_de = obj.Name

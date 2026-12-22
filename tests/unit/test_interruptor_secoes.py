@@ -1,0 +1,116 @@
+"""Interruptor de uma ou mais seções: cortes do círculo, fixação pela linha e uma letra por seção."""
+import math
+import unittest
+
+from tests import ROOT  # noqa: F401  (configura o caminho do pacote)
+
+from freecad.Circuits.core import bim, identificacao, rede, revisao, simbolos, tracado
+
+
+class TestSimbolo(unittest.TestCase):
+    def cortes(self, secoes, **k):
+        uma = len(simbolos.geometria_interruptor("Simples", 200, **k))
+        return simbolos.geometria_interruptor("Simples", 200, secoes, **k)[uma:]
+
+    def test_um_corte_por_secao(self):
+        self.assertEqual(self.cortes(1), [])
+        self.assertEqual(self.cortes(2), [("linha", 0, -80.0, 0, 80.0)])  # cortado ao meio
+        for secoes in (3, 4, 5, 6):
+            cortes = self.cortes(secoes)
+            self.assertEqual(len(cortes), secoes)
+            for _, x1, y1, x2, y2 in cortes:
+                self.assertEqual((x1, y1), (0, 0))
+                self.assertAlmostEqual(math.hypot(x2, y2), 80.0)
+                self.assertGreater(abs(math.degrees(math.atan2(y2, x2))), 20)  # não continua a linha do símbolo
+
+    def test_fixado_pela_linha(self):
+        formas = simbolos.geometria_interruptor("Simples", 200, 2, "Linha")
+        self.assertEqual(formas, [("circulo", 120.0, 0, 80.0), ("linha", 40.0, 0, 0.0, 0),
+                                  ("linha", 120.0, -80.0, 120.0, 80.0)])
+        self.assertEqual(simbolos.limites_de(formas), (0.0, -80.0, 200.0, 80.0))  # todo do lado do ambiente
+
+    def test_sigla_do_tipo_sempre_de_pe(self):
+        for tipo, linhas in (("Simples", 9), ("Paralelo", 6), ("Intermediário", 7)):
+            for angulo in (0, 90, 180, 270):
+                sigla = simbolos.sigla_interruptor(tipo, 200, "Linha", angulo)
+                self.assertEqual(len(sigla), linhas)
+                a = math.radians(angulo)
+                na_planta = [("linha", x1 * math.cos(a) - y1 * math.sin(a), x1 * math.sin(a) + y1 * math.cos(a),
+                              x2 * math.cos(a) - y2 * math.sin(a), x2 * math.sin(a) + y2 * math.cos(a))
+                             for _, x1, y1, x2, y2 in sigla]
+                x1, y1, x2, y2 = simbolos.limites_de(na_planta)
+                self.assertAlmostEqual(y2 - y1, 60.0)  # altura da letra, na vertical da planta
+                self.assertGreater(simbolos.limites_de(sigla)[0], 200.0)  # depois do círculo
+        self.assertLess(simbolos.limites_de(simbolos.sigla_interruptor("Paralelo", 200))[2], -80.0)
+
+    def test_caixa(self):
+        self.assertEqual([simbolos.caixa_do_interruptor(n) for n in (1, 3, 4)], ["4x2", "4x2", "4x4"])
+
+
+class TestLetras(unittest.TestCase):
+    def test_letras(self):
+        self.assertEqual(identificacao.letras_do_comando(" A, b;c "), ["a", "b", "c"])
+        self.assertEqual(identificacao.letras_do_comando(""), [])
+        self.assertEqual(identificacao.proximo_comando(["a,b", "d"]), "c")
+
+    def test_uma_secao_por_grupo_de_luzes(self):
+        ligar = identificacao.ligar_secoes
+        self.assertEqual(ligar([("", 2)], [""], ["a"]), ("b", ["b"]))
+        self.assertEqual(ligar([("b", 2)], [""], ["a", "b"]), ("c", ["b,c"]))
+        self.assertEqual(ligar([("b,c", 2)], ["c", ""], ["a", "b"]), ("c", ["b,c"]))  # mais uma luz no grupo c
+        self.assertEqual(ligar([("b,c", 2)], [""], ["a", "b"]), ("c", ["b,c"]))  # a seção c estava sem luz
+        with self.assertRaises(ValueError):
+            ligar([("b,c", 2)], [""], ["b", "c"])
+
+    def test_paralelo_na_mesma_caixa(self):
+        self.assertEqual(identificacao.ligar_secoes([("a", 2), ("a", 1)], [""], ["a"]), ("b", ["a,b", "b"]))
+
+    def test_uma_secao_como_antes(self):
+        self.assertEqual(identificacao.ligar_secoes([("a", 1)], [""], ["a"]), ("b", ["b"]))
+
+    def test_condutores(self):
+        def c(tipo, secoes):
+            return identificacao.condutores_no_ponto("interruptor", tipo_interruptor=tipo, secoes=secoes)
+        self.assertEqual([c("Simples", 1), c("Simples", 3), c("Paralelo", 2), c("Intermediário", 2)],
+                         ["F+R", "F+3R", "F+4R", "8R"])
+
+
+def caixa(nome, x, tipo, **k):
+    return dict({"id": nome, "nome": nome, "x": float(x), "y": 0.0, "altura": 0.0, "tipo": tipo, "circuito": "",
+                 "comando": "", "quadro": "", "fases": 1, "tipo_circuito": "ILUM", "pavimento": ""}, **k)
+
+
+class TestUsos(unittest.TestCase):
+    def test_um_retorno_por_secao(self):
+        caixas = [caixa("QD", 0, "quadro", refs={"QD"}), caixa("S", 1000, "interruptor", circuito="1", comando="a,b"),
+                  caixa("L1", 3000, "ponto", circuito="1", comando="a"),
+                  caixa("L2", 5000, "ponto", circuito="1", comando="b")]
+        caminho = {"pontos": [(0, 0), (1000, 0), (3000, 0), (5000, 0)], "altura": 0.0, "diametro": "3/4"}
+        info = lambda *a: {"secao": 1.5, "fases": 1, "neutro": True, "terra": True}  # noqa: E731
+        self.assertAlmostEqual(rede.analisar([caminho], caixas, info)["fios"][(1.5, "retorno")],
+                               2.0 + 4.0 + 2 * 0.6)  # folga de 0,3 m em cada ponta
+
+    def test_fiacao_automatica_liga_a_uma_das_luzes(self):
+        caixas = [caixa("QD", 0, "quadro", refs={"QD"}, altura=1500.0),
+                  caixa("L1", 3000, "ponto", comando="c", altura=2800.0),
+                  caixa("L2", 5000, "ponto", comando="b", altura=2800.0),
+                  caixa("S", 2900, "interruptor", comando="a,b", altura=1200.0)]
+        trechos = tracado.tracar(caixas)["trechos"]
+        self.assertEqual([t["de"] for t in trechos if t["ate"] == "S"], ["L2"])
+
+    def test_revisao(self):
+        def c(nome, **k):
+            return dict({"nome": nome, "pavimento": "T", "comando": ""}, **k)
+        s, l1 = c("S", interruptor=True, comando="a,b", secoes=3), c("L1", luz=True, comando="a")
+        revisao.verificar([s, l1])
+        self.assertEqual(l1["verificacao"], "")
+        self.assertEqual(s["verificacao"], "2 de 3 seções com comando; comando b sem luz no pavimento")
+
+    def test_bim(self):
+        dados = bim.do_interruptor({"tipo": "Simples", "secoes": 2})
+        self.assertIn("NumberOfGangs", str(dados))
+        self.assertIn(("Pset_SwitchingDeviceTypeCommon", "NumberOfGangs", "IfcCountMeasure", 2), dados["propriedades"])
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

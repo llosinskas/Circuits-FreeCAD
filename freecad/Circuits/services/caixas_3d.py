@@ -4,6 +4,7 @@ import Part
 
 from freecad.Circuits.core.simbolos import (ATERRAMENTO, CATALOGO, ENERGIA, PASSAGEM, QUADRO, SPDA, TOMADA,
                                             caixa_local, posicao_da_caixa)
+from freecad.Circuits.objects.switch import fixado_pela_linha
 from freecad.Circuits.services import pavimentos
 from freecad.Circuits.services import quadro_3d
 from freecad.Circuits.services.tomadas import listar_tomadas
@@ -37,7 +38,7 @@ def _criar_caixa(doc, obj, largura, profundidade, altura, elevacao, label, cor):
     """Cria ou substitui a caixa do objeto. Devolve True se foi criada.
 
     A caixa é montada no sistema do símbolo (``core.simbolos.caixa_local``) e
-    girada com ele: nas tomadas de parede ela fica atrás do ponto de inserção,
+    girada com ele: nas tomadas de parede e no interruptor fixado pela linha ela fica atrás do ponto de inserção,
     dentro da parede; na tomada de piso, embaixo do piso; nos outros, centrada.
     """
     if largura <= 0 or profundidade <= 0 or altura <= 0:
@@ -45,7 +46,8 @@ def _criar_caixa(doc, obj, largura, profundidade, altura, elevacao, label, cor):
         return False
 
     pos = obj.Placement.Base
-    x, y, z, dx, dy, dz = caixa_local(posicao_da_caixa(getattr(obj, "Simbolo", "")), largura, profundidade, altura)
+    posicao = "parede" if fixado_pela_linha(obj) else posicao_da_caixa(getattr(obj, "Simbolo", ""))
+    x, y, z, dx, dy, dz = caixa_local(posicao, largura, profundidade, altura)
 
     nome = f"{obj.Name}_3D"
     quadro_3d.remover(doc, nome)  # também o quadro com componentes (App::Part e as peças dele)
