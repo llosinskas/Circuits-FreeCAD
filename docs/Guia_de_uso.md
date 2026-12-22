@@ -139,7 +139,13 @@ Coloque o quadro de distribuição com **Quadros ▾ > Quadro de distribuição*
    - **Mais de um interruptor na caixa:** use **Comandos ▾ > Interruptor 2 seções** ou **3 seções** (ou mude a propriedade *Secoes*, até 6). O círculo sai cortado em tantas partes quantos são os interruptores. Ligue uma seção por vez: selecione o interruptor com o primeiro grupo de luzes e clique em **Ligar interruptor**; repita com o segundo grupo. O interruptor fica com as letras `a,b`.
    - **Tipo:** a sigla ao lado do círculo é **S** (simples), **P** (paralelo) ou **FW** (four-way). Para trocar, mude a propriedade *Tipo*.
    - **Posição:** ao inserir, clique na linha da parede: a ponta da linha do símbolo fica nela. **R** gira o símbolo para o lado do ambiente.
-3. **Circuitos ▾ > Identificar pontos** escreve ao lado de cada símbolo o circuito, a letra e a potência (`C1 · a · 100 VA`) e os condutores que chegam à caixa (`#2,5 F+N+T`).
+3. **Circuitos ▾ > Conferir circuitos** liga com linhas coloridas os elementos de cada circuito, a partir do quadro. Confira assim:
+   - cada circuito tem uma cor e um texto com o número, os pontos e a potência (`C2 · 4 pontos · 400 VA`): um ponto no circuito errado aparece como uma linha que atravessa a planta;
+   - **círculo vermelho** é elemento sem circuito. A janela no fim lista esses e o que não bate com a planilha do quadro;
+   - para ver **um circuito só**, selecione um ponto dele (ou a linha dele) e clique no botão de novo; com um **quadro** selecionado, todos os circuitos dele; com um **pavimento** selecionado na árvore, só os do pavimento;
+   - corrija com **Definir circuito**: as linhas se refazem sozinhas. Se você moveu um símbolo ou mudou o circuito no editor de propriedades, clique duas vezes no botão;
+   - para **apagar as linhas**, clique no botão sem nada selecionado. Elas não vão para as folhas nem para os quantitativos.
+4. **Circuitos ▾ > Identificar pontos** escreve ao lado de cada símbolo o circuito, a letra e a potência (`C1 · a · 100 VA`) e os condutores que chegam à caixa (`#2,5 F+N+T`).
 
 > **Regra prática:** separe iluminação e tomadas em circuitos diferentes, e dê um circuito próprio a cada equipamento acima de 10 A (chuveiro, forno, ar-condicionado), como pede a NBR 5410.
 

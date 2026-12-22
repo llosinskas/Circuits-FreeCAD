@@ -308,8 +308,11 @@ def anotar(doc):
 
 
 def atualizar_anotacao(doc):
-    """Refaz a anotação só se ela já existe no documento."""
+    """Refaz a anotação e as linhas de conferência dos circuitos, cada uma só se já existe no documento."""
+    from freecad.Circuits.services import conferencia  # aqui, porque ela usa este módulo
+
     if existe_anotacao(doc):
         anotar(doc)
     else:
         doc.recompute()
+    conferencia.atualizar(doc)

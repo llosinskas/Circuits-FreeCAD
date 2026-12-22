@@ -54,11 +54,13 @@ def listar_diagramas(doc):
 
 
 def visivel_no_corte(obj, dos_diagramas=()):
-    """O objeto aparece na vista 3D do relatório: tudo, menos os diagramas e os Sketches.
+    """O objeto aparece na vista 3D do relatório: tudo, menos os diagramas, os Sketches e as linhas de conferência.
 
     Nem todo objeto tem ``Proxy`` (um Sketch comum não tem), então só o tipo e o nome são lidos.
     """
     if obj.Name in dos_diagramas or str(getattr(obj, "Label", "")).startswith("diagrama"):
+        return False
+    if hasattr(obj, "conferencia_de"):
         return False
     return getattr(obj, "TypeId", "") != "Sketcher::SketchObject"
 

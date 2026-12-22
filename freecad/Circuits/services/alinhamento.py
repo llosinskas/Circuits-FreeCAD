@@ -78,6 +78,8 @@ def alvos_de_snap(doc, exceto=None, cota=None, limite_arestas=2000):
         tipo_id = getattr(obj, "TypeId", "")
         if tipo_id.startswith("Spreadsheet::") or tipo_id.startswith("App::Annotation"):
             continue
+        if hasattr(obj, "conferencia_de"):  # linhas do Conferir circuitos: não são desenho da planta
+            continue
         vo = getattr(obj, "ViewObject", None)
         if vo is not None and getattr(vo, "Visibility", True) is False:
             continue

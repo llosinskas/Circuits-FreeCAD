@@ -265,6 +265,14 @@ def scenario(doc):
         "pastas": sorted({getattr(o.getParentGroup(), "Label", "") for o in doc.Objects if hasattr(o, "identificacao_de")}),
     }
 
+    run("ConferirCircuitos")
+    result["steps"]["conferir_circuitos"] = {
+        "linhas": sorted((o.Label, len(o.Shape.Edges)) for o in doc.Objects if hasattr(o, "conferencia_de") and hasattr(o, "Shape")),
+        "textos": sorted(o.Text[0] for o in doc.Objects if hasattr(o, "conferencia_de") and hasattr(o, "Text")),
+    }
+    run("ConferirCircuitos")  # segunda execução, sem seleção: apaga as linhas
+    result["steps"]["conferir_circuitos"]["apagado"] = not any(hasattr(o, "conferencia_de") for o in doc.Objects)
+
     run("LegendaSimbolos")
     run("LegendaSimbolos")  # segunda execução: precisa substituir, não duplicar
     result["steps"]["legenda"] = [o["name"] for o in snapshot(doc) if o["name"].startswith("Legenda")]

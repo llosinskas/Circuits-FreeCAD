@@ -3,7 +3,7 @@ import FreeCADGui as Gui
 
 from freecad.Circuits.commands._base import avisar, concluido, documento_ou_aviso, padronizar, pedir_selecao, recursos
 from freecad.Circuits.core.identificacao import proximo_circuito
-from freecad.Circuits.services import identificacao, planilhas
+from freecad.Circuits.services import conferencia, identificacao, planilhas
 from freecad.Circuits.UI.dialogs.circuito_dialog import DefinirCircuitoDialog
 
 
@@ -96,6 +96,50 @@ class IdentificarPontos:
         )
 
 
+class ConferirCircuitos:
+    """Liga com linhas coloridas os elementos de cada circuito, para conferir a planta; outro clique apaga."""
+
+    def Activated(self):
+        doc = documento_ou_aviso()
+        if not doc:
+            return
+        titulo = "Conferir circuitos"
+        filtro = conferencia.filtro_da_selecao(doc, Gui.Selection.getSelection())
+        if filtro is None and conferencia.remover(doc):
+            concluido(titulo, "linhas de conferência apagadas.")
+            return
+        resultado = conferencia.conferir(doc, filtro)
+        if not resultado["elementos"]:
+            avisar(titulo, "Nenhum ponto elétrico na planta. Insira os pontos e defina os circuitos deles.")
+            return
+        if not resultado["desenhou"]:
+            onde = " e ".join(filtro["pavimentos"]) or "o que foi selecionado"
+            avisar(titulo, f"Nenhum ponto elétrico para conferir em {onde}.")
+            return
+        Gui.Selection.clearSelection()  # para o próximo clique apagar as linhas
+        ligados = "1 circuito ligado" if resultado["quantidade"] == 1 else f"{resultado['quantidade']} circuitos ligados"
+        linhas = [f"{ligados} ({resultado['circuitos']})." if resultado["quantidade"] else
+                  "Nenhum elemento com circuito: use Definir circuito nos pontos."]
+        if resultado["escondidos"]:
+            linhas.append(f"Pavimentos escondidos, não desenhados: {', '.join(resultado['escondidos'])}.")
+        if resultado["pendencias"]:
+            linhas += ["", "Confira:"] + [f"- {texto}" for texto in resultado["pendencias"]]
+        linhas += ["", "Clique de novo no botão para apagar as linhas."]
+        concluido(titulo, "\n".join(linhas), janela=bool(resultado["pendencias"]))
+
+    def GetResources(self):
+        dados = recursos(
+            "conferir_circuitos.svg",
+            "Conferir circuitos",
+            "Liga com linhas coloridas, a partir do quadro, os elementos do mesmo circuito, e marca em vermelho os "
+            "que estão sem circuito. Com pontos, um quadro ou um pavimento selecionados, só os deles. "
+            "Clique de novo, sem seleção, para apagar as linhas",
+        )
+        dados["Accel"] = "C, F"
+        return dados
+
+
 Gui.addCommand("DefinirCircuito", padronizar(DefinirCircuito()))
 Gui.addCommand("LigarInterruptor", padronizar(LigarInterruptor()))
 Gui.addCommand("IdentificarPontos", padronizar(IdentificarPontos()))
+Gui.addCommand("ConferirCircuitos", padronizar(ConferirCircuitos()))
