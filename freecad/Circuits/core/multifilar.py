@@ -15,6 +15,10 @@ os seus um embaixo do outro. O lado esquerdo é o espelho do direito:
                                                        fases e neutro, o terra
                                                        direto até a carga
 
+Os condutores da direita ficam meio passo abaixo dos da esquerda, em linhas só
+deles: na mesma altura, o N de um lado e uma fase do outro se sobreporiam entre
+os barramentos e pareceriam ligados.
+
 A entrada vem de cima, pelo disjuntor geral, com um polo por fase. Cada
 circuito termina num retângulo com o número e a descrição; em cima dos
 condutores ficam a proteção, o DR, a seção e a potência.
@@ -23,6 +27,8 @@ Usa as mesmas regras de leitura do unifilar (``core.unifilar``): fases pelas
 colunas ``Fase_R``, ``Fase_S``, ``Fase_T``; neutro e terra pelas colunas ``Neutro``
 e ``Terra``. Todas as medidas são múltiplos de ``h`` (a altura do texto).
 """
+import math
+
 from freecad.Circuits.core import quadro as regras_quadro
 from freecad.Circuits.core import unifilar
 
@@ -80,9 +86,11 @@ def condutores(circuito, barras):
 
 def altura_do_circuito(n_condutores, h):
     """Espaço vertical de um circuito com ``n_condutores``: até a base do retângulo (que tem pelo menos
-    ``ALTURA_MINIMA_CARGA``) e a folga até o próximo."""
+    ``ALTURA_MINIMA_CARGA``) e a folga até o próximo, em passos inteiros de ``PASSO_CONDUTOR``, para os
+    condutores de cada lado continuarem nas linhas dele."""
     ate_a_base = max((n_condutores - 1) * PASSO_CONDUTOR + MARGEM_CARGA, ALTURA_MINIMA_CARGA - MARGEM_CARGA)
-    return (ate_a_base + FOLGA_CIRCUITOS - 2 * MARGEM_CARGA) * h
+    passos = math.ceil((ate_a_base + FOLGA_CIRCUITOS - 2 * MARGEM_CARGA) / PASSO_CONDUTOR - 1e-9)
+    return passos * PASSO_CONDUTOR * h
 
 
 def _polo_horizontal(x, y, h):
@@ -144,7 +152,8 @@ def geometria(dados, circuitos, h):
     esquerda_minima = -(X_FIM + LARGURA_CARGA) * h
 
     # Circuitos, de cima para baixo, alternados: ímpares (1º, 3º...) à esquerda, pares à direita
-    y_lado = {ESQUERDA: -X_PRIMEIRO * h, DIREITA: -X_PRIMEIRO * h}
+    # (os da direita meio passo abaixo, para nenhum condutor ficar na linha de um do outro lado)
+    y_lado = {ESQUERDA: -X_PRIMEIRO * h, DIREITA: -(X_PRIMEIRO + PASSO_CONDUTOR / 2) * h}
     for indice, circuito in enumerate(circuitos):
         lado = lado_do_circuito(indice)
         sinal = -1.0 if lado == ESQUERDA else 1.0
@@ -168,7 +177,7 @@ def geometria(dados, circuitos, h):
             rotulos = unifilar.textos(circuito)
             textos.append((x1 + 0.3 * h, topo - 0.65 * h, rotulos.get("numero", ""), texto * 1.25, 0.0))
             textos.append((x1 + 0.3 * h, topo - 1.25 * h, rotulos.get("descricao", ""), texto, 0.0))
-            y_lado[lado] = base - (FOLGA_CIRCUITOS - 2 * MARGEM_CARGA) * h
+            y_lado[lado] = y - altura_do_circuito(1, h)
             continue
         polo = faixa(X_DISJUNTOR * h, X_DISJUNTOR * h + 2 * r)  # terminais do polo (o da esquerda é a base)
         x_polo = polo[0]
@@ -229,7 +238,7 @@ def geometria(dados, circuitos, h):
             textos.append((x1 + 0.3 * h, topo - 1.25 * h, descricao, texto, 0.0))
         largura_maxima = max(largura_maxima, x2)
         esquerda_minima = min(esquerda_minima, x1)
-        y_lado[lado] = min(base, posicoes[lista[-1]]) - (FOLGA_CIRCUITOS - 2 * MARGEM_CARGA) * h
+        y_lado[lado] = y - altura_do_circuito(len(lista), h)
     y = min(y_lado.values())
 
     # Barramentos e nomes

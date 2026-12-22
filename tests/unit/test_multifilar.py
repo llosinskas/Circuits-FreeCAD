@@ -1,4 +1,5 @@
 """Diagrama multifilar na vertical (core.multifilar)."""
+import itertools
 import unittest
 
 from tests import ROOT  # noqa: F401  (configura o caminho do pacote)
@@ -13,6 +14,18 @@ def circuito(n, fases, dr="False", neutro="True", potencia="1000", descricao=Non
     return {"N_circuito": n, "Destino": descricao or f"Circuito {n}", "Potencia": potencia,
             "Fase_R": str("R" in fases), "Fase_S": str("S" in fases), "Fase_T": str("T" in fases), "DR": dr,
             "Neutro": neutro, "Terra": "True", "Cabo": "2.5", "Disjuntor": "16", "Curva": "C", "Corrente_DR": "30"}
+
+
+def emendas(forma, barras):
+    """Pares de barramentos que o desenho emenda: condutores deles na mesma altura, um por cima do outro."""
+    xs = {round(i * m.PASSO_BARRA * H, 6): nome for i, nome in enumerate(barras)}
+    saidas = []  # (barramento, trecho de condutor que sai do ponto de ligação dele)
+    trechos = [l for l in forma["linhas"] if l[1] == l[3]]
+    for x, y, raio in forma["circulos"]:
+        if raio == m.RAIO_LIGACAO * H:
+            saidas += [(xs[round(x, 6)], t) for t in trechos if t[1] == y and min(abs(t[0] - x), abs(t[2] - x)) < 1e-6]
+    return {tuple(sorted((a, b))) for (a, p), (b, q) in itertools.combinations(saidas, 2)
+            if a != b and abs(p[1] - q[1]) < 0.25 * H and max(p[0], q[0]) < min(p[2], q[2]) - 1e-6}
 
 
 def textos(forma):
@@ -38,8 +51,9 @@ class TestMultifilar(unittest.TestCase):
         y = -m.X_PRIMEIRO * H
         x_ultima = 4 * m.PASSO_BARRA * H
         depois_do_polo = (m.X_DISJUNTOR + m.RAIO_POLO * 2) * H + 0.08 * H
-        # C2 à direita: fase R depois do polo até o retângulo
-        self.assertIn((x_ultima + depois_do_polo, y, x_ultima + m.X_FIM * H, y), forma["linhas"])
+        # C2 à direita, meio passo abaixo: fase R depois do polo até o retângulo
+        y_direita = y - m.PASSO_CONDUTOR * H / 2
+        self.assertIn((x_ultima + depois_do_polo, y_direita, x_ultima + m.X_FIM * H, y_direita), forma["linhas"])
         # C1 à esquerda, espelhado: do retângulo até o polo
         self.assertIn((-m.X_FIM * H, y, -depois_do_polo, y), forma["linhas"])
 
@@ -51,11 +65,23 @@ class TestMultifilar(unittest.TestCase):
         self.assertEqual((len(esquerda), len(direita)), (2, 2))
         self.assertEqual({c[2] for c in esquerda}, {-m.X_FIM * H})  # espelho: mesma distância dos barramentos
         self.assertEqual({c[0] for c in direita}, {x_ultima + m.X_FIM * H})
-        self.assertEqual([c[1] for c in esquerda], [c[1] for c in direita])  # C1 e C2 na mesma altura...
+        for c1, c2 in zip(esquerda, direita):  # C1 e C2 frente a frente, C2 meio passo abaixo...
+            self.assertAlmostEqual(c1[1] - c2[1], m.PASSO_CONDUTOR * H / 2)
         self.assertLess(esquerda[1][1], esquerda[0][3])  # ...e C3 embaixo de C1
         self.assertAlmostEqual(forma["esquerda"], -(m.X_FIM + m.LARGURA_CARGA) * H)
         numeros = {t[2]: t[0] for t in forma["textos"] if t[2] in ("C1", "C2", "C3", "C4")}
         self.assertTrue(numeros["C1"] < 0 and numeros["C3"] < 0 and numeros["C2"] > x_ultima and numeros["C4"] > x_ultima)
+
+    def test_condutores_dos_dois_lados_nao_se_emendam(self):
+        barras = m.barramentos(QUADRO)
+        monofasico, bifasico = circuito("1", "R"), circuito("2", "RS", neutro="False")
+        for circuitos in ([monofasico, bifasico], [bifasico, monofasico]):  # o N de um lado e a fase S do outro
+            self.assertEqual(emendas(m.geometria(QUADRO, circuitos, H), barras), set())
+        reserva = {"N_circuito": "9", "Destino": "Reserva"}
+        tipos = [circuito("1", "R"), circuito("1", "T"), circuito("1", "ST", neutro="False"),
+                 circuito("1", "RST", neutro="False"), circuito("1", "RST"), reserva]
+        for circuitos in itertools.product(tipos, repeat=5):  # lados com alturas diferentes
+            self.assertEqual(emendas(m.geometria(QUADRO, circuitos, H), barras), set())
 
     def test_um_polo_por_fase_e_ligacao_em_cada_barramento(self):
         forma = m.geometria(QUADRO, [circuito("1", "R"), circuito("2", "RST", neutro="False")], H)
@@ -67,8 +93,9 @@ class TestMultifilar(unittest.TestCase):
     def test_dr_interrompe_fases_e_neutro_mas_nao_o_terra(self):
         forma = m.geometria(QUADRO, [circuito("1", "R", dr="True"), circuito("2", "R", dr="True")], H)
         y = -m.X_PRIMEIRO * H
-        for x_entrada in (4 * m.PASSO_BARRA * H + (m.X_DR - m.LARGURA_DR / 2) * H,  # C2, à direita
-                          -(m.X_DR + m.LARGURA_DR / 2) * H):  # C1, à esquerda (vem do retângulo)
+        for x_entrada, y in ((4 * m.PASSO_BARRA * H + (m.X_DR - m.LARGURA_DR / 2) * H,
+                              y - m.PASSO_CONDUTOR * H / 2),  # C2, à direita
+                             (-(m.X_DR + m.LARGURA_DR / 2) * H, y)):  # C1, à esquerda (vem do retângulo)
             cortados = {l[1] for l in forma["linhas"]  # trechos de condutor que param na entrada do DR
                         if l[1] == l[3] and l[2] > l[0] and abs(l[2] - x_entrada) < 1e-6}
             self.assertEqual(cortados, {y, y - m.PASSO_CONDUTOR * H})  # R e N, não o PE
@@ -115,8 +142,12 @@ class TestMultifilar(unittest.TestCase):
         um = m.geometria(QUADRO, [circuito("1", "R")], H)
         dois = m.geometria(QUADRO, [circuito("1", "R"), circuito("2", "R")], H)
         tres = m.geometria(QUADRO, [circuito("1", "R"), circuito("2", "R"), circuito("3", "R")], H)
-        self.assertAlmostEqual(dois["altura"], um["altura"])  # o 2º vai para o outro lado, na mesma altura
+        # o 2º vai para o outro lado, meio passo abaixo
+        self.assertAlmostEqual(dois["altura"] - um["altura"], m.PASSO_CONDUTOR * H / 2)
         self.assertAlmostEqual(tres["altura"] - um["altura"], m.altura_do_circuito(3, H))
+        for n in range(1, 6):  # passos inteiros, para os dois lados não saírem das linhas deles
+            passos = m.altura_do_circuito(n, H) / (m.PASSO_CONDUTOR * H)
+            self.assertAlmostEqual(passos, round(passos))
 
 
 if __name__ == "__main__":
