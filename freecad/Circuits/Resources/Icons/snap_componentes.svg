@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- Snap nos componentes: ímã puxando a ponta da linha para a caixa do símbolo -->
+  <path d="M8 8V24A14 14 0 0 0 36 24V8H27V24A5 5 0 0 1 17 24V8Z M36 40H58V58H36Z M6 49H47" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#ffffff" stroke-width="7" stroke-opacity="0.85"/>
+  <path d="M8 8V24A14 14 0 0 0 36 24V8H27V24A5 5 0 0 1 17 24V8Z" fill="#d93025" stroke="#a50e0e" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M8 8H17V15H8Z M27 8H36V15H27Z" fill="#e8eaed" stroke="#5f6368" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M36 40H58V58H36Z" fill="#ffffff" stroke="#5f6368" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M6 49H47" fill="none" stroke="#1a73e8" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="47" cy="49" r="5" fill="#1a73e8"/>
+</svg>

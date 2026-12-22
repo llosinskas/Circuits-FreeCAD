@@ -27,6 +27,15 @@ def interruptores_usados(doc):
     return [tipo for tipo in simbolos.INTERRUPTORES if tipo in usados]
 
 
+def tensoes_usadas(doc):
+    """Tensões que dão cor aos símbolos da planta (os com a cor automática desligada não contam)."""
+    return {
+        simbolos.tensao_do_simbolo(str(getattr(obj, "Simbolo", "")), getattr(obj, "Tensao", ""))
+        for obj in doc.Objects
+        if getattr(getattr(obj, "Proxy", None), "Type", "") in ("Ponto", "Outlet") and getattr(obj, "CorPorTensao", False)
+    } - {None}
+
+
 def itens_da_legenda(doc, tamanho=TAMANHO_PADRAO):
     """Linhas da legenda: (nome do objeto, primitivas do desenho, texto), pontos e depois interruptores."""
     itens = []
@@ -37,6 +46,7 @@ def itens_da_legenda(doc, tamanho=TAMANHO_PADRAO):
         legenda, dica = simbolos.INTERRUPTORES[tipo]
         chave = "interruptor_" + {"Simples": "simples", "Paralelo": "paralelo"}.get(tipo, "intermediario")
         itens.append((chave, simbolos.geometria_interruptor(tipo, tamanho), f"{legenda} - {dica}"))
+    itens += simbolos.itens_de_legenda_tensao(tensoes_usadas(doc), tamanho)
     return (itens + _itens_de_eletrodutos(doc, tamanho) + _itens_de_spda(doc, tamanho) + _itens_de_fiacao(doc, tamanho)
             + _itens_de_verticais(doc, tamanho))
 
@@ -147,6 +157,8 @@ def gerar_legenda(doc, tamanho=TAMANHO_PADRAO):
         # Alinha a borda esquerda e o meio do símbolo com a linha do texto.
         encaixe = linha + App.Vector(-xmin, altura_texto / 2 - (ymin + ymax) / 2, 0)
         desenho.Placement = App.Placement(encaixe, App.Rotation())
+        if chave.startswith("tensao_") and getattr(desenho, "ViewObject", None) is not None:
+            desenho.ViewObject.LineColor = simbolos.cor_da_tensao(int(chave.split("_")[1]))
         grupo.addObject(desenho)
 
         texto = Draft.make_text(

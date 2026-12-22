@@ -20,6 +20,7 @@ gui.updateLocale()
 SNAP_TOOLS = [
     "Draft_ToggleGrid",
     "Draft_Snap_Lock",
+    "SnapComponentes",  # símbolos e eletrocalhas da bancada
     "Draft_Snap_Endpoint",
     "Draft_Snap_Midpoint",
     "Draft_Snap_Intersection",

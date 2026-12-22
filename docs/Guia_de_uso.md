@@ -41,6 +41,7 @@ O [README](../README.md) descreve cada ferramenta em detalhe. Aqui o foco é a o
   - quando falta um passo antes (por exemplo, não há pontos na planta), um aviso diz qual;
   - se algum falhar no meio, o que ele fez é desfeito e uma janela explica o motivo. Tudo fica também em *Ver > Painéis > Visualização de relatório*.
 - Na primeira ativação, a bancada pode pedir para instalar a biblioteca `reportlab` (para os PDFs). Aceite, ou instale depois pelo botão do relatório.
+- **Cor dos símbolos:** cada ponto tem a cor da tensão dele: **127 V azul**, **220 V vermelho**, 380 V roxo. Mude a propriedade *Tensao* (ou a coluna da Revisão de componentes) e a cor muda junto; a legenda explica as cores. Para escolher outra cor num símbolo, desligue *CorPorTensao* e use a aba Vista.
 - Se você atualizou a bancada com o FreeCAD aberto, use **Elétrica > Outros > Reiniciar Bancada**.
 
 > **Dica:** salve o projeto (`.FCStd`) logo no começo. Algumas funções, como o link para os componentes da biblioteca, precisam do arquivo salvo.
@@ -136,7 +137,7 @@ Coloque o quadro de distribuição com **Quadros ▾ > Quadro de distribuição*
 
 **À mão:**
 
-1. Com nada selecionado, **Eletrodutos ▾ > Eletroduto** abre a ferramenta de linha. Desenhe do quadro até as caixas. O **snap de ligação** prende a ponta direto na caixa do símbolo quando o cursor passa sobre ele.
+1. Com nada selecionado, **Eletrodutos ▾ > Eletroduto** abre a ferramenta de linha. Desenhe do quadro até as caixas. O **snap de ligação** prende a ponta direto na caixa do símbolo quando o cursor passa sobre ele; se ele atrapalhar, desligue no botão **Snap nos componentes**, na barra *Snap* (dá para clicar no meio da linha).
 2. Selecione as linhas desenhadas e clique de novo em **Eletroduto**. Escolha diâmetro, tipo (flexível ou rígido), material, instalação e altura. A bancada:
    - junta as pontas próximas e prende os vértices nas caixas;
    - cria caixas de passagem nas derivações embutidas;

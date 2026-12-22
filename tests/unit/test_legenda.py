@@ -39,6 +39,18 @@ class TestLegenda(unittest.TestCase):
         self.assertTrue(itens[3][2].startswith("Interruptor paralelo - "))
         self.assertEqual(len(itens[3][1]), 3)  # círculo e duas linhas
 
+    def test_cor_de_cada_tensao_usada(self):
+        def ponto(simbolo, tensao, cor=True):
+            return types.SimpleNamespace(Proxy=types.SimpleNamespace(Type="Ponto"), Simbolo=simbolo, Tensao=tensao,
+                                         CorPorTensao=cor)
+        doc = types.SimpleNamespace(Objects=[ponto("chuveiro", "220V"), ponto("tomada_baixa", "127V"),
+                                             ponto("tomada_baixa", "380V", cor=False),
+                                             ponto("quadro_distribuicao", "380V")])
+        itens = self.legenda.itens_da_legenda(doc)
+        self.assertEqual([(c, t) for c, _, t in itens if c.startswith("tensao_")],
+                         [("tensao_127", "Símbolo em azul - Ponto em 127 V"),
+                          ("tensao_220", "Símbolo em vermelho - Ponto em 220 V")])
+
     def test_so_interruptores(self):
         doc = types.SimpleNamespace(Objects=[types.SimpleNamespace(Proxy=types.SimpleNamespace(Type="Switch"),
                                                                    Tipo="Intermediário")])

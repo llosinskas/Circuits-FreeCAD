@@ -59,6 +59,35 @@ def acompanhar_cota(fp, prop):
         fp.Placement = posicao
 
 
+def adicionar_cor_por_tensao(obj):
+    """Propriedade que liga a cor automática (False deixa a cor da aba Vista por conta do usuário)."""
+    if not hasattr(obj, "CorPorTensao"):
+        obj.addProperty("App::PropertyBool", "CorPorTensao", "Símbolo 2D",
+                        "Cor do símbolo pela tensão: 127 V azul, 220 V vermelho, 380 V roxo. "
+                        "Desligue para escolher a cor na aba Vista")
+        obj.CorPorTensao = True
+
+
+def pintar_pela_tensao(obj):
+    """Pinta o símbolo com a cor da tensão dele; os que não são carga ficam como estão."""
+    vista = getattr(obj, "ViewObject", None)
+    if vista is None or not getattr(obj, "CorPorTensao", False):
+        return
+    volts = simbolos.tensao_do_simbolo(str(getattr(obj, "Simbolo", "")), getattr(obj, "Tensao", ""))
+    if volts is None:
+        return
+    cor = simbolos.cor_da_tensao(volts)
+    for nome in ("LineColor", "PointColor"):
+        if hasattr(vista, nome) and any(abs(a - b) > 0.005 for a, b in zip(getattr(vista, nome), cor)):
+            setattr(vista, nome, cor)
+
+
+def acompanhar_tensao(obj, prop):
+    """Repinta quando a tensão ou o símbolo mudam (não ao abrir o arquivo: veja onDocumentRestored)."""
+    if prop in ("Tensao", "Simbolo", "CorPorTensao") and "Restore" not in getattr(obj, "State", ()):
+        pintar_pela_tensao(obj)
+
+
 def icone_do_simbolo(simbolo):
     from freecad.Circuits import ICON_PATH
     return os.path.join(ICON_PATH, "simbologia", f"{simbolo}.svg")
@@ -152,6 +181,8 @@ class PontoEletrico:
         if nova("App::PropertyFloat", "Escala", "Símbolo 2D", "Multiplica o tamanho do símbolo (2 = dobro)"):
             obj.Escala = 1.0
 
+        adicionar_cor_por_tensao(obj)
+
         # --- Snap especial do Draft: o eletroduto prende no ponto da caixa ---
         if not hasattr(obj, "SnapPoints"):
             obj.addProperty("App::PropertyVectorList", "SnapPoints", "Símbolo 2D",
@@ -176,8 +207,10 @@ class PontoEletrico:
         self._criando = False
 
     def onChanged(self, obj, prop):
-        """Mantém o símbolo 2D na cota do piso do pavimento."""
+        """Mantém o símbolo 2D na cota do piso do pavimento e na cor da tensão."""
         acompanhar_cota(obj, prop)
+        if not getattr(self, "_criando", False):
+            acompanhar_tensao(obj, prop)
 
     def execute(self, obj):
         """Gera o símbolo 2D, no plano do próprio objeto."""
@@ -189,6 +222,7 @@ class PontoEletrico:
     def onDocumentRestored(self, obj):
         """Acrescenta propriedades criadas em versões mais novas da bancada."""
         self._add_properties(obj, getattr(obj, "Simbolo", "tomada_baixa"))
+        pintar_pela_tensao(obj)  # projetos de antes da cor por tensão
 
     def dumps(self):
         return {"Type": self.Type}
@@ -246,6 +280,7 @@ def create_ponto(simbolo, placement=None):
     obj.Escala = escala_padrao()
     if GUI_AVAILABLE:
         ViewProviderPontoEletrico(obj.ViewObject)
+        pintar_pela_tensao(obj)
     if placement:
         obj.Placement = placement
 

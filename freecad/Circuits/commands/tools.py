@@ -6,6 +6,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from freecad.Circuits.commands._base import concluido, documento_ou_aviso, padronizar, recursos
+from freecad.Circuits.UI import snap_conexao
 from freecad.Circuits.services import estilo
 
 _PACOTE = "freecad.Circuits"
@@ -45,6 +46,30 @@ class PintarSketches:
             "Sketches em preto",
             "Pinta de preto as linhas de todos os Sketches do documento (os novos já nascem pretos)",
         )
+
+
+class SnapComponentes:
+    """Liga ou desliga o snap nos símbolos e eletrocalhas; o botão fica pressionado quando ligado."""
+
+    def Activated(self, *_):
+        ligado = not snap_conexao.ligado()
+        snap_conexao.ligar(ligado)
+        # o estado do botão acompanha a preferência também quando o comando não vem do clique
+        for acao in Gui.Command.get("SnapComponentes").getAction():
+            acao.blockSignals(True)
+            acao.setChecked(ligado)
+            acao.blockSignals(False)
+        concluido("Snap nos componentes", "ligado." if ligado else "desligado (valem só os snaps comuns).")
+
+    def GetResources(self):
+        dados = recursos(
+            "snap_componentes.svg",
+            "Snap nos componentes",
+            "Liga ou desliga o snap nos componentes da bancada: a linha prende na caixa das tomadas, luminárias, "
+            "interruptores e quadros e na borda das eletrocalhas. Desligado, valem só os outros snaps da barra. "
+            "Pode ser usado no meio de uma linha",
+        )
+        return dict(dados, Checkable=snap_conexao.ligado(), CmdType="NoTransaction")
 
 
 class ReiniciarBancada:
@@ -93,4 +118,5 @@ class ApoiarProjeto:
 Gui.addCommand("GetSpaces", padronizar(GetSpaces(), transacao=False))
 Gui.addCommand("ApoiarProjeto", padronizar(ApoiarProjeto(), documento=False, transacao=False))
 Gui.addCommand("PintarSketches", padronizar(PintarSketches()))
+Gui.addCommand("SnapComponentes", padronizar(SnapComponentes(), documento=False, transacao=False))
 Gui.addCommand("ReiniciarBancada", padronizar(ReiniciarBancada(), documento=False, transacao=False))

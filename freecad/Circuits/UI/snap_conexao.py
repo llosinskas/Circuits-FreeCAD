@@ -13,7 +13,9 @@ O Draft já oferece os ``SnapPoints`` no snap especial, mas como mais um candida
 mais perto do cursor ganha. Este módulo envolve o ``snapToObject`` do snapper (conferido
 no FreeCAD 1.0.2) e dá prioridade ao ponto de ligação. Qualquer erro cai no snap normal.
 
-Desligue pela preferência booleana ``SnapConexao`` em ``BaseApp/Preferences/Mod/Circuits``.
+O botão **Snap nos componentes** (``SnapComponentes``, barra Snap) liga e desliga, e grava a
+preferência booleana ``SnapConexao`` em ``BaseApp/Preferences/Mod/Circuits``. Desligado, valem só
+os snaps comuns do Draft (extremidade, próximo...), sem o snap especial nos símbolos.
 """
 import math
 
@@ -35,6 +37,11 @@ def ligado():
         return App.ParamGet(PREFERENCIAS).GetBool(PREFERENCIA, True)
     except Exception:
         return True
+
+
+def ligar(valor):
+    """Liga ou desliga o snap nos componentes; vale na hora, mesmo no meio de uma linha."""
+    App.ParamGet(PREFERENCIAS).SetBool(PREFERENCIA, bool(valor))
 
 
 def pontos_de_ligacao(obj):
@@ -137,5 +144,15 @@ def instalar(snapper=None):
         return original(lastpoint, active, constrain, eline, point)
 
     snapper.snapToObject = snap_to_object
+
+    especiais = getattr(snapper, "snapToSpecials", None)
+    if especiais is not None:
+        def snap_to_specials(obj, *args, **kwargs):
+            """Desligado, o snap especial do Draft também não oferece o ponto da caixa dos símbolos."""
+            if not ligado() and pontos_de_ligacao(obj):
+                return []
+            return especiais(obj, *args, **kwargs)
+
+        snapper.snapToSpecials = snap_to_specials
     _instalado = snapper
     return True

@@ -39,6 +39,9 @@ class Snapper:
         self.chamadas_originais = 0
         self.documento = documento
 
+    def snapToSpecials(self, obj, lastpoint=None, eline=None):
+        return ["especial do Draft"]
+
     def snapToObject(self, lastpoint, active, constrain, eline, point):
         self.chamadas_originais += 1
         return "ponto do Draft"
@@ -108,6 +111,16 @@ class TestSnapConexao(unittest.TestCase):
         self.app.ParamGet.return_value.GetBool.return_value = False
         self.cursor_sobre("T1", 1120, 2080)
         self.assertEqual(self.snapper.snapToObject(None, True, False, None, None), "ponto do Draft")
+
+    def test_desligado_o_especial_do_draft_ignora_so_os_simbolos(self):
+        self.assertEqual(self.snapper.snapToSpecials(self.tomada), ["especial do Draft"])
+        self.app.ParamGet.return_value.GetBool.return_value = False
+        self.assertEqual(self.snapper.snapToSpecials(self.tomada, None, None), [])
+        self.assertEqual(self.snapper.snapToSpecials(self.linha), ["especial do Draft"])
+
+    def test_ligar_grava_a_preferencia(self):
+        self.m.ligar(False)
+        self.app.ParamGet.return_value.SetBool.assert_called_once_with("SnapConexao", False)
 
     def test_sobre_a_eletrocalha_prende_na_borda_do_lado_do_cursor(self):
         self.cursor_sobre("Calha", 3000, 5040)

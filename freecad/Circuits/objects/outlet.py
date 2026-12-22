@@ -8,6 +8,8 @@ import FreeCAD as App
 import Part
 import math
 
+from freecad.Circuits.objects.ponto import acompanhar_tensao, adicionar_cor_por_tensao, pintar_pela_tensao
+
 try:
     import FreeCADGui as Gui
     GUI_AVAILABLE = True
@@ -74,6 +76,8 @@ class Outlet:
                 "Raio do semicírculo do símbolo na planta"
             ).RaioSimbolo = 20.0
 
+        adicionar_cor_por_tensao(obj)
+
         # --- Geração 3D ---
         if not hasattr(obj, "Altura3D"):
             obj.addProperty(
@@ -134,8 +138,12 @@ class Outlet:
 
     def onChanged(self, fp, prop):
         """Reexecuta quando propriedades visuais mudam."""
-        if prop in ["RaioSimbolo", "QtdPontos"]:
-            pass  # FreeCAD chama execute() automaticamente
+        acompanhar_tensao(fp, prop)  # o resto, o FreeCAD refaz com execute()
+
+    def onDocumentRestored(self, obj):
+        """Acrescenta as propriedades novas e pinta as tomadas de projetos antigos."""
+        self._add_properties(obj)
+        pintar_pela_tensao(obj)
 
     def dumps(self):
         return {"Type": self.Type}
@@ -195,6 +203,7 @@ def create_outlet(name="Tomada", placement=None):
 
     if GUI_AVAILABLE:
         ViewProviderOutlet(obj.ViewObject)
+        pintar_pela_tensao(obj)
 
     if placement:
         obj.Placement = placement
