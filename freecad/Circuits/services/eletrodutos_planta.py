@@ -120,9 +120,12 @@ def aplicar_estilos(doc):
 
 
 def instalacoes_usadas(doc):
-    """Instalações dos eletrodutos (linhas) do documento, para a legenda dos tipos de linha."""
-    return {_texto(getattr(obj, "Instalacao", regras.TETO) or regras.TETO)
-            for obj in rede.listar_eletrodutos(doc) if hasattr(obj, "Points")}
+    """{instalação: primeiro eletroduto (linha) com ela}, para os tipos de linha e as cores da legenda."""
+    usadas = {}
+    for obj in rede.listar_eletrodutos(doc):
+        if hasattr(obj, "Points"):
+            usadas.setdefault(_texto(getattr(obj, "Instalacao", regras.TETO) or regras.TETO), obj)
+    return usadas
 
 
 def _texto(valor):

@@ -89,7 +89,7 @@ class TestLegenda(Base):
         doc = types.SimpleNamespace(Objects=[])
         itens = self.rodar(self.v.coletar, "doc")
         with mock.patch.object(self.v, "coletar", return_value=itens):
-            chaves = [chave for chave, _, _ in legenda.itens_da_legenda(doc)]
+            chaves = [chave for chave, *_ in legenda.itens_da_legenda(doc)]
         self.assertEqual(chaves, ["vertical_eletroduto_teto", "vertical_eletroduto_piso"])
 
 

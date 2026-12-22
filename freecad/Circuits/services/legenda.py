@@ -1,9 +1,10 @@
-"""Legenda dos símbolos usados na planta."""
+"""Legenda dos símbolos usados na planta, cada um na cor em que está desenhado."""
 import Draft
 import FreeCAD as App
 
 from freecad.Circuits.core import simbolos
 from freecad.Circuits.objects.ponto import TAMANHO_PADRAO, forma_das_primitivas
+from freecad.Circuits.services.estilo import COR_SKETCH, pintar_linha
 
 NOME_GRUPO = "Legenda_simbolos"
 MARGEM = 1000.0  # mm entre a planta e a legenda
@@ -36,26 +37,75 @@ def tensoes_usadas(doc):
     } - {None}
 
 
+def _volts(obj):
+    return simbolos.tensao_do_simbolo(str(getattr(obj, "Simbolo", "")), getattr(obj, "Tensao", ""))
+
+
+def _cor_na_planta(obj):
+    """Cor da linha do objeto; sem vista, a da tensão (None se ele não tem cor pela tensão)."""
+    cor = getattr(getattr(obj, "ViewObject", None), "LineColor", None)
+    if cor is not None:
+        return tuple(round(float(c), 2) for c in cor[:3])
+    volts = _volts(obj)
+    return simbolos.cor_da_tensao(volts) if volts and getattr(obj, "CorPorTensao", False) else None
+
+
+def _cores_do_simbolo(doc, chave):
+    """[(cor, sufixo do texto)] do símbolo na planta: uma linha da legenda por cor, da menor à maior tensão.
+
+    O sufixo diz as tensões de cada cor e só aparece quando o símbolo está em mais de uma cor.
+    """
+    tensoes = {}
+    for obj in doc.Objects:
+        if getattr(getattr(obj, "Proxy", None), "Type", "") == "Ponto" and obj.Simbolo == chave:
+            tensoes.setdefault(_cor_na_planta(obj), set()).add(_volts(obj) or 0)
+    cores = sorted(tensoes.items(), key=lambda par: (min(par[1]), str(par[0])))
+    if len(cores) == 1:
+        return [(cores[0][0], "")]
+    return [(cor, f" ({' e '.join(str(v) for v in sorted(volts))} V)" if min(volts) else "") for cor, volts in cores]
+
+
+def _cor_do_primeiro(objetos):
+    return next((_cor_na_planta(obj) for obj in objetos), None)
+
+
+def _com_cor(itens, cor=None):
+    return [(*item, cor) for item in itens]
+
+
 def itens_da_legenda(doc, tamanho=TAMANHO_PADRAO):
-    """Linhas da legenda: (nome do objeto, primitivas do desenho, texto), pontos e depois interruptores."""
+    """Linhas da legenda: (nome do objeto, primitivas do desenho, texto, cor), pontos e depois interruptores.
+
+    A cor é a do símbolo na planta (None: a padrão do FreeCAD). O símbolo usado em mais de uma cor
+    (a mesma tomada em 127 e 220 V) tem uma linha para cada.
+    """
     itens = []
     for chave in simbolos_usados(doc):
         dados = simbolos.CATALOGO[chave]
-        itens.append((chave, simbolos.geometria(chave, tamanho), f"{dados['legenda']} - {dados['dica']}"))
+        for cor, sufixo in _cores_do_simbolo(doc, chave):
+            itens.append((chave, simbolos.geometria(chave, tamanho), f"{dados['legenda']} - {dados['dica']}{sufixo}", cor))
     for tipo in interruptores_usados(doc):
         legenda, dica = simbolos.INTERRUPTORES[tipo]
         chave = "interruptor_" + {"Simples": "simples", "Paralelo": "paralelo"}.get(tipo, "intermediario")
-        itens.append((chave, simbolos.geometria_interruptor(tipo, tamanho), f"{legenda} - {dica}"))
-    itens += simbolos.itens_de_legenda_tensao(tensoes_usadas(doc), tamanho)
-    return (itens + _itens_de_eletrodutos(doc, tamanho) + _itens_de_spda(doc, tamanho) + _itens_de_fiacao(doc, tamanho)
-            + _itens_de_verticais(doc, tamanho))
+        itens.append((chave, simbolos.geometria_interruptor(tipo, tamanho), f"{legenda} - {dica}",
+                      _cor_do_primeiro(o for o in doc.Objects if str(getattr(o, "Tipo", "")) == tipo
+                                       and getattr(getattr(o, "Proxy", None), "Type", "") == "Switch")))
+    for volts in sorted(tensoes_usadas(doc)):
+        itens += _com_cor(simbolos.itens_de_legenda_tensao([volts], tamanho), simbolos.cor_da_tensao(volts))
+    return (itens + _itens_de_eletrodutos(doc, tamanho) + _itens_de_spda(doc, tamanho)
+            + _com_cor(_itens_de_fiacao(doc, tamanho), COR_SKETCH) + _com_cor(_itens_de_verticais(doc, tamanho)))
 
 
 def _itens_de_spda(doc, tamanho):
     """Tipos de linha dos condutores do SPDA marcados (captação, descida, anel, equipotencialização)."""
     from freecad.Circuits.core import spda as regras_spda
     from freecad.Circuits.services import spda
-    return regras_spda.itens_de_legenda(spda.funcoes_usadas(doc), tamanho)
+    itens = []
+    for funcao in regras_spda.FUNCOES_CONDUTOR:
+        condutores = [o for o in spda.listar_condutores(doc) if str(o.FuncaoSPDA) == funcao]
+        if condutores:
+            itens += _com_cor(regras_spda.itens_de_legenda({funcao}, tamanho), _cor_do_primeiro(condutores))
+    return itens
 
 
 def _itens_de_eletrodutos(doc, tamanho):
@@ -63,11 +113,13 @@ def _itens_de_eletrodutos(doc, tamanho):
     from freecad.Circuits.core import pecas_eletroduto
     from freecad.Circuits.services import eletrodutos_planta
     try:
-        usadas = eletrodutos_planta.instalacoes_usadas(doc)
+        usadas = eletrodutos_planta.instalacoes_usadas(doc)  # {instalação: primeiro eletroduto}
     except Exception as erro:
         App.Console.PrintWarning(f"Legenda sem os eletrodutos: {erro}\n")
         return []
-    return pecas_eletroduto.itens_de_legenda(usadas, tamanho)
+    return [linha for instalacao in pecas_eletroduto.INSTALACOES if instalacao in usadas
+            for linha in _com_cor(pecas_eletroduto.itens_de_legenda({instalacao}, tamanho),
+                                  _cor_do_primeiro([usadas[instalacao]]))]
 
 
 def _itens_de_fiacao(doc, tamanho):
@@ -148,7 +200,7 @@ def gerar_legenda(doc, tamanho=TAMANHO_PADRAO):
     titulo = Draft.make_text("LEGENDA", placement=App.Placement(posicao, App.Rotation()), height=altura_texto * 1.2)
     grupo.addObject(titulo)
 
-    for indice, (chave, primitivas, descricao) in enumerate(itens, start=1):
+    for indice, (chave, primitivas, descricao, cor) in enumerate(itens, start=1):
         xmin, ymin, xmax, ymax = simbolos.limites_de(primitivas)
         linha = posicao + App.Vector(0, -indice * passo, 0)
 
@@ -157,8 +209,8 @@ def gerar_legenda(doc, tamanho=TAMANHO_PADRAO):
         # Alinha a borda esquerda e o meio do símbolo com a linha do texto.
         encaixe = linha + App.Vector(-xmin, altura_texto / 2 - (ymin + ymax) / 2, 0)
         desenho.Placement = App.Placement(encaixe, App.Rotation())
-        if chave.startswith("tensao_") and getattr(desenho, "ViewObject", None) is not None:
-            desenho.ViewObject.LineColor = simbolos.cor_da_tensao(int(chave.split("_")[1]))
+        if cor is not None and pintar_linha(desenho, cor) and hasattr(desenho.ViewObject, "PointColor"):
+            desenho.ViewObject.PointColor = cor  # os vértices apareciam pretos sobre as linhas tracejadas
         grupo.addObject(desenho)
 
         texto = Draft.make_text(

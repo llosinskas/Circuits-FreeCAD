@@ -34,7 +34,7 @@ class TestLegenda(unittest.TestCase):
             obj("Switch", Tipo="Paralelo"), obj("Ponto", Simbolo="tomada_baixa"),
         ])
         itens = self.legenda.itens_da_legenda(doc)
-        self.assertEqual([chave for chave, _, _ in itens],
+        self.assertEqual([chave for chave, *_ in itens],
                          ["tomada_baixa", "luz_teto", "interruptor_simples", "interruptor_paralelo"])
         self.assertTrue(itens[3][2].startswith("Interruptor paralelo - "))
         self.assertEqual(len(itens[3][1]), 3)  # círculo e duas linhas
@@ -47,14 +47,33 @@ class TestLegenda(unittest.TestCase):
                                              ponto("tomada_baixa", "380V", cor=False),
                                              ponto("quadro_distribuicao", "380V")])
         itens = self.legenda.itens_da_legenda(doc)
-        self.assertEqual([(c, t) for c, _, t in itens if c.startswith("tensao_")],
+        self.assertEqual([(c, t) for c, _, t, _ in itens if c.startswith("tensao_")],
                          [("tensao_127", "Símbolo em azul - Ponto em 127 V"),
                           ("tensao_220", "Símbolo em vermelho - Ponto em 220 V")])
+
+    def test_simbolos_na_cor_da_planta(self):
+        def obj(tipo, cor, **props):
+            return types.SimpleNamespace(Proxy=types.SimpleNamespace(Type=tipo),
+                                         ViewObject=types.SimpleNamespace(LineColor=(*cor, 0.0)), **props)
+        azul, vermelho, verde = (0.05, 0.28, 0.75), (0.83, 0.07, 0.07), (0.0, 0.6, 0.0)
+        doc = types.SimpleNamespace(Objects=[
+            obj("Ponto", vermelho, Simbolo="tomada_baixa", Tensao="220V", CorPorTensao=True),
+            obj("Ponto", azul, Simbolo="tomada_baixa", Tensao="127V", CorPorTensao=True),
+            obj("Ponto", azul, Simbolo="tomada_baixa", Tensao="127V", CorPorTensao=True),
+            obj("Ponto", verde, Simbolo="chuveiro", Tensao="220V", CorPorTensao=False),
+            obj("Switch", verde, Tipo="Simples"),
+        ])
+        itens = [(c, t[-7:], cor) for c, _, t, cor in self.legenda.itens_da_legenda(doc)]
+        self.assertEqual([(c, cor) for c, _, cor in itens],
+                         [("tomada_baixa", azul), ("tomada_baixa", vermelho), ("chuveiro", verde),
+                          ("interruptor_simples", verde), ("tensao_127", azul), ("tensao_220", vermelho)])
+        self.assertEqual([t for _, t, _ in itens[:2]], ["(127 V)", "(220 V)"])
+        self.assertNotIn("(220 V)", itens[2][1])  # uma cor só: o texto não muda
 
     def test_so_interruptores(self):
         doc = types.SimpleNamespace(Objects=[types.SimpleNamespace(Proxy=types.SimpleNamespace(Type="Switch"),
                                                                    Tipo="Intermediário")])
-        self.assertEqual([c for c, _, _ in self.legenda.itens_da_legenda(doc)], ["interruptor_intermediario"])
+        self.assertEqual([c for c, *_ in self.legenda.itens_da_legenda(doc)], ["interruptor_intermediario"])
 
 
 if __name__ == "__main__":
