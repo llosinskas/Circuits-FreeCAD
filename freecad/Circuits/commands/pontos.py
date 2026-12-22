@@ -10,7 +10,7 @@ from freecad.Circuits.commands._base import avisar, concluido, documento_ou_avis
 from freecad.Circuits.core.simbolos import CATALOGO
 from freecad.Circuits.objects.ponto import create_ponto
 from freecad.Circuits.qt import QtCore
-from freecad.Circuits.services import alinhamento, legenda, notas, pavimentos
+from freecad.Circuits.services import alinhamento, legenda, notas, pavimentos, tensao
 from freecad.Circuits.UI.dialogs.ComponentInserter import ComponentInsertionMode
 
 PREFIXO = "Ponto_"
@@ -30,6 +30,7 @@ class InserirPonto:
         obj = create_ponto(self.simbolo)
         if obj is None:
             return
+        tensao.aplicar_do_projeto(doc, obj)
         pavimentos.arquivar(doc, obj, pavimento)  # entra na pasta do tipo, dentro do pavimento
         anterior = self._ultimo_fixado()
         if anterior is not None:  # o próximo ponto repete circuito, quadro e rotação

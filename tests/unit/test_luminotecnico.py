@@ -156,6 +156,7 @@ class TestServico(unittest.TestCase):
         novos = [types.SimpleNamespace(Placement=types.SimpleNamespace(Base=None)) for _ in range(4)]
         pavimento = types.SimpleNamespace(Label="1º Pavimento")
         with mock.patch.object(self.servico, "create_ponto", side_effect=novos) as criar, \
+                mock.patch.object(self.servico.tensao, "aplicar_do_projeto") as tensao, \
                 mock.patch.object(self.servico.pavimentos, "garantir_ativo", return_value=pavimento), \
                 mock.patch.object(self.servico.pavimentos, "elevacao", return_value=3000.0), \
                 mock.patch.object(self.servico.pavimentos, "arquivar") as arquivar:
@@ -165,6 +166,7 @@ class TestServico(unittest.TestCase):
         self.assertEqual([chamada.args[1:] for chamada in arquivar.call_args_list], [(p, pavimento) for p in novos])
         doc.removeObject.assert_called_once_with("Ponto007")
         self.assertEqual(criar.call_count, 4)
+        self.assertEqual(tensao.call_count, 4)  # a tensão do projeto em cada luminária
         self.assertEqual([p.Placement.Base for p in criados],
                          [(2250.0, 3000.0, 3000.0), (4750.0, 3000.0, 3000.0),
                           (2250.0, 5000.0, 3000.0), (4750.0, 5000.0, 3000.0)])  # na cota do pavimento

@@ -63,7 +63,7 @@ def adicionar_cor_por_tensao(obj):
     """Propriedade que liga a cor automática (False deixa a cor da aba Vista por conta do usuário)."""
     if not hasattr(obj, "CorPorTensao"):
         obj.addProperty("App::PropertyBool", "CorPorTensao", "Símbolo 2D",
-                        "Cor do símbolo pela tensão: 127 V azul, 220 V vermelho, 380 V roxo. "
+                        "Cor do símbolo pela tensão: 127 V azul, 220 V vermelho, 380 V roxo (115, 230, 254 e 440 V, a cor da faixa). "
                         "Desligue para escolher a cor na aba Vista")
         obj.CorPorTensao = True
 

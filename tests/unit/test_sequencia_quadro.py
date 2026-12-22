@@ -260,7 +260,8 @@ class TestSequenciaQuadro(unittest.TestCase):
 
     def test_ponto_do_motor_recebe_os_dados_eletricos(self):
         from freecad.Circuits.core.functions.Predial import motores
-        criado = types.SimpleNamespace()
+        criado = types.SimpleNamespace(
+            Tensao="220V", getEnumerationsOfProperty=lambda nome: ["127V", "220V", "380V"])
         with mock.patch.object(self.circuitos, "create_ponto", return_value=criado) as criar:
             obj = self.circuitos.criar_ponto_motor("Bomba de recalque 2 cv", motores.dados_motor(1.2, 380))
         criar.assert_called_once_with("ponto_forca")

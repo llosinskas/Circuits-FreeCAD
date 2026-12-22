@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- Paredes por sketch: paredes grossas com a linha do Sketch no eixo, os vértices e a cota -->
+  <path d="M10 24H54V56H10Z M34 24V56 M10 9H54" fill="none" stroke="#ffffff" stroke-width="12" stroke-opacity="0.85"/>
+  <path d="M10 24H54V56H10Z M34 24V56" fill="none" stroke="#9aa0a6" stroke-width="9"/>
+  <path d="M10 24H54V56H10Z M34 24V56" fill="none" stroke="#188038" stroke-width="2.5"/>
+  <path d="M10 5V15 M54 5V15 M10 10H54 M16 6L10 10L16 14 M48 6L54 10L48 14" fill="none" stroke="#d93025" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <g fill="#d93025"><circle cx="10" cy="24" r="3.5"/><circle cx="54" cy="24" r="3.5"/><circle cx="54" cy="56" r="3.5"/><circle cx="10" cy="56" r="3.5"/></g>
+</svg>

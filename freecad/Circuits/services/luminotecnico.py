@@ -4,7 +4,7 @@ import json
 import FreeCAD as App
 
 from freecad.Circuits.objects.ponto import create_ponto
-from freecad.Circuits.services import pavimentos
+from freecad.Circuits.services import pavimentos, tensao
 from freecad.Circuits.services.identificacao import atualizar_anotacao
 
 MM_POR_M = 1000.0
@@ -110,6 +110,7 @@ def distribuir(doc, ambiente, x_min, y_min, posicoes, simbolo, potencia_va, circ
         criados = []
         for x, y in posicoes:
             ponto = create_ponto(simbolo)
+            tensao.aplicar_do_projeto(doc, ponto)
             posicao = ponto.Placement
             posicao.Base = App.Vector(x_min + x * MM_POR_M, y_min + y * MM_POR_M, cota)
             ponto.Placement = posicao

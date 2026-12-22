@@ -19,7 +19,7 @@ from freecad.Circuits.core import ambientes as regras
 from freecad.Circuits.core import identificacao as regras_identificacao
 from freecad.Circuits.objects.ponto import create_ponto
 from freecad.Circuits.objects.switch import create_switch
-from freecad.Circuits.services import identificacao, pavimentos
+from freecad.Circuits.services import identificacao, pavimentos, tensao
 
 TIPOS_DE_SIMBOLO = ("Ponto", "Switch", "Lighting", "Outlet")
 
@@ -203,6 +203,7 @@ def _posicionar(obj, x, y, z, angulo):
 
 def _criar_ponto(doc, ambiente, pavimento, z, simbolo, x, y, angulo, potencia):
     ponto = create_ponto(simbolo)
+    tensao.aplicar_do_projeto(doc, ponto)
     _posicionar(ponto, x, y, z, angulo)
     ponto.Potencia = float(potencia)
     ponto.Circuito = ""

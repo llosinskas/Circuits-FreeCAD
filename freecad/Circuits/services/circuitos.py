@@ -4,8 +4,8 @@ import FreeCAD as App
 from freecad.Circuits.core import circuitos as calculo
 from freecad.Circuits.core import simbolos
 from freecad.Circuits.core.functions.Predial import demanda as calculo_demanda
-from freecad.Circuits.objects.ponto import TENSOES, create_ponto
-from freecad.Circuits.services import parametros, planilhas, rede
+from freecad.Circuits.objects.ponto import create_ponto
+from freecad.Circuits.services import parametros, planilhas, rede, tensao
 from freecad.Circuits.services.tomadas import listar_tomadas
 
 # Objetos anteriores ao PontoEletrico: tipo de circuito e dados que eles não guardam.
@@ -35,14 +35,15 @@ def _de_ponto(obj):
 
 def _de_legado(obj, tipo):
     tipo_circuito, fator = _LEGADOS[tipo]
-    tensao, ligacao = _TENSAO_LEGADA.get(str(getattr(obj, "Tensao", "127V")), (127, "F+N"))
+    texto = str(getattr(obj, "Tensao", "127V"))
+    volts, ligacao = _TENSAO_LEGADA.get(texto) or (simbolos.tensao_em_volts(texto) or 127, "F+N")
     potencia = calculo.potencia_va(obj.Potencia) * max(1, int(getattr(obj, "QtdPontos", 1)))
     return {
         "circuito": obj.Circuito,
         "quadro": "",
         "potencia_va": potencia,
         "fator_potencia": fator,
-        "tensao": tensao,
+        "tensao": volts,
         "ligacao": ligacao,
         "tipo_circuito": tipo_circuito,
         "descricao": obj.Label,
@@ -129,13 +130,11 @@ def criar_ponto_motor(descricao, motor):
     obj = create_ponto("ponto_forca")
     if obj is None:
         return None
-    tensao = f"{int(motor['tensao'])}V"
     obj.Descricao = descricao
     obj.Label = descricao
     obj.Potencia = round(motor["potencia_aparente_kva"] * 1000.0, 1)
     obj.FatorPotencia = motor["fator_potencia"]
-    if tensao in TENSOES:
-        obj.Tensao = tensao
+    tensao.definir(obj, motor["tensao"])
     obj.Ligacao = {1: "F+N", 2: "F+F"}.get(motor["fases"], "3F")
     return obj
 

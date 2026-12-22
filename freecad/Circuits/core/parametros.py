@@ -103,6 +103,18 @@ def ler(valores):
     return resultado
 
 
+def tensao_do_ponto(parametros, ligacao):
+    """(tensão [V], ligação) de um ponto novo na rede do projeto.
+
+    F+N usa a tensão fase-neutro e 3F, a fase-fase. O ponto F+F (chuveiro, ar-condicionado) é um aparelho
+    de 220 V: onde a fase-neutro já é dessa faixa (220/380 V), ele vira F+N; senão, usa a fase-fase.
+    """
+    fn, ff = parametros["tensao_fn"], parametros["tensao_ff"]
+    if ligacao == "F+F" and fn >= 200.0:
+        ligacao = "F+N"
+    return (fn if ligacao == "F+N" else ff), ligacao
+
+
 def tensao_do_circuito(parametros, n_fases):
     """Tensão entre os condutores do circuito [V]: fase-neutro no monofásico, fase-fase nos outros."""
     return parametros["tensao_fn"] if int(n_fases) <= 1 else parametros["tensao_ff"]

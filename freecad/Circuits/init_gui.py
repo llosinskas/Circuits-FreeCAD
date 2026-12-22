@@ -75,7 +75,7 @@ MODIFY_TOOLS = [
 ]
 ALIGN_TOOLS = ["AlinharPontos", "DistribuirPontos", "EscalaSimbolos"]
 MODIFY_EXTRA_TOOLS = ["Draft_Join", "Draft_OrthoArray", "Draft_PathArray", "Draft_Draft2Sketch"]
-BIM_TOOLS = ["Arch_Wall", "BIM_Door", "Arch_Space", "BIM_Library"]
+BIM_TOOLS = ["ParedesSketch", "Arch_Wall", "BIM_Door", "Arch_Space", "BIM_Library"]
 BIM_EXTRA_TOOLS = ["BIM_Project", "BIM_Column", "BIM_Beam", "BIM_Slab"]
 
 # --- Comandos da bancada -------------------------------------------------------
@@ -357,6 +357,7 @@ class CircuitsWorkbench(gui.Workbench):
             import_QEletrotech,
             insert_component,
             new_project,
+            paredes,
             pontos,
             projeto_eletrico,
             projeto_quadro,

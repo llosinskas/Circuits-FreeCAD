@@ -30,15 +30,15 @@ ILUM, TUG, TUE = "ILUM", "TUG", "TUE"
 
 # Cor do símbolo na planta por tensão do ponto (vermelho para 220 V, como nas tomadas do mercado).
 COR_SEM_TENSAO = (0.0, 0.0, 0.0)
-CORES_DA_TENSAO = {  # tensão [V] -> (cor RGB de 0 a 1, nome da cor)
-    127: ((0.05, 0.28, 0.75), "azul"),
-    220: ((0.83, 0.07, 0.07), "vermelho"),
-    380: ((0.48, 0.12, 0.64), "roxo"),
-}
+CORES_DA_TENSAO = (  # (abaixo de [V], cor RGB de 0 a 1, nome da cor)
+    (200, (0.05, 0.28, 0.75), "azul"),  # 115, 127
+    (300, (0.83, 0.07, 0.07), "vermelho"),  # 220, 230, 254
+    (float("inf"), (0.48, 0.12, 0.64), "roxo"),  # 380, 440
+)
 
 
 def tensao_em_volts(texto):
-    """127, 220 ou 380 a partir do texto da propriedade Tensao; "Bifásica" (tomada antiga) é 220. None se outra."""
+    """Volts (inteiro) do texto da propriedade Tensao; "Bifásica" (tomada antiga) é 220. None se não for número."""
     texto = str(texto).strip()
     if texto == "Bifásica":
         return 220
@@ -46,7 +46,7 @@ def tensao_em_volts(texto):
         volts = int(round(float(texto.rstrip("Vv ").replace(",", "."))))
     except ValueError:
         return None
-    return volts if volts in CORES_DA_TENSAO else None
+    return volts if volts > 0 else None
 
 
 def tensao_do_simbolo(simbolo, tensao):
@@ -57,14 +57,18 @@ def tensao_do_simbolo(simbolo, tensao):
 
 
 def cor_da_tensao(volts):
-    return CORES_DA_TENSAO[volts][0] if volts in CORES_DA_TENSAO else COR_SEM_TENSAO
+    """Cor RGB da faixa da tensão [V]; preto sem tensão."""
+    return _faixa(volts)[1] if volts else COR_SEM_TENSAO
+
+
+def _faixa(volts):
+    return next(faixa for faixa in CORES_DA_TENSAO if volts < faixa[0])
 
 
 def itens_de_legenda_tensao(tensoes, tamanho):
     """Linhas da legenda com a cor de cada tensão usada: (chave, primitivas, texto)."""
     return [(f"tensao_{v}", [("circulo", 0.0, 0.0, tamanho * 0.3), ("circulo", 0.0, 0.0, tamanho * 0.15)],
-             f"Símbolo em {nome} - Ponto em {v} V")
-            for v, (_, nome) in CORES_DA_TENSAO.items() if v in set(tensoes)]
+             f"Símbolo em {_faixa(v)[2]} - Ponto em {v} V") for v in sorted(set(tensoes))]
 
 
 LIGACOES = {"F+N": 1, "F+F": 2, "3F": 3}  # número de fases de cada ligação

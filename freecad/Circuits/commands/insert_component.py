@@ -10,7 +10,7 @@ from freecad.Circuits.objects.outlet import create_outlet
 from freecad.Circuits.objects.switch import create_switch
 from freecad.Circuits.qt import QtCore
 from freecad.Circuits.services import (alinhamento, biblioteca, eletrodutos, eletrodutos_planta, pavimentos, rede,
-                                       tracado, verticais)
+                                       tensao, tracado, verticais)
 from freecad.Circuits.services.tomadas import criar_tug
 from freecad.Circuits.UI.dialogs.ComponentInserter import ComponentInsertionMode
 from freecad.Circuits.UI.dialogs.ComponentSelectorDialog import ComponentSelectorDialog
@@ -206,8 +206,15 @@ class InsertLighting(_CriarEPosicionar):
         )
 
 
+def _criar_tomada_antiga():
+    obj = create_outlet()
+    if obj is not None:
+        tensao.aplicar_do_projeto(obj.Document, obj)
+    return obj
+
+
 class InsertOutlet(_CriarEPosicionar):
-    criar = staticmethod(create_outlet)
+    criar = staticmethod(_criar_tomada_antiga)
     mensagem = "Tomada criada."
 
     def GetResources(self):

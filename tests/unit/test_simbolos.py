@@ -97,7 +97,7 @@ class TestCatalogo(unittest.TestCase):
 class TestCorDaTensao(unittest.TestCase):
     def test_tensao_do_texto(self):
         for texto, volts in (("127V", 127), ("220V", 220), ("380V", 380), ("Bifásica", 220), ("220", 220),
-                             ("12V", None), ("", None)):
+                             ("254V", 254), ("", None), ("x", None)):
             self.assertEqual(simbolos.tensao_em_volts(texto), volts, texto)
 
     def test_so_as_cargas_tem_cor(self):
@@ -109,6 +109,8 @@ class TestCorDaTensao(unittest.TestCase):
     def test_cores_diferentes(self):
         cores = [simbolos.cor_da_tensao(v) for v in (127, 220, 380, None)]
         self.assertEqual(len(set(cores)), 4)
+        for fn, ff in ((115, 230), (127, 220), (220, 380), (254, 440)):  # os sistemas do Novo projeto
+            self.assertNotEqual(simbolos.cor_da_tensao(fn), simbolos.cor_da_tensao(ff))
 
 
 if __name__ == "__main__":

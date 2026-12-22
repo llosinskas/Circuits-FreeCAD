@@ -41,6 +41,7 @@ O [README](../README.md) descreve cada ferramenta em detalhe. Aqui o foco é a o
   - quando falta um passo antes (por exemplo, não há pontos na planta), um aviso diz qual;
   - se algum falhar no meio, o que ele fez é desfeito e uma janela explica o motivo. Tudo fica também em *Ver > Painéis > Visualização de relatório*.
 - Na primeira ativação, a bancada pode pedir para instalar a biblioteca `reportlab` (para os PDFs). Aceite, ou instale depois pelo botão do relatório.
+- **Tensão dos símbolos:** os pontos novos seguem as tensões do projeto (*Novo projeto* ou *Parâmetros do projeto*). Em 127/220 V, a tomada entra em 127 V; em 220/380 V, em 220 V, e o chuveiro fica em 220 V entre fase e neutro. Defina as tensões **antes** de inserir: os pontos que já estão na planta não mudam sozinhos.
 - **Cor dos símbolos:** cada ponto tem a cor da tensão dele: **127 V azul**, **220 V vermelho**, 380 V roxo. Mude a propriedade *Tensao* (ou a coluna da Revisão de componentes) e a cor muda junto; a legenda explica as cores. Para escolher outra cor num símbolo, desligue *CorPorTensao* e use a aba Vista.
 - Se você atualizou a bancada com o FreeCAD aberto, use **Elétrica > Outros > Reiniciar Bancada**.
 
@@ -108,6 +109,15 @@ Escolha o símbolo nos grupos **Tomadas ▾**, **Energia ▾**, **Iluminação �
 | ESC | Termina |
 
 Cada ponto já vem com potência, tensão, ligação (F+N, F+F, 3F) e altura de montagem. Para mudar, selecione e edite no painel de propriedades.
+
+### Paredes por sketch
+
+1. Ative o pavimento e clique em **Paredes por sketch** (barra *Arquitetura*). Escolha espessura, altura (começa com a do pavimento) e alinhamento.
+2. No Sketch que se abre, desenhe as linhas das paredes e dê as medidas com as cotas do Sketcher. Linhas de construção não viram parede.
+3. Clique em **Fechar**: as paredes aparecem no pavimento, prontas para as portas, para *Ambiente nas paredes* e para os pontos automáticos.
+4. Para mudar uma medida, selecione a parede, clique de novo no botão, altere a cota e feche.
+
+A espessura vale para o Sketch inteiro: para paredes de outra espessura, faça outro Sketch.
 
 ### Automaticamente, por ambiente
 

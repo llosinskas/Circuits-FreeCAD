@@ -99,6 +99,7 @@ class TestAmbientesNoDocumento(unittest.TestCase):
             return obj
 
         with mock.patch.object(self.s, "create_ponto", side_effect=ponto), \
+                mock.patch.object(self.s.tensao, "aplicar_do_projeto"), \
                 mock.patch.object(self.s, "create_switch", side_effect=interruptor), \
                 mock.patch.multiple(self.s.pavimentos, pavimento_do_objeto=mock.DEFAULT, arquivar=mock.DEFAULT,
                                     elevacao=mock.DEFAULT) as pav:
@@ -131,6 +132,7 @@ class TestAmbientesNoDocumento(unittest.TestCase):
         opcoes = {"porta": 0, "posicao_porta": 0.3, "bancada": 2, "chuveiro": 6800.0,
                   "luminotecnico": {"fluxo": 1000.0, "potencia": 12.0, "pe_direito": 2.7}}
         with mock.patch.object(self.s, "create_ponto", side_effect=ponto), \
+                mock.patch.object(self.s.tensao, "aplicar_do_projeto"), \
                 mock.patch.object(self.s, "create_switch",
                                   return_value=Objeto(Name="Sw", Proxy=types.SimpleNamespace(Type="Switch"))), \
                 mock.patch.multiple(self.s.pavimentos, pavimento_do_objeto=mock.DEFAULT, arquivar=mock.DEFAULT,
