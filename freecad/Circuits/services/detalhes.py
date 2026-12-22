@@ -1,21 +1,30 @@
 """Detalhamentos do projeto no documento (``core.detalhes``): acha os detalhes típicos que o projeto usa,
 desenha cada um (cotado, num ``App::Part`` que o usuário pode mover), puxa os detalhes que outros botões já
 desenharam, grava a planilha *Detalhamentos* e monta as folhas de detalhes."""
+import re
+
 import Draft
 import FreeCAD as App
 import Part
 
+from freecad.Circuits.core import detalhe_quadro
 from freecad.Circuits.core import detalhes as regras
+from freecad.Circuits.core import folhas as regras_folhas
+from freecad.Circuits.core import quadro as regras_quadro
 from freecad.Circuits.core import quadro_3d as regras_quadro_3d
 from freecad.Circuits.core import simbolos
-from freecad.Circuits.services import folhas, pavimentos, planilhas
+from freecad.Circuits.services import folhas, pavimentos, planilhas, quadro_3d
 from freecad.Circuits.services.planilhas import limpar_planilha
 
 MARCA = "detalhe_tipico"  # App::Part do detalhe: chave dele (ex.: "quadro_frontal:Ponto003")
 MARCA_PLANILHA = "detalhamentos_do_projeto"
+CONTEUDO_DETALHES = "detalhes"
+CONTEUDO_QUADRO = "quadro_detalhe:"  # + o nome do símbolo (ou da planilha): a folha própria do quadro
 MARCA_CONTEUDO = "conteudo_folha"  # folha montada pela bancada: "detalhes", "planta:<pav>", "diagramas"...
 FOLGA_MM = 1500.0  # entre os detalhes no modelo
 LARGURA_ARRANJO_MM = 30000.0
+PASSO_CAMADA_MM = 0.02  # no detalhe do quadro, entre uma forma e a que a cobre
+LUZ_PROPRIA = 0.25  # do FreeCAD 1.1 em diante: parte da cor que não depende da iluminação da vista
 AFASTAMENTO_MM = 10000.0  # do desenho do projeto até os detalhes
 COR_TITULO = (0.85, 0.9, 1.0)
 
@@ -49,6 +58,33 @@ def _pe_direito(doc):
     lista = pavimentos.listar(doc)
     alturas = [float(pavimentos.altura(p)) for p in lista if float(pavimentos.altura(p) or 0) > 0]
     return min(alturas) if alturas else 2800.0
+
+
+def quadros_com_detalhe(doc):
+    """Planilhas dos quadros que têm detalhe: as ligadas a um símbolo de quadro com dispositivos (não os de
+    medição nem o gerador) e as sem símbolo que já têm circuitos."""
+    resultado = []
+    for folha in planilhas.listar_quadros(doc):
+        simbolo = quadro_3d.simbolo_da_planilha(doc, folha)
+        if quadro_3d.eh_quadro_com_planilha(doc, simbolo) if simbolo is not None else planilhas.ler_circuitos(folha):
+            resultado.append(folha)
+    return resultado
+
+
+def item_do_quadro(doc, folha):
+    """O detalhe do quadro da planilha ``folha``, com a montagem e as escolhas gravadas nela."""
+    simbolo = quadro_3d.simbolo_da_planilha(doc, folha)
+    config = quadro_3d.ler_config(folha)
+    quadro, circuitos = quadro_3d.dados_do_quadro(folha)
+    sigla = str((getattr(simbolo, "Descricao", "") if simbolo is not None else "")
+                or quadro.get("indentificacao_painel", "") or folha.Label)
+    dados = {"montagem": regras_quadro_3d.montar(quadro, circuitos, config), "sigla": sigla, "quadro": quadro,
+             "circuitos": circuitos, "folha": folha.Name,
+             "altura_montagem": _mm(simbolo.Altura3D) if hasattr(simbolo, "Altura3D") else None}
+    origem = simbolo if simbolo is not None else folha
+    onde = _nomes_dos_pavimentos(doc, [simbolo]) if simbolo is not None else "sem símbolo na planta"
+    return _item("quadro_frontal", f"quadro_frontal:{origem.Name}", 1, f"Quadro {sigla} ({onde})", dados,
+                 titulo=f"Quadro {sigla}", escala=config["escala"] or None)
 
 
 def levantar(doc):
@@ -95,20 +131,11 @@ def levantar(doc):
                            f"{len(objs)} trecho(s): {_nomes_dos_pavimentos(doc, objs)}",
                            {"largura": largura, "aba": aba, "altura": altura, "tampa": tampa, "tipo": nome,
                             "pe_direito": _pe_direito(doc)}, titulo=f"{nome} suspensa"))
-    from freecad.Circuits.services import quadro_3d
-    for o in pontos:
-        if not quadro_3d.eh_quadro_com_planilha(doc, o):
-            continue
-        folha = quadro_3d.planilha_do_simbolo(doc, o)
+    for folha in quadros_com_detalhe(doc):
         try:
-            montagem = regras_quadro_3d.montar(planilhas.ler_quadro_completo(folha)[0], planilhas.ler_circuitos_completos(folha))
+            itens.append(item_do_quadro(doc, folha))
         except Exception as erro:
-            App.Console.PrintWarning(f"Detalhamentos: o quadro {o.Label} ficou de fora ({erro})\n")
-            continue
-        sigla = str(getattr(o, "Descricao", "") or o.Label)
-        itens.append(_item("quadro_frontal", f"quadro_frontal:{o.Name}", 1,
-                           f"Quadro {sigla} ({_nomes_dos_pavimentos(doc, [o])})",
-                           {"montagem": montagem, "sigla": sigla}, titulo=f"Quadro {sigla} - vista frontal"))
+            App.Console.PrintWarning(f"Detalhamentos: o quadro {folha.Label} ficou de fora ({erro})\n")
     spdas = [o for o in doc.Objects if _tipo(o) == "SPDA"]
     resultados = []
     for o in spdas:
@@ -197,10 +224,86 @@ def _limites_do_projeto(doc):
     return xmax, ymax
 
 
+def _cor(texto):
+    """"#rrggbb" em (r, g, b) de 0 a 1."""
+    return tuple(int(texto[i:i + 2], 16) / 255.0 for i in (1, 3, 5))
+
+
+def _sem_brilho(vista):
+    """Cor chapada, como no papel: sem o especular, que no 1.0 clareia a face de frente para a câmera, e com um
+    pouco de luz própria, porque a iluminação do 1.1 deixa o branco cinza."""
+    materiais = list(getattr(vista, "ShapeAppearance", ()) or ())
+    escurece = tuple(int(n) for n in App.Version()[:2]) >= (1, 1)
+    for material in materiais:
+        material.SpecularColor, material.Shininess = (0.0, 0.0, 0.0), 0.0
+        if escurece:
+            material.EmissiveColor = tuple(LUZ_PROPRIA * c for c in material.DiffuseColor[:3])
+    if materiais:
+        vista.ShapeAppearance = materiais
+
+
+def _limites_do_conjunto(conjunto):
+    """(xmin, ymin) do detalhe desenhado, no modelo."""
+    caixas = [f.Shape.BoundBox for f in conjunto.Group if f.isDerivedFrom("Part::Feature")]
+    base = conjunto.Placement.Base
+    return (base.x + min((c.XMin for c in caixas), default=0.0), base.y + min((c.YMin for c in caixas), default=0.0))
+
+
+def _preencher_quadro(doc, conjunto, desenho):
+    """O detalhe do quadro dentro do ``App::Part``: um objeto por cor e espessura (as faces um pouco mais altas
+    na ordem do desenho, para a de cima cobrir a de baixo) e os textos por coluna. O desenho completo fica
+    guardado no conjunto, e a folha usa esse (``folhas.svg_do_objeto``)."""
+    if not hasattr(conjunto, folhas.DESENHO_PRONTO):
+        conjunto.addProperty("App::PropertyString", folhas.DESENHO_PRONTO, "Detalhe", "Desenho para a folha")
+        conjunto.setEditorMode(folhas.DESENHO_PRONTO, 2)
+    setattr(conjunto, folhas.DESENHO_PRONTO, detalhe_quadro.codificar(desenho))
+    grupos = {}
+    for n, f in enumerate(desenho["formas"]):
+        z = n * PASSO_CAMADA_MM
+        pontos = [App.Vector(x, y, z) for x, y in f["pontos"]]
+        fio = Part.makePolygon(pontos + pontos[:1] if f["fechada"] else pontos)
+        forma = Part.Face(fio) if f["cheio"] else fio
+        grupos.setdefault((f["cheio"], f["cor"], f["espessura"] if f["cor"] else 0, f["tracejada"]), []).append(forma)
+    objetos = []
+    for n, ((cheio, cor, espessura, tracejada), formas) in enumerate(grupos.items(), start=1):
+        objeto = doc.addObject("Part::Feature", "Detalhe_quadro")
+        objeto.Label = f"{conjunto.Label} - desenho {n}"
+        objeto.Shape = Part.makeCompound(formas)
+        objetos.append(objeto)
+        vista = getattr(objeto, "ViewObject", None)
+        if vista is None or not hasattr(vista, "LineColor"):
+            continue
+        vista.LineColor = _cor(cor or cheio)
+        vista.LineWidth = max(1.0, espessura * 4.0)
+        vista.PointSize = 1.0
+        if cheio:
+            vista.ShapeColor = _cor(cheio)
+            _sem_brilho(vista)
+        if tracejada:
+            vista.DrawStyle = "Dashed"
+    altura_z = len(desenho["formas"]) * PASSO_CAMADA_MM
+    for bloco in detalhe_quadro.textos_agrupados(desenho["rotulos"]):
+        base = App.Placement(App.Vector(bloco["x"], bloco["y"], altura_z),
+                             App.Rotation(App.Vector(0, 0, 1), bloco["angulo"]))
+        texto = Draft.make_text(bloco["linhas"], placement=base, height=bloco["altura"])
+        objetos.append(texto)
+        vista = getattr(texto, "ViewObject", None)
+        for nome, valor in (("FontSize", bloco["altura"]), ("LineSpacing", bloco["passo"] / bloco["altura"] or 1.0),
+                            ("Justification", {"middle": "Center", "end": "Right"}.get(bloco["ancora"], "Left")),
+                            ("TextColor", _cor(bloco["cor"]))):
+            if vista is not None and hasattr(vista, nome):
+                setattr(vista, nome, valor)
+    for obj in objetos:
+        conjunto.addObject(obj)
+
+
 def _preencher(doc, conjunto, desenho):
     """Recria dentro do ``App::Part`` as arestas, as tracejadas e os textos do desenho (coordenadas locais)."""
     for filho in list(conjunto.Group):
         doc.removeObject(filho.Name)
+    if desenho.get("formas"):
+        _preencher_quadro(doc, conjunto, desenho)
+        return
     arestas = [Part.makeLine(App.Vector(a, b, 0), App.Vector(c, e, 0)) for a, b, c, e in desenho["linhas"]
                if (a, b) != (c, e)]
     arestas += [Part.makeCircle(r, App.Vector(cx, cy, 0)) for cx, cy, r in desenho["circulos"] if r > 0]
@@ -236,13 +339,14 @@ def _preencher(doc, conjunto, desenho):
             vista.FontSize = altura  # a folha usa esta altura (``folhas.svg_do_objeto``)
 
 
-def desenhar(doc, itens):
+def desenhar(doc, itens, apagar=True):
     """Desenha (ou refaz) os detalhes típicos dos ``itens`` e grava em cada item o ``desenho`` (Label) e o
     ``objeto`` (Name). Os já desenhados ficam onde o usuário os deixou; os novos vão à direita do projeto,
-    em linhas. Os detalhes que não se aplicam mais são apagados. Devolve a quantidade desenhada."""
+    em linhas. Com ``apagar``, os detalhes que não estão em ``itens`` (não se aplicam mais) são apagados; sem ele,
+    só os ``itens`` mudam, e um novo vai para baixo dos que já existem. Devolve a quantidade desenhada."""
     antigos = existentes(doc)
     chaves = {i["chave"] for i in itens}
-    for chave, conjunto in antigos.items():
+    for chave, conjunto in antigos.items() if apagar else ():
         if chave not in chaves:
             for filho in list(conjunto.Group):
                 doc.removeObject(filho.Name)
@@ -256,7 +360,11 @@ def desenhar(doc, itens):
         desenhos[item["chave"]] = regras.desenho(item["tipo"], item["dados"])
         if item["chave"] not in antigos:
             novos.append(item)
-    xmax, ymax = _limites_do_projeto(doc)
+    esquerda, topo = _limites_do_projeto(doc)
+    esquerda += AFASTAMENTO_MM
+    if not apagar and antigos and novos:
+        caixas = [_limites_do_conjunto(c) for c in antigos.values()]
+        esquerda, topo = min(c[0] for c in caixas), min(c[1] for c in caixas) - FOLGA_MM
     tamanhos = []
     for item in novos:
         x0, y0, x1, y1 = regras.limites(desenhos[item["chave"]])
@@ -273,7 +381,7 @@ def desenhar(doc, itens):
             setattr(conjunto, MARCA, item["chave"])
             x0, y0, _, _ = regras.limites(desenho)
             px, py = posicoes[item["chave"]]
-            conjunto.Placement = App.Placement(App.Vector(xmax + AFASTAMENTO_MM + px - x0, ymax + py - y0, 0),
+            conjunto.Placement = App.Placement(App.Vector(esquerda + px - x0, topo + py - y0, 0),
                                                App.Rotation())
         conjunto.Label = f"{item['codigo']} - {item['titulo']}"
         _preencher(doc, conjunto, desenho)
@@ -323,8 +431,8 @@ def gravar_planilha(doc, itens):
 
 # --- folhas ------------------------------------------------------------------------------------------
 
-def folhas_marcadas(doc, prefixo):
-    return [f for f in folhas.listar_folhas(doc) if str(getattr(f, MARCA_CONTEUDO, "")).startswith(prefixo)]
+def folhas_marcadas(doc, conteudo):
+    return [f for f in folhas.listar_folhas(doc) if str(getattr(f, MARCA_CONTEUDO, "")) == conteudo]
 
 
 def marcar_folha(folha, conteudo):
@@ -380,8 +488,8 @@ def _rotular(vista, rotulo, escala):
 
 
 def distribuir_em_folhas(doc, entradas, conteudo, titulo, formato):
-    """Põe os objetos em folhas marcadas com ``conteudo`` (reaproveitadas, limpas), abrindo outra folha quando
-    a próxima vista não cabe.
+    """Põe os objetos em folhas marcadas com ``conteudo`` (reaproveitadas, limpas, se são do mesmo formato),
+    abrindo outra folha quando a próxima vista não cabe.
 
     Args:
         entradas: [(objeto, rótulo da vista, escala fixa ou None)].
@@ -389,6 +497,8 @@ def distribuir_em_folhas(doc, entradas, conteudo, titulo, formato):
         [(rótulo, folha)] na ordem das entradas (folha None se o objeto não tem desenho).
     """
     reaproveitar = folhas_marcadas(doc, conteudo)
+    outro_formato = [f for f in reaproveitar if str(getattr(f, folhas.MARCA_FOLHA, "")) != formato]
+    reaproveitar = [f for f in reaproveitar if f not in outro_formato]
     for folha in reaproveitar:
         limpar_folha(doc, folha)
     usadas, resultado = [], []
@@ -421,7 +531,7 @@ def distribuir_em_folhas(doc, entradas, conteudo, titulo, formato):
             _rotular(vista, rotulo, escala)
             folhas.organizar(doc, atual)
         resultado.append((rotulo, atual))
-    for folha in reaproveitar:  # as que sobraram de uma montagem anterior
+    for folha in reaproveitar + outro_formato:  # as que sobraram de uma montagem anterior
         apagar_folha(doc, folha)
     folhas.renumerar(doc)
     for n, folha in enumerate(usadas, start=1):
@@ -431,11 +541,212 @@ def distribuir_em_folhas(doc, entradas, conteudo, titulo, formato):
     return resultado
 
 
+def _formato_do_quadro(item):
+    """Formato da folha própria do detalhe do quadro, ou "" se ele vai com os outros detalhes."""
+    if item["tipo"] != "quadro_frontal":
+        return ""
+    escolha = item["dados"]["montagem"]["config"]["folha"]
+    if escolha != "auto":
+        return escolha if escolha in regras_folhas.FORMATOS else ""
+    x0, y0, x1, y1 = regras.limites(regras.desenho(item["tipo"], item["dados"]))
+    return detalhe_quadro.formato_que_cabe((x1 - x0, y1 - y0), item["escala"], f"{item['codigo']} - {item['titulo']}")
+
+
+def conteudo_da_folha_do_quadro(item):
+    return CONTEUDO_QUADRO + item["chave"].split(":", 1)[1]
+
+
+def _entrada(doc, item):
+    return (doc.getObject(item.get("objeto", "")) if item.get("objeto") else None,
+            f"{item['codigo']} - {item['titulo']}", item["escala"])
+
+
 def montar_folhas(doc, itens, formato="A1"):
-    """Folhas de detalhes com cada detalhe desenhado na escala dele; grava a ``folha`` de cada item."""
-    entradas = [(doc.getObject(i.get("objeto", "")) if i.get("objeto") else None,
-                 f"{i['codigo']} - {i['titulo']}", i["escala"]) for i in itens]
-    resultado = distribuir_em_folhas(doc, entradas, "detalhes", "Detalhes", formato)
-    for item, (_, folha) in zip(itens, resultado):
+    """Folhas de detalhes com cada detalhe desenhado na escala dele (os quadros com folha própria, cada um na
+    dele, depois das outras); grava a ``folha`` de cada item."""
+    proprias = [(i, _formato_do_quadro(i)) for i in itens]
+    juntos = [i for i, f in proprias if not f]
+    resultado = distribuir_em_folhas(doc, [_entrada(doc, i) for i in juntos], CONTEUDO_DETALHES, "Detalhes", formato)
+    pares = list(zip(juntos, (f for _, f in resultado)))
+    conteudos = set()
+    for item, formato_proprio in proprias:
+        if formato_proprio:
+            conteudos.add(conteudo_da_folha_do_quadro(item))
+            pares.append((item, _folha_propria(doc, item, formato_proprio)))
+    for folha in list(folhas.listar_folhas(doc)):  # o quadro que passou a ir com os outros, ou que não existe mais
+        conteudo = str(getattr(folha, MARCA_CONTEUDO, ""))
+        if conteudo.startswith(CONTEUDO_QUADRO) and conteudo not in conteudos:
+            apagar_folha(doc, folha)
+    _renomear_folhas(doc)
+    for item, folha in pares:
         item["folha"] = folha.Label if folha is not None else ""
-    return sorted({f.Label for _, f in resultado if f is not None})
+    return sorted({f.Label for _, f in pares if f is not None})
+
+
+def _folha_propria(doc, item, formato):
+    return distribuir_em_folhas(doc, [_entrada(doc, item)], conteudo_da_folha_do_quadro(item), item["titulo"],
+                                formato)[0][1]
+
+
+def _renomear_folhas(doc):
+    """O número no nome das folhas da bancada, que muda quando uma folha sai do meio do jogo."""
+    folhas.renumerar(doc)
+    for n, folha in enumerate(folhas.listar_folhas(doc), start=1):
+        partes = str(folha.Label).split(" - ", 1)
+        if getattr(folha, MARCA_CONTEUDO, "") and len(partes) == 2 and partes[0].startswith("Folha "):
+            folha.Label = f"Folha {n:02d} - {partes[1]}"
+
+
+# --- detalhe de um quadro só (botão Detalhe do quadro) --------------------------------------------------
+
+def quadro_da_selecao(doc, selecao):
+    """A planilha do quadro a que pertence algum objeto selecionado: o símbolo, a planilha dele ou a dos
+    circuitos, o detalhe, o quadro 3D, o diagrama, a vista ou a folha do detalhe. None se não há."""
+    quadros = {q.Name: q for q in planilhas.listar_quadros(doc)}
+
+    def pelo_nome(nome):
+        obj = doc.getObject(nome) if nome else None
+        if obj is None:
+            return None
+        return quadros.get(obj.Name) or quadros.get(str(getattr(obj, "Planilha", "") or ""))
+
+    def achar(obj):
+        for nome in (obj.Name, getattr(obj, "circuitos_de", ""), getattr(obj, "componentes_de", ""),
+                     getattr(obj, "quadro_origem", ""), getattr(obj, "multifilar_de", ""),
+                     getattr(obj, quadro_3d.MARCA, "")):
+            achado = pelo_nome(str(nome or ""))
+            if achado is not None:
+                return achado
+        for marca, prefixo in ((MARCA, "quadro_frontal:"), (MARCA_CONTEUDO, CONTEUDO_QUADRO)):
+            valor = str(getattr(obj, marca, ""))
+            if valor.startswith(prefixo):
+                return pelo_nome(valor[len(prefixo):])
+        if hasattr(obj, folhas.MARCA_VISTA):
+            fontes = [doc.getObject(n) for n in folhas._info(obj).get("fontes", [])]
+            return next((q for q in (achar(f) for f in fontes if f is not None) if q is not None), None)
+        return None
+
+    for obj in selecao:
+        for candidato in [obj] + list(getattr(obj, "InList", [])):
+            achado = achar(candidato)
+            if achado is not None:
+                return achado
+    return None
+
+
+def _codigo_do_detalhe(doc, chave):
+    """O código que o detalhe já tem (DT-03) ou o próximo livre."""
+    usados = {}
+    for outra, conjunto in existentes(doc).items():
+        achado = re.match(r"DT-(\d+)", str(conjunto.Label))
+        if achado:
+            usados[outra] = int(achado.group(1))
+    return regras.codigo(usados.get(chave) or max(usados.values(), default=0) + 1)
+
+
+def _vistas_do_detalhe(doc, nome):
+    """[(folha, vista)] que mostram só o detalhe ``nome``."""
+    return [(f, v) for f in folhas.listar_folhas(doc) for v in folhas._vistas(f)
+            if folhas._info(v).get("fontes") == [nome]]
+
+
+def _por_na_folha(doc, item):
+    """Atualiza o detalhe do quadro na folha em que ele está ou põe na que o usuário escolheu (a própria, ou a
+    dos detalhes). Devolve a folha."""
+    formato = _formato_do_quadro(item)
+    conteudo = conteudo_da_folha_do_quadro(item) if formato else CONTEUDO_DETALHES
+    objeto, rotulo, escala = _entrada(doc, item)
+    destino = None
+    for folha, vista in _vistas_do_detalhe(doc, objeto.Name):
+        da_bancada = str(getattr(folha, MARCA_CONTEUDO, ""))
+        if da_bancada.startswith((CONTEUDO_QUADRO, CONTEUDO_DETALHES)) and (formato or da_bancada != conteudo):
+            if da_bancada != conteudo:  # mudou de folha
+                _remover_vista(doc, folha, vista)
+                if folhas._vistas(folha):
+                    folhas.organizar(doc, folha)
+                else:
+                    apagar_folha(doc, folha)
+            continue
+        _rotular(vista, rotulo, escala)
+        folhas.organizar(doc, folha)
+        destino = destino or folha
+    if formato:
+        destino = _folha_propria(doc, item, formato)
+    elif destino is None:
+        destino = next(iter(folhas_marcadas(doc, conteudo)[-1:]), None)
+        if destino is not None:
+            vista = folhas.inserir(doc, destino, [objeto])[0]
+            _rotular(vista, rotulo, escala)
+            if not folhas.organizar(doc, destino)["cabe"]:
+                _remover_vista(doc, destino, vista)
+                folhas.organizar(doc, destino)
+                destino = None
+        if destino is None:
+            destino = folhas.nova_folha(doc, "A1", "Detalhes")
+            marcar_folha(destino, conteudo)
+            destino.Label = f"Folha {len(folhas.listar_folhas(doc)):02d} - Detalhes"
+            _rotular(folhas.inserir(doc, destino, [objeto])[0], rotulo, escala)
+            folhas.organizar(doc, destino)
+    _renomear_folhas(doc)
+    folhas.atualizar_carimbos(doc)
+    return destino
+
+
+def _atualizar_linha(doc, item):
+    """A linha do detalhe na planilha *Detalhamentos*, se ela existe (a do mesmo código, ou uma nova no fim)."""
+    folha = planilha(doc)
+    if folha is None:
+        return
+    linha = 4
+    while True:
+        texto = str(folha.getContents(f"A{linha}")).lstrip("'").strip()
+        if texto in ("", item["codigo"]):
+            break
+        linha += 1
+    for i, valor in enumerate(regras.tabela([item])[0]):
+        celula = f"{chr(ord('A') + i)}{linha}"
+        folha.set(celula, f"'{valor}") if valor else folha.clear(celula)
+
+
+def detalhar_quadro(doc, folha, config, tipo_barramento=None, na_folha=True):
+    """Grava as escolhas do usuário no quadro e refaz o que depende delas: o detalhe, a folha dele, a linha da
+    planilha *Detalhamentos* e o quadro 3D, se já existe.
+
+    Returns:
+        {'item', 'folha' (a de desenho, ou None), 'avisos', 'com_3d'}.
+    """
+    quadro_3d.gravar_config(folha, config)
+    if tipo_barramento is not None and tipo_barramento != regras_quadro.tipo_barramento(planilhas.ler_quadro(folha)):
+        planilhas.completar_cabecalho_quadro(folha)
+        folha.set(planilhas.celula_do_campo(folha, "tipo_barramento"), tipo_barramento)
+        doc.recompute()
+    item = item_do_quadro(doc, folha)
+    item["codigo"] = _codigo_do_detalhe(doc, item["chave"])
+    desenhar(doc, [item], apagar=False)
+    pagina = _por_na_folha(doc, item) if na_folha else None
+    item["folha"] = pagina.Label if pagina is not None else ""
+    _atualizar_linha(doc, item)
+    simbolo = quadro_3d.simbolo_da_planilha(doc, folha)
+    com_3d = simbolo is not None and doc.getObject(f"{simbolo.Name}_3D") is not None \
+        and quadro_3d.eh_quadro_com_planilha(doc, simbolo)
+    if com_3d:
+        quadro_3d.gerar(doc, simbolo)
+    doc.recompute()
+    return {"item": item, "folha": pagina, "com_3d": com_3d,
+            "avisos": regras.desenho(item["tipo"], item["dados"])["avisos"]}
+
+
+def refazer_quadros(doc):
+    """Refaz os detalhes de quadro já desenhados, com os dados atuais das planilhas. Devolve quantos."""
+    feitos, antigos = 0, existentes(doc)
+    for folha in quadros_com_detalhe(doc):
+        try:
+            item = item_do_quadro(doc, folha)
+            if item["chave"] not in antigos:
+                continue
+            item["codigo"] = _codigo_do_detalhe(doc, item["chave"])
+            desenhar(doc, [item], apagar=False)
+            feitos += 1
+        except Exception as erro:
+            App.Console.PrintWarning(f"Detalhe do quadro {folha.Label} não refeito: {erro}\n")
+    return feitos

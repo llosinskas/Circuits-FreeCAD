@@ -22,6 +22,9 @@ class TestDesenhos(unittest.TestCase):
             x0, y0, x1, y1 = d.limites(desenho)
             self.assertGreater(x1 - x0, 0, chave)
             self.assertGreater(y1 - y0, 0, chave)
+            if chave == "quadro_frontal":  # desenho próprio: tests/unit/test_detalhe_quadro.py
+                self.assertTrue(desenho["rotulos"])
+                continue
             self.assertTrue(desenho["textos"], chave)
             escala = d.CATALOGO[chave][2]
             alturas = {round(t[3] / escala, 2) for t in desenho["textos"]}
@@ -46,7 +49,7 @@ class TestDesenhos(unittest.TestCase):
         self.assertTrue(any("2,60 m" in t[2] for t in calha["textos"]))
         quadro = d.quadro_frontal({"montagem": quadro_3d.montar(QUADRO, [circuito(i) for i in range(1, 4)]),
                                    "sigla": "QD2"})
-        textos = [t[2] for t in quadro["textos"]]
+        textos = [r["texto"] for r in quadro["rotulos"]]
         self.assertIn("QUADRO QD2", textos)
         self.assertIn("C1", textos)
         self.assertIn("GERAL", textos)

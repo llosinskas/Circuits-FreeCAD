@@ -30,6 +30,8 @@ CORRENTES_BARRAMENTO = [50, 63, 80, 100, 125, 150, 200, 225, 250, 400, 630]
 MODULOS_QUADRO = [6, 8, 12, 16, 18, 24, 28, 34, 36, 44, 48, 56, 70, 96]
 SENSIBILIDADE_DR = "30mA"
 RESERVA = "Reserva"
+PENTE, ESPINHA = "Pente", "Espinha de peixe"
+TIPOS_BARRAMENTO = (PENTE, ESPINHA)  # o primeiro é o padrão (campo em branco)
 
 
 def numero(texto, padrao=0.0):
@@ -96,6 +98,16 @@ def fases_do_circuito(circuito):
     """Número de fases marcadas no circuito (colunas Fase R, S e T). No mínimo 1."""
     marcadas = sum(verdadeiro(circuito.get(chave, "")) for chave in ("Fase_R", "Fase_S", "Fase_T"))
     return max(1, marcadas)
+
+
+def tipo_barramento(quadro):
+    """Barramento de fases do quadro, da coluna ``tipo_barramento``.
+
+    ``PENTE``: disjuntores em fileiras DIN, ligados por cima pelo barramento tipo pente; ``ESPINHA``:
+    barras verticais no centro com derivações para os disjuntores dos dois lados. Em branco, ``PENTE``.
+    """
+    texto = str(quadro.get("tipo_barramento", "")).strip().lower()
+    return ESPINHA if "espinha" in texto or "peixe" in texto else PENTE
 
 
 def sensibilidade_texto(valor):
@@ -301,7 +313,8 @@ def componentes(quadro, circuitos):
     # Barramentos
     if geral > 0:
         tipo = {1: "monofásico", 2: "bifásico", 3: "trifásico"}[fases]
-        itens.append(_item("Barramento de fases", f"{tipo}, {barramento_comercial(geral)} A", 1))
+        itens.append(_item("Barramento de fases", f"{tipo}, {barramento_comercial(geral)} A, "
+                                                   f"tipo {tipo_barramento(quadro).lower()}", 1))
     if tem_neutro:
         terminais = sum(verdadeiro(c.get("Neutro", "")) for c in circuitos) + reserva + 1
         itens.append(_item("Barramento de neutro", f"{terminais} terminais", 1))

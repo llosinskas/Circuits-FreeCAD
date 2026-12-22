@@ -581,6 +581,23 @@ def organizar(vistas, formato, escala=None):
     return {"escala": n, "cabe": cabe, "vistas": resultado}
 
 
+def escala_do_carimbo(da_folha, vistas):
+    """Texto do campo Escala do carimbo.
+
+    Args:
+        da_folha: a escala que ``organizar`` escolheu.
+        vistas: [(escala, fixa)] dos desenhos (sem as tabelas).
+    Returns:
+        A escala, a principal "e indicadas", "Indicadas" (só escalas fixas e diferentes) ou "" sem desenho.
+    """
+    escalas = {round(n) for n, _ in vistas}
+    if not escalas:
+        return ""
+    if all(fixa for _, fixa in vistas):  # a escala da folha não vale para nenhuma vista
+        return texto_escala(escalas.pop()) if len(escalas) == 1 else "Indicadas"
+    return texto_escala(da_folha) + (" e indicadas" if len(escalas) > 1 else "")
+
+
 def titulo_da_vista(nome, n, tipo="desenho"):
     """Linhas do título embaixo da vista: o nome em maiúsculas e a escala (a tabela não tem escala)."""
     if tipo == "tabela":

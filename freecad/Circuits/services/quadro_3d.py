@@ -7,6 +7,8 @@ alavancas, barramentos, isoladores e porta (transparente). Cada peça guarda ``p
 ``Especificacao`` e ``Circuitos``, e tem cor própria (``ShapeColor``, sem cores por face).
 O conjunto fica centrado na altura de montagem do símbolo, girado com ele, na subpasta 3D da pasta dele.
 """
+import json
+
 import FreeCAD as App
 import Part
 
@@ -15,6 +17,7 @@ from freecad.Circuits.core.simbolos import CATALOGO, QUADRO
 from freecad.Circuits.services import pavimentos, planilhas
 
 MARCA = "quadro_3d_de"
+CONFIG = "DetalheQuadro"  # na planilha do quadro: ``core.quadro_3d.configuracao`` em JSON
 TRANSPARENCIA_PORTA = 80
 
 
@@ -29,6 +32,35 @@ def eh_quadro_com_planilha(doc, obj):
     return (simbolo in CATALOGO and CATALOGO[simbolo]["categoria"] == QUADRO
             and simbolo in ("quadro_distribuicao", "quadro_comando", "qta")
             and planilha_do_simbolo(doc, obj) is not None)
+
+
+def tem_config(folha):
+    return bool(str(getattr(folha, CONFIG, "") or "").strip())
+
+
+def ler_config(folha):
+    """As escolhas do usuário para o quadro (ordem dos dispositivos, caixa, apresentação do detalhe)."""
+    return regras.configuracao(getattr(folha, CONFIG, ""))
+
+
+def gravar_config(folha, config):
+    if not hasattr(folha, CONFIG):
+        folha.addProperty("App::PropertyString", CONFIG, "Quadro",
+                          "Montagem e detalhe do quadro (edite com o botão Detalhe do quadro)")
+    texto = json.dumps(regras.configuracao(config), ensure_ascii=False, sort_keys=True)
+    if getattr(folha, CONFIG) != texto:
+        setattr(folha, CONFIG, texto)
+
+
+def dados_do_quadro(folha):
+    """(linha do quadro, circuitos) completos, para a montagem e o detalhe."""
+    return planilhas.ler_quadro_completo(folha)[0], planilhas.ler_circuitos_completos(folha)
+
+
+def simbolo_da_planilha(doc, folha):
+    """O símbolo de quadro da planta ligado à planilha, ou None."""
+    return next((o for o in doc.Objects if getattr(o, "Planilha", "") == folha.Name
+                 and getattr(o, "Simbolo", "") in CATALOGO), None)
 
 
 def remover(doc, nome):
@@ -60,7 +92,7 @@ def gerar(doc, simbolo):
     folha = planilha_do_simbolo(doc, simbolo)
     if folha is None:
         return None
-    modelo = regras.montar(planilhas.ler_quadro_completo(folha)[0], planilhas.ler_circuitos_completos(folha))
+    modelo = regras.montar(*dados_do_quadro(folha), ler_config(folha))
     nome = f"{simbolo.Name}_3D"
     remover(doc, nome)
     conjunto = doc.addObject("App::Part", nome)
@@ -69,8 +101,9 @@ def gerar(doc, simbolo):
     _propriedade(conjunto, "App::PropertyString", MARCA, "Quadro", "Símbolo do quadro", simbolo.Name)
     largura, profundidade, altura = modelo["dimensoes"]
     _propriedade(conjunto, "App::PropertyString", "Resumo", "Quadro", "Caixa e módulos",
-                 f"{modelo['por_fileira']} módulos x {modelo['fileiras']} fileiras ({modelo['modulos_ocupados']} "
-                 f"ocupados, {modelo['reserva']} de reserva); {largura:.0f} x {altura:.0f} x {profundidade:.0f} mm")
+                 f"{modelo['modulos']} módulos, {modelo['fileiras']} fileira(s) de {modelo['por_fileira']} "
+                 f"({modelo['modulos_ocupados']} ocupados, {modelo['reserva']} de reserva); barramento tipo "
+                 f"{modelo['tipo_barramento'].lower()}; {largura:.0f} x {altura:.0f} x {profundidade:.0f} mm")
     for i, peca in enumerate(modelo["pecas"]):
         objeto = doc.addObject("Part::Feature", f"{simbolo.Name}_peca")
         objeto.Label = f"{sigla} - {peca['rotulo']}"

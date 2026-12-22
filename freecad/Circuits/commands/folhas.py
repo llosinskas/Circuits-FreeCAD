@@ -4,7 +4,8 @@ import FreeCADGui as Gui
 from freecad.Circuits.commands._base import avisar, concluido, documento_ou_aviso, padronizar, pedir_selecao, recursos
 from freecad.Circuits.core import folhas as regras
 from freecad.Circuits.qt import QtWidgets
-from freecad.Circuits.services import detalhes, folhas, folhas_projeto
+from freecad.Circuits.services import detalhes, folhas, folhas_projeto, quadro_3d
+from freecad.Circuits.UI.dialogs.detalhe_quadro_dialog import DetalheQuadroDialog
 from freecad.Circuits.UI.dialogs.detalhes_dialog import DetalhamentosDialog, FolhasProjetoDialog
 
 TITULO = "Folhas"
@@ -215,7 +216,12 @@ class AtualizarFolhas:
         doc = documento_ou_aviso()
         if not doc:
             return
-        total = _com_transacao(doc, "Atualizar folhas", lambda: folhas.atualizar(doc))
+
+        def fazer():
+            detalhes.refazer_quadros(doc)
+            return folhas.atualizar(doc)
+
+        total = _com_transacao(doc, "Atualizar folhas", fazer)
         concluido("Atualizar folhas", f"{total} vista(s) atualizada(s) nas folhas.")
 
     def IsActive(self):
@@ -267,6 +273,54 @@ class Detalhamentos:
                         "detalhes dos outros botões, grava a planilha Detalhamentos e monta as folhas de detalhes")
 
 
+class DetalheQuadro:
+    """Edita o detalhe de um quadro, com prévia, e o põe na folha."""
+
+    TITULO = "Detalhe do quadro"
+
+    def _escolher(self, doc):
+        folha = detalhes.quadro_da_selecao(doc, Gui.Selection.getSelection())
+        if folha is not None:
+            return folha
+        quadros = detalhes.quadros_com_detalhe(doc)
+        if not quadros:
+            avisar(self.TITULO, "Nenhum quadro para detalhar: insira o símbolo do quadro na planta, crie a planilha "
+                                "dele e monte os circuitos primeiro.")
+            return None
+        if len(quadros) == 1:
+            return quadros[0]
+        nomes = [q.Label for q in quadros]
+        nome, ok = QtWidgets.QInputDialog.getItem(None, self.TITULO, "Quadro:", nomes, 0, False)
+        return quadros[nomes.index(nome)] if ok else None
+
+    def Activated(self):
+        doc = documento_ou_aviso()
+        if not doc:
+            return
+        folha = self._escolher(doc)
+        if folha is None:
+            return
+        item = detalhes.item_do_quadro(doc, folha)
+        dialogo = DetalheQuadroDialog(item["dados"], quadro_3d.ler_config(folha), not quadro_3d.tem_config(folha))
+        if not dialogo.exec_():
+            return
+        resultado = _com_transacao(doc, self.TITULO, lambda: detalhes.detalhar_quadro(doc, folha, **dialogo.get_dados()))
+        texto = f"{resultado['item']['titulo']} na folha {resultado['folha'].Label}, escala 1:{resultado['item']['escala']}"
+        if resultado["com_3d"]:
+            texto += "; o quadro 3D foi refeito com a mesma montagem"
+        if resultado["avisos"]:
+            avisar(self.TITULO, texto + ".\n\n" + "\n".join(f"{a}." for a in resultado["avisos"]))
+        else:
+            concluido(self.TITULO, texto + ".")
+        _abrir(resultado["folha"])
+
+    def GetResources(self):
+        return recursos("detalhe_quadro.svg", self.TITULO,
+                        "Edita com prévia o detalhe do quadro selecionado e o põe na folha: ordem e posição de cada "
+                        "disjuntor, barramento tipo pente ou espinha de peixe, caixa, corte, porta, dados do quadro, "
+                        "relação de circuitos e notas. O quadro 3D usa a mesma montagem")
+
+
 def regras_numerar(itens):
     from freecad.Circuits.core import detalhes as regras_detalhes
     return regras_detalhes.numerar(itens)
@@ -307,6 +361,7 @@ class FolhasDoProjeto:
 
 Gui.addCommand("FolhasDoProjeto", padronizar(FolhasDoProjeto()))
 Gui.addCommand("Detalhamentos", padronizar(Detalhamentos()))
+Gui.addCommand("DetalheQuadro", padronizar(DetalheQuadro(), transacao=False))
 Gui.addCommand("NovaFolha", padronizar(NovaFolha()))
 Gui.addCommand("InserirNaFolha", padronizar(InserirNaFolha()))
 Gui.addCommand("CorteNaFolha", padronizar(CorteNaFolha()))

@@ -46,6 +46,7 @@ CABECALHO_QUADRO = [
     "corrente_DPS",
     "IDR",
     "sensibilidade_IDR",
+    "tipo_barramento",
 ]
 
 CABECALHO_CIRCUITO_QUADRO = [

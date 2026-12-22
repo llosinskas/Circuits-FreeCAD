@@ -44,6 +44,7 @@ def montar(doc, formato="A1", plantas=True, com_diagramas=True, com_detalhes=Tru
         servico_parametros.gravar(doc, destaque)
     # as folhas da bancada dos tipos pedidos saem e voltam nesta ordem: plantas, diagramas, detalhes, quantitativos
     prefixos = tuple(p for p, pedido in (("planta:", plantas), ("diagramas", com_diagramas), ("detalhes", com_detalhes),
+                                         (detalhes.CONTEUDO_QUADRO, com_detalhes),
                                          ("quantitativos", com_quantitativos)) if pedido)
     for folha in list(folhas.listar_folhas(doc)):
         if prefixos and str(getattr(folha, detalhes.MARCA_CONTEUDO, "")).startswith(prefixos):

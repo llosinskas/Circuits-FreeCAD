@@ -7,6 +7,8 @@ mesmo tamanho na folha. As medidas vêm do projeto (``dados``); onde ele não di
 """
 import math
 
+from freecad.Circuits.core import detalhe_quadro
+
 ALTURA_TEXTO_MM = 2.5  # no papel
 ALTURA_COTA_MM = 2.0
 PASSO_HACHURA_MM = 3.0  # no papel
@@ -21,8 +23,8 @@ CATALOGO = {
                        "NBR 5410 6.2.11.1"),
     "eletrocalha_suporte": ("Eletrocalha suspensa", "Seção da eletrocalha sobre perfilado, presa à laje por "
                             "tirantes", 10, "NBR 5410 6.2.11.4"),
-    "quadro_frontal": ("Quadro - vista frontal", "Disposição dos dispositivos nos trilhos DIN, barramentos e "
-                       "identificação dos circuitos", 10, "NBR IEC 61439"),
+    "quadro_frontal": ("Quadro", "Vista frontal, corte e porta, dados do quadro, relação de circuitos com a posição de "
+                       "cada um e notas", detalhe_quadro.ESCALA_PADRAO, "NBR IEC 61439"),
     "aterramento": ("Haste de aterramento", "Haste cravada, caixa de inspeção, conexão e cabo de cobre nu", 20,
                     "NBR 5410 6.4"),
     "bep": ("Barramento de equipotencialização principal", "Ligações ao BEP: aterramento, PE do quadro geral, "
@@ -243,34 +245,8 @@ def eletrocalha_suporte(dados):
 
 
 def quadro_frontal(dados):
-    """Vista frontal do quadro a partir das peças de ``core.quadro_3d.montar`` (``montagem``) e da ``sigla``."""
-    e = CATALOGO["quadro_frontal"][2]
-    d = _novo()
-    montagem = dados["montagem"]
-    largura, _, altura = montagem["dimensoes"]
-    for peca in montagem["pecas"]:
-        if peca["tipo"] in ("porta", "fundo", "isolador", "caixa"):
-            continue
-        blocos = peca["blocos"][:1] if peca["tipo"] not in ("trilho", "fases", "neutro", "terra", "alavanca") \
-            else peca["blocos"]
-        for b in blocos:
-            (x, _, z), (dx, _, dz) = b["origem"], b["dims"]
-            _ret(d, x, z, x + dx, z + dz)
-        if peca["tipo"] in ("geral", "disjuntor", "dr", "idr", "dps"):
-            (x, _, z), (dx, _, dz) = peca["blocos"][0]["origem"], peca["blocos"][0]["dims"]
-            rotulo = ", ".join(peca.get("circuitos") or []) or {"geral": "GERAL", "dps": "DPS", "idr": "IDR",
-                                                                 "dr": "DR"}.get(peca["tipo"], "")
-            if rotulo:
-                _texto(d, x + dx / 2 + 0.9 * e, z + dz + 3, rotulo, e, 1.8, 90.0)
-    _ret(d, -largura / 2, -altura / 2, largura / 2, altura / 2)
-    _ret(d, -largura / 2 + 15, -altura / 2 + 15, largura / 2 - 15, altura / 2 - 15, tracejado=True)
-    _cota_h(d, -altura / 2 - 60, -largura / 2, largura / 2, e)
-    _cota_v(d, -largura / 2 - 60, -altura / 2, altura / 2, e, f"{altura:.0f}")
-    _texto(d, -largura / 2, -altura / 2 - 130, f"{montagem['por_fileira'] * montagem['fileiras']} módulos DIN, "
-                                               f"{montagem['fileiras']} fileira(s), reserva de {montagem['reserva']} "
-                                               "módulo(s). Medidas em mm.", e)
-    _texto(d, -largura / 2, altura / 2 + 40, f"QUADRO {dados.get('sigla', '')}".strip(), e, 3.0)
-    return d
+    """Detalhe do quadro (vistas, dados, circuitos e notas): ``core.detalhe_quadro.desenho``."""
+    return detalhe_quadro.desenho(dados)
 
 
 def aterramento(dados):
@@ -426,6 +402,9 @@ def limites(d):
         else:
             xs += [x, x + comprimento]
             ys += [y, y + h]
+    if d.get("formas") or d.get("rotulos"):  # o detalhe do quadro
+        x0, y0, x1, y1 = detalhe_quadro.limites(d)
+        xs, ys = xs + [x0, x1], ys + [y0, y1]
     if not xs:
         return 0.0, 0.0, 0.0, 0.0
     return min(xs), min(ys), max(xs), max(ys)

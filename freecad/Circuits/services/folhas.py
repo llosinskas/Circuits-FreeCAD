@@ -23,11 +23,13 @@ import re
 import Draft
 import FreeCAD as App
 
+from freecad.Circuits.core import detalhe_quadro
 from freecad.Circuits.core import folhas as regras
 from freecad.Circuits.services import parametros as servico_parametros
 from freecad.Circuits.services import pavimentos
 
 MARCA_FOLHA = "folha_circuits"
+DESENHO_PRONTO = "desenho_folha"  # no App::Part do detalhe: o desenho de ``core.detalhe_quadro`` (JSON)
 MARCA_VISTA = "vista_circuits"
 MARCA_TITULO = "titulo_de"
 MARCA_BASE = "base_dos_cortes"
@@ -411,7 +413,7 @@ def objetos_2d(fontes):
         vistos.add(obj.Name)
         if obj.TypeId.startswith("TechDraw::") or _eh_3d_da_bancada(obj):
             return
-        if _eh_grupo(obj):
+        if _eh_grupo(obj) and not hasattr(obj, DESENHO_PRONTO):
             for filho in getattr(obj, "Group", []):
                 visitar(filho)
             return
@@ -440,7 +442,13 @@ def _tamanho_do_texto(obj, fator):
 
 def svg_do_objeto(obj, fator):
     """Corpo SVG do objeto visto de cima, em mm do modelo (``Draft.get_svg`` do TechDraw); os textos com a
-    altura que têm no modelo."""
+    altura que têm no modelo. O detalhe do quadro tem o desenho pronto, com preenchimento e espessuras."""
+    if hasattr(obj, DESENHO_PRONTO):
+        desenho = detalhe_quadro.ler(getattr(obj, DESENHO_PRONTO))
+        if desenho is not None:
+            base, giro = obj.Placement.Base, obj.Placement.Rotation.toEuler()[0]
+            return detalhe_quadro.svg(desenho, fator, base.x, base.y, giro)
+        return "".join(svg_do_objeto(filho, fator) for filho in objetos_2d(obj.Group))
     try:
         return _get_svg()(obj, scale=fator, linewidth=0.35, fontsize=_tamanho_do_texto(obj, fator),
                           direction=App.Vector(0, 0, 1), techdraw=True) or ""
@@ -796,9 +804,14 @@ def organizar(doc, folha, escala=None):
         titulo = _titulo(doc, folha, vista)
         titulo.Text = regras.titulo_da_vista(info.get("rotulo") or vista.Label, arranjo["escala"], info["tipo"])
         titulo.X, titulo.Y = arranjo["titulo_x"], arranjo["titulo_y"]
-    escalas = {round(a["escala"]) for a, (_, info) in zip(resultado["vistas"], vistas) if info["tipo"] != "tabela"}
-    if escalas:
-        texto = regras.texto_escala(resultado["escala"]) + (" e indicadas" if len(escalas) > 1 else "")
+        fonte = doc.getObject(info["fontes"][0]) if len(info.get("fontes", [])) == 1 else None
+        if hasattr(fonte, DESENHO_PRONTO):  # várias vistas com nome próprio: o título fica no canto, não sob uma delas
+            largura = max(len(linha) for linha in titulo.Text) * regras.LARGURA_LETRA_TITULO
+            titulo.X = arranjo["x"] - arranjo["largura"] / 2 + largura / 2
+    texto = regras.escala_do_carimbo(resultado["escala"], [
+        (a["escala"], bool(info.get("escala"))) for a, (_, info) in zip(resultado["vistas"], vistas)
+        if info["tipo"] != "tabela"])
+    if texto:
         preencher(folha, {"Escala": texto})
     doc.recompute()
     return resultado

@@ -1,4 +1,5 @@
 """Diálogos de dados do quadro de distribuição e dos circuitos."""
+from freecad.Circuits.core.quadro import TIPOS_BARRAMENTO
 from freecad.Circuits.qt import QtCore, QtWidgets
 
 
@@ -99,6 +100,12 @@ class CriarQuadro(QtWidgets.QDialog):
         self.sensibilidade_idr.addItems(["30", "100", "300", "500"])
         layout.addRow("Sensibilidade do IDR [mA]", self.sensibilidade_idr)
 
+        self.barramento = QtWidgets.QComboBox()
+        self.barramento.addItems(list(TIPOS_BARRAMENTO))
+        self.barramento.setToolTip("Pente: disjuntores em fileiras, ligados por cima pelo pente. Espinha de peixe: "
+                                   "barras no centro e disjuntores dos dois lados")
+        layout.addRow("Tipo de barramento", self.barramento)
+
         self.submit_btn = QtWidgets.QPushButton("Criar")
         self.submit_btn.clicked.connect(self.accept)
 
@@ -129,6 +136,7 @@ class CriarQuadro(QtWidgets.QDialog):
             "corrente_DPS": self.corrente_DPS.text(),
             "IDR": self.idr.isChecked(),
             "sensibilidade_IDR": self.sensibilidade_idr.currentText(),
+            "tipo_barramento": self.barramento.currentText(),
         }
 
 

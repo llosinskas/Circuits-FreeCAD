@@ -117,7 +117,7 @@ class TestComponentes(unittest.TestCase):
         self.assertEqual(self.mapa[("Interruptor DR", "4P 40 A, 30mA")], 1)  # trifásico de 32 A
 
     def test_barramentos(self):
-        self.assertEqual(self.mapa[("Barramento de fases", "trifásico, 63 A")], 1)
+        self.assertEqual(self.mapa[("Barramento de fases", "trifásico, 63 A, tipo pente")], 1)
         # 4 circuitos com neutro + 2 de reserva + 1 da entrada; terra: 5 + 2 + 1
         self.assertEqual(self.mapa[("Barramento de neutro", "7 terminais")], 1)
         self.assertEqual(self.mapa[("Barramento de terra (PE)", "8 terminais")], 1)
@@ -159,7 +159,7 @@ class TestComponentes(unittest.TestCase):
         mapa = por_item(quadro.componentes(dados, [circuito(1, 16, neutro=False)]))
         self.assertNotIn("DPS", {item for item, _ in mapa})
         self.assertNotIn("Barramento de neutro", {item for item, _ in mapa})
-        self.assertEqual(mapa[("Barramento de fases", "monofásico, 50 A")], 1)
+        self.assertEqual(mapa[("Barramento de fases", "monofásico, 50 A, tipo pente")], 1)
 
     def test_quadro_vazio(self):
         self.assertEqual(quadro.componentes({}, []), [])

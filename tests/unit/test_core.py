@@ -36,7 +36,8 @@ class TestPlanilha(unittest.TestCase):
         self.assertEqual(coluna(18), "S")
 
     def test_cabecalhos_cabem_nas_colunas_mescladas(self):
-        self.assertEqual(len(CABECALHO_QUADRO), 21)  # mergeCells A:U
+        self.assertEqual(len(CABECALHO_QUADRO), 22)  # mergeCells A:V
+        self.assertEqual(CABECALHO_QUADRO[-1], "tipo_barramento")  # as novas entram no fim: os quadros antigos leem pela posição
         self.assertEqual(len(CABECALHO_CIRCUITOS), 19)
 
     def test_ultima_linha(self):

@@ -515,10 +515,24 @@ def scenario(doc):
     dialogo_folhas.get_dados = lambda self: dict(dados_folhas(self), fase="As built")
     run("FolhasDoProjeto")  # segunda vez: refaz as mesmas folhas, na fase As built (faixa colorida do carimbo)
     dialogo_folhas.get_dados = dados_folhas
+    dialogo_quadro = locate("freecad.Circuits.UI.dialogs.detalhe_quadro_dialog:DetalheQuadroDialog")
+    dialogo_quadro.exec_ = lambda self: 1
+    dados_quadro = dialogo_quadro.get_dados
+    dialogo_quadro.get_dados = lambda self: dict(dados_quadro(self), tipo_barramento="Espinha de peixe")
+    Gui.Selection.clearSelection()
+    detalhe = next((o for o in doc.Objects if str(getattr(o, "detalhe_tipico", "")).startswith("quadro_frontal")), None)
+    if detalhe is not None:
+        Gui.Selection.addSelection(detalhe)
+    run("DetalheQuadro")  # folha própria, com a espinha de peixe
+    Gui.Selection.clearSelection()
+    dialogo_quadro.get_dados = dados_quadro
+    run("AtualizarFolhas")
     folhas_bancada = [o for o in doc.Objects if o.TypeId == "TechDraw::DrawPage"]
     result["steps"]["detalhamentos"] = {
         "detalhes": sorted(o.Label for o in doc.Objects if hasattr(o, "detalhe_tipico")),
         "planilha": [o.Label for o in doc.Objects if hasattr(o, "detalhamentos_do_projeto")],
+        "quadro_editado": [(o.Label, bool(o.desenho_folha), "Espinha de peixe" in o.desenho_folha)
+                           for o in doc.Objects if hasattr(o, "desenho_folha")],
         "folhas": sorted((f.Label, str(getattr(f, "conteudo_folha", "")), len(f.Views)) for f in folhas_bancada),
         "faixa_do_carimbo": sorted({(f.Template.EditableTexts.get("Disciplina", ""),
                                      f.Template.EditableTexts.get("Fase", ""),
