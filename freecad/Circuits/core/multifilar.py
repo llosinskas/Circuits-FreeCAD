@@ -159,6 +159,17 @@ def geometria(dados, circuitos, h):
             return tuple(sorted((em_x(d1), em_x(d2))))
 
         y = y_lado[lado]
+        if regras_quadro.eh_reserva(circuito) and not unifilar.fases_do_circuito(circuito):
+            # reserva sem fase definida: só o espaço, sem condutores nem disjuntor
+            topo, base = y + MARGEM_CARGA * h, y + (MARGEM_CARGA - ALTURA_MINIMA_CARGA) * h
+            x1, x2 = faixa(X_FIM * h, (X_FIM + LARGURA_CARGA) * h)
+            cargas.append((x1, topo, x2, base))
+            linhas += _retangulo(x1, topo, x2, base)
+            rotulos = unifilar.textos(circuito)
+            textos.append((x1 + 0.3 * h, topo - 0.65 * h, rotulos.get("numero", ""), texto * 1.25, 0.0))
+            textos.append((x1 + 0.3 * h, topo - 1.25 * h, rotulos.get("descricao", ""), texto, 0.0))
+            y_lado[lado] = base - (FOLGA_CIRCUITOS - 2 * MARGEM_CARGA) * h
+            continue
         polo = faixa(X_DISJUNTOR * h, X_DISJUNTOR * h + 2 * r)  # terminais do polo (o da esquerda é a base)
         x_polo = polo[0]
         x_dr = em_x(X_DR * h)
@@ -253,10 +264,9 @@ def geometria(dados, circuitos, h):
     if len(fases_quadro) > 1:
         xs = [x_barra[f] for f in fases_quadro]
         linhas += _tracejado(xs[0] + r, yg - r, xs[-1] + r, yg - r, h)
-    curva = str(dados.get("curva_disjuntor", "")).strip()
-    corrente = str(dados.get("corrente_nominal_disjuntor", "")).strip()
-    if corrente:
-        textos.append((x_ultima + 0.8 * h, yg - r - 0.15 * h, f"{curva}{corrente}A", texto, 0.0))
+    protecao = unifilar.texto_disjuntor_geral(dados)
+    if protecao:
+        textos.append((x_ultima + 0.8 * h, yg - r - 0.15 * h, protecao, texto, 0.0))
     identificacao = str(dados.get("indentificacao_painel", "")).strip()
     origem = str(dados.get("origem", "")).strip()
     tensao = str(dados.get("tensao", "")).strip()

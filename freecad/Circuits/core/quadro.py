@@ -29,6 +29,7 @@ CORRENTES_DR = [25, 40, 63, 80, 100, 125]
 CORRENTES_BARRAMENTO = [50, 63, 80, 100, 125, 150, 200, 225, 250, 400, 630]
 MODULOS_QUADRO = [6, 8, 12, 16, 18, 24, 28, 34, 36, 44, 48, 56, 70, 96]
 SENSIBILIDADE_DR = "30mA"
+RESERVA = "Reserva"
 
 
 def numero(texto, padrao=0.0):
@@ -75,6 +76,20 @@ def reserva_de_circuitos(circuitos):
     if circuitos <= 30:
         return 4
     return math.ceil(circuitos * 0.15)
+
+
+def eh_reserva(circuito):
+    """Circuito de reserva: a descrição (Destino) é "Reserva"."""
+    return str(circuito.get("Destino", "")).strip().lower() == RESERVA.lower()
+
+
+def espacos_de_reserva(circuitos):
+    """Módulos a deixar livres na caixa: um por circuito de reserva da planilha sem disjuntor ou,
+    sem nenhuma reserva na planilha, os da NBR 5410."""
+    reservas = [c for c in circuitos if eh_reserva(c)]
+    if reservas:
+        return sum(1 for c in reservas if numero(c.get("Disjuntor")) <= 0)
+    return reserva_de_circuitos(len(circuitos))
 
 
 def fases_do_circuito(circuito):
@@ -232,7 +247,7 @@ def componentes(quadro, circuitos):
     tem_neutro = verdadeiro(quadro.get("neutro", ""))
     tem_terra = verdadeiro(quadro.get("terra", ""))
     geral = numero(quadro.get("corrente_nominal_disjuntor"))
-    reserva = reserva_de_circuitos(len(circuitos))
+    reserva = espacos_de_reserva(circuitos)
     itens = []
     modulos = 0
 

@@ -60,7 +60,7 @@ def gerar(doc, simbolo):
     folha = planilha_do_simbolo(doc, simbolo)
     if folha is None:
         return None
-    modelo = regras.montar(planilhas.ler_quadro(folha), planilhas.ler_circuitos_completos(folha))
+    modelo = regras.montar(planilhas.ler_quadro_completo(folha)[0], planilhas.ler_circuitos_completos(folha))
     nome = f"{simbolo.Name}_3D"
     remover(doc, nome)
     conjunto = doc.addObject("App::Part", nome)

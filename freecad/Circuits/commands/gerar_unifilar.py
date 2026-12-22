@@ -12,6 +12,7 @@ from freecad.Circuits.core import balanceamento
 from freecad.Circuits.core import quadro as regras_quadro
 from freecad.Circuits.services import circuitos, identificacao, parametros, planilhas, quadro_cargas, unifilar
 from freecad.Circuits.UI.dialogs.quadro_dialogs import Add_circuito, CriarQuadro
+from freecad.Circuits.UI.dialogs.reservas_dialog import ReservasDialog
 
 
 def _criar_quadro(doc):
@@ -154,7 +155,8 @@ class ComponentesQuadro:
         if quadro is None:
             return
         try:
-            itens = regras_quadro.componentes(planilhas.ler_quadro(quadro), planilhas.ler_circuitos_completos(quadro))
+            lista = planilhas.ler_circuitos_completos(quadro)
+            itens = regras_quadro.componentes(planilhas.ler_quadro_completo(quadro, lista)[0], lista)
         except ValueError as erro:
             avisar("Componentes", str(erro))
             return
@@ -177,13 +179,35 @@ class ComponentesQuadro:
         )
 
 
+def _pedir_reservas(quadros):
+    """Pergunta as reservas dos quadros com circuitos e as grava. False se o usuário cancelou."""
+    com_circuitos = [(q, dados) for q, dados in ((q, quadro_cargas.reservas_do_quadro(q)) for q in quadros)
+                     if dados["circuitos"]]
+    if not com_circuitos:
+        return True
+    dialogo = ReservasDialog([(q.Label, dados) for q, dados in com_circuitos])
+    if not dialogo.exec_():
+        return False
+    for (quadro, _), quantidade in zip(com_circuitos, dialogo.get_dados()):
+        quadro_cargas.definir_reservas(quadro, quantidade)
+    return True
+
+
 class GerarUnifilar:
+    TITULO = "Unifilar"
+
     def Activated(self):
         doc = documento_ou_aviso()
-        if doc:
-            unifilar.gerar_diagramas(doc, _quadros_ou_criar(doc))
-            unifilar.gerar_diagrama_gerador(doc)  # só se o projeto tiver gerador calculado
-            unifilar.atualizar_legenda(doc)  # a legenda já gerada acompanha os símbolos usados
+        if not doc:
+            return
+        quadros = _quadros_ou_criar(doc)
+        if not _pedir_reservas(quadros):
+            return
+        avisos = unifilar.gerar_diagramas(doc, quadros)
+        unifilar.gerar_diagrama_gerador(doc)  # só se o projeto tiver gerador calculado
+        unifilar.atualizar_legenda(doc)  # a legenda já gerada acompanha os símbolos usados
+        if avisos:
+            concluido(self.TITULO, "\n".join(["Diagrama gerado. Confira:", ""] + avisos), janela=True)
 
     def IsActive(self):
         return True
@@ -192,7 +216,8 @@ class GerarUnifilar:
         return recursos(
             "unifilar.svg",
             "Unifilar",
-            "Gera o diagrama unifilar de cada quadro do projeto e, se houver gerador calculado, o da transferência rede/gerador (QTA)",
+            "Gera o diagrama unifilar de cada quadro do projeto: pergunta os circuitos de reserva, calcula o disjuntor "
+            "geral que ficou em branco e, se houver gerador calculado, o da transferência rede/gerador (QTA)",
         )
 
 
@@ -282,7 +307,7 @@ class LegendaUnifilar:
             "legenda_unifilar.svg",
             self.TITULO,
             "Gera a legenda do diagrama unifilar com os símbolos usados nos diagramas (disjuntores, DR, IDR, DPS, "
-            "medidor, barramentos, condutores, gerador e QTA) e a leitura dos textos de um circuito. "
+            "barramentos, condutores, reservas, gerador e QTA) e a leitura dos textos de um circuito. "
             "Gerar o unifilar de novo atualiza a legenda",
         )
 

@@ -18,23 +18,29 @@ class TestItensUsados(unittest.TestCase):
 
     def test_quadro_simples(self):
         dados = {"numero_fases": "1", "neutro": "True", "terra": "True", "DPS": "False"}
-        chaves = u.itens_usados([(dados, [_circuito()], False)])
+        chaves = u.itens_usados([(dados, [_circuito()])])
         self.assertEqual(chaves, ["disjuntor_1", "barramento", "barras", "fase", "neutro", "terra", "circuito"])
 
     def test_componentes_do_quadro_e_dos_circuitos(self):
         dados = {"numero_fases": "3", "neutro": "True", "terra": "True", "DPS": "True", "IDR": "S",
                  "corrente_nominal_disjuntor": "63"}
         circuitos = [_circuito("RS", neutro="N", dr="S"), _circuito("ST", grupo="DR1"), _circuito("RST", neutro="N")]
-        chaves = u.itens_usados([(dados, circuitos, True)])
-        for chave in ("disjuntor_2", "disjuntor_3", "dr", "dr_grupo", "idr", "dps", "medidor"):
+        chaves = u.itens_usados([(dados, circuitos)])
+        for chave in ("disjuntor_2", "disjuntor_3", "dr", "dr_grupo", "idr", "dps"):
             self.assertIn(chave, chaves)
         self.assertNotIn("disjuntor_1", chaves)
         self.assertEqual(chaves, [c for c in u.CHAVES_LEGENDA if c in chaves])  # na ordem da legenda
 
     def test_circuito_do_grupo_nao_conta_dr_proprio(self):
-        chaves = u.itens_usados([({"numero_fases": "1"}, [_circuito(dr="S", grupo="DR1")], False)])
+        chaves = u.itens_usados([({"numero_fases": "1"}, [_circuito(dr="S", grupo="DR1")])])
         self.assertIn("dr_grupo", chaves)
         self.assertNotIn("dr", chaves)
+
+    def test_medidor_nao_existe_e_reserva_entra(self):
+        self.assertNotIn("medidor", u.CHAVES_LEGENDA)
+        reserva = dict(_circuito(""), Destino="Reserva", Potencia="", Disjuntor="")
+        chaves = u.itens_usados([({"numero_fases": "3"}, [reserva])])
+        self.assertEqual(chaves, ["disjuntor_1", "disjuntor_3", "barramento", "fase", "reserva"])
 
     def test_gerador(self):
         chaves = u.itens_usados([], gerador=True)

@@ -145,7 +145,7 @@ def _componentes_por_quadro(doc):
     resultado = []
     for quadro in planilhas.listar_quadros(doc):
         try:
-            itens = regras_quadro.componentes(planilhas.ler_quadro(quadro), planilhas.ler_circuitos_completos(quadro))
+            itens = regras_quadro.componentes(planilhas.ler_quadro_completo(quadro)[0], planilhas.ler_circuitos_completos(quadro))
         except ValueError:
             continue  # quadro com valores fora das tabelas: fica de fora, sem impedir o resto
         resultado.append((_pavimento_do_quadro(doc, quadro), itens))

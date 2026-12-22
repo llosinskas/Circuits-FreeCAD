@@ -182,7 +182,7 @@ Desenhe a rede **antes** de montar os circuitos: assim o comprimento (queda de t
 
 ## 6. Quadro: planilhas e dimensionamento
 
-1. Selecione o símbolo do quadro na planta e clique em **Dados do quadro ▾ > Planilha do quadro**. Preencha os dados: tensão, número de fases, disjuntor geral, DPS, neutro e terra. A bancada cria também a planilha de circuitos do quadro.
+1. Selecione o símbolo do quadro na planta e clique em **Dados do quadro ▾ > Planilha do quadro**. Preencha os dados: tensão, número de fases, DPS, neutro e terra; a corrente do disjuntor geral pode ficar em branco, que ela é calculada. A bancada cria também a planilha de circuitos do quadro.
 2. Clique em **Montar circuitos**. Para cada circuito, ele soma os pontos, escolhe o disjuntor e o menor cabo que atende à NBR 5410 (seção mínima, capacidade de condução, queda de tensão e, se configurado, curto-circuito) e grava uma linha na planilha *Circuitos_<quadro>*. A coluna *Critério* diz o que decidiu o cabo.
 3. Abra a planilha com **Dados do quadro ▾ > Circuitos do quadro** e confira. Você pode editar qualquer linha à mão: o que for digitado é respeitado, e o que ficar em branco (corrente, cabo, disjuntor) é calculado no unifilar e nos componentes.
 
@@ -281,9 +281,9 @@ O IDR aparece na entrada, depois do disjuntor geral e do DPS, com a especificaç
 
 ## 9. Diagramas: unifilar e multifilar
 
-- **Diagramas ▾ > Unifilar** desenha um diagrama por quadro: entrada, medição (se houver), disjuntor geral, DPS, barramentos, os circuitos com disjuntor, DR, condutores, seção, potência e descrição, os grupos de DR (seção 7) e as barras de neutro e de terra.
+- **Diagramas ▾ > Unifilar** desenha um diagrama por quadro: entrada, disjuntor geral, DPS, barramentos, os circuitos com disjuntor, DR, condutores, seção, potência e descrição, os grupos de DR (seção 7), as reservas e as barras de neutro e de terra. Antes de desenhar, pergunta **quantos circuitos de reserva** cada quadro deve ter (sugere o mínimo da NBR 5410) e os grava na planilha de circuitos. O **disjuntor geral** deixado em branco é calculado pelos circuitos; o que você digitou é mantido, com aviso se for pequeno.
 - **Diagramas ▾ > Multifilar** desenha cada condutor separado, com os barramentos R, S, T, N e PE na vertical e os circuitos distribuídos dos dois lados: C1, C3, C5... à esquerda e C2, C4... à direita.
-- **Diagramas ▾ > Legenda do unifilar** desenha, à direita dos diagramas, a legenda só com os símbolos usados neles (disjuntores, DR, IDR, DPS, medidor, barramentos, condutores e, com gerador, o GMG e o QTA) e a leitura dos textos de um circuito. Gere o unifilar antes; quando você gerar o unifilar de novo, a legenda é atualizada no mesmo lugar. Ela entra na folha dos diagramas (**Folhas do projeto**) e no relatório PDF.
+- **Diagramas ▾ > Legenda do unifilar** desenha, à direita dos diagramas, a legenda só com os símbolos usados neles (disjuntores, DR, IDR, DPS, reservas, barramentos, condutores e, com gerador, o GMG e o QTA) e a leitura dos textos de um circuito. Gere o unifilar antes; quando você gerar o unifilar de novo, a legenda é atualizada no mesmo lugar. Ela entra na folha dos diagramas (**Folhas do projeto**) e no relatório PDF.
 - Os símbolos seguem a prática brasileira: disjuntor com dois terminais e o arco, com um traço por polo sobre o arco (um no monopolar, dois no bipolar, três no tripolar), DR como retângulo, DPS com a seta para a terra. Nos condutores, a fase é um traço simples, o neutro um L invertido e o terra (PE) um T, as mesmas marcas da fiação na planta.
 - Depois de mudar a planilha de circuitos, gere o diagrama de novo: ele é recriado no mesmo lugar.
 - Os diagramas ficam na pasta do quadro (*Térreo > Quadros e medição*).

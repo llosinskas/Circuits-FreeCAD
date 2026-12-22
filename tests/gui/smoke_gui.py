@@ -164,6 +164,8 @@ def scenario(doc):
     add = locate("freecad.Circuits.UI.dialogs.quadro_dialogs:Add_circuito",
                  "freecad.Circuits.commands.gerar_unifilar:Add_circuito")
     add.exec_ = lambda self: 1
+    reservas = locate("freecad.Circuits.UI.dialogs.reservas_dialog:ReservasDialog")
+    reservas.exec_ = lambda self: 1  # o número sugerido (NBR 5410)
     add.get_dados = lambda self: dict(DADOS_CIRCUITO)
     projeto = locate("freecad.Circuits.UI.dialogs.novo_projeto_dialog:NovoProjetoDialog")
     projeto.exec_ = lambda self: 1  # padrões: casa térrea, só o Térreo

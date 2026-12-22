@@ -85,7 +85,7 @@ def _quadros(doc, avisos):
     resultado = []
     for quadro in quadros:
         try:
-            item = {"nome": quadro.Label, "dados": planilhas.ler_quadro(quadro),
+            item = {"nome": quadro.Label, "dados": planilhas.ler_quadro_completo(quadro)[0],
                     "circuitos": planilhas.ler_circuitos_completos(quadro), "rede": {}, "demanda": None}
         except Exception as erro:
             avisos.append(f"Quadro {quadro.Label} fora do memorial: {erro}")

@@ -217,6 +217,20 @@ def ler_circuitos_completos(quadro):
     return [regras_quadro.completar(circuito, valores) for circuito in ler_circuitos(quadro)]
 
 
+def ler_quadro_completo(quadro, circuitos=None):
+    """(dados do quadro, avisos): o disjuntor geral, o cabo de entrada e as potências em branco calculados
+    pelos circuitos (``core.disjuntor_geral``), sem gravar na planilha."""
+    from freecad.Circuits.core import disjuntor_geral
+    try:
+        from freecad.Circuits.services import parametros
+        valores = parametros.ler(quadro.Document)
+    except Exception:
+        valores = None  # sem documento ou planilha legível: padrões
+    if circuitos is None:
+        circuitos = ler_circuitos_completos(quadro)
+    return disjuntor_geral.completar(ler_quadro(quadro), circuitos, valores)
+
+
 def gravar_componentes(doc, quadro, itens):
     """Recria a planilha ``Componentes_<quadro>`` com a lista de componentes do quadro.
 
@@ -250,6 +264,17 @@ def linha_do_circuito(quadro, numero):
         if celulas["N_circuito"] == str(numero).strip():
             return linha
     return None
+
+
+def remover_circuito(quadro, numero):
+    """Apaga da planilha de circuitos a linha do circuito ``numero``. Devolve se ele existia."""
+    linha = linha_do_circuito(quadro, numero)
+    if linha is None:
+        return False
+    planilha = planilha_de_circuitos(quadro)
+    for coluna, _, _ in layout.PLANILHA_CIRCUITOS:
+        planilha.clear(f"{coluna}{linha}")
+    return True
 
 
 def adicionar_circuito(quadro, dados):
@@ -311,11 +336,15 @@ def balancear_fases(quadro, aplicar=False):
         return None
     circuitos, fixos, linha_do = [], [], {}
     for linha, celulas in linhas:
+        if regras_quadro.eh_reserva(celulas):  # sem carga: a reserva não recebe fase
+            continue
         numero = celulas["N_circuito"]
         linha_do[numero] = linha
         circuitos.append({"numero": numero, "potencia": _potencia_da_linha(celulas), "fases": celulas.get("Fases", "")})
         if "*" in str(celulas.get("Fases", "")):
             fixos.append(numero)
+    if not circuitos:
+        return None
     n_fases = int(regras_quadro.numero(ler_quadro(quadro).get("numero_fases"), 3) or 3)
     resultado = balanceamento.balancear(circuitos, balanceamento.disponiveis(n_fases), fixos)
     if aplicar:

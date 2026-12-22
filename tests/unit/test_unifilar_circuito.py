@@ -179,10 +179,9 @@ class TestServico(unittest.TestCase):
         app.Vector.side_effect = V
         grupo = mock.MagicMock()
         circuitos = [_grupo(1, "R", 10, 16), _grupo(2, "R", 5, 10, grupo=""), _grupo(3, "S", 8, 16)]
-        with mock.patch.object(self.servico.planilhas, "ler_circuitos_completos", return_value=circuitos), \
-                mock.patch.object(self.servico, "desenhar_circuito") as circuito, \
+        with mock.patch.object(self.servico, "desenhar_circuito") as circuito, \
                 mock.patch.object(self.servico, "add_texto") as texto:
-            self.assertEqual(self.servico._desenhar_circuitos(doc, 10, grupo, mock.MagicMock()), 3)
+            self.assertEqual(self.servico._desenhar_circuitos(doc, 10, grupo, circuitos), 3)
         inicios = [(c.args[1]["N_circuito"], c.args[2]) for c in circuito.call_args_list]
         sub = 180 + u.X_SUB_BARRAMENTO * 10
         self.assertEqual(inicios, [("1", V(sub, 25, 0)), ("3", V(sub, -25, 0)), ("2", V(180, -75, 0))])

@@ -101,7 +101,7 @@ def dispositivos(quadro, circuitos):
     for d in lista:
         d["rotulo"] = " ".join(d["circuitos"] + [NOMES[d["tipo"]], d["especificacao"]]) if d["circuitos"] \
             else f"{NOMES[d['tipo']]} {d['especificacao']}"
-    return lista, regras.reserva_de_circuitos(len(circuitos))
+    return lista, regras.espacos_de_reserva(circuitos)
 
 
 def fileiras(modulos):

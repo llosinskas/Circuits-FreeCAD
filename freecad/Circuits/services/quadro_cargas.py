@@ -10,6 +10,7 @@ from freecad.Circuits.core import quadro_cargas as regras
 from freecad.Circuits.services import pavimentos, planilhas
 
 MARCA = "quadro_cargas_de"
+PROPRIEDADE_RESERVAS = "CircuitosReserva"  # na planilha do quadro: quantas o usuário pediu
 COLUNAS = "ABCDEFGHI"
 
 
@@ -27,6 +28,45 @@ def acrescentar_reservas(quadro):
     if novas:
         quadro.Document.recompute()
     return len(novas)
+
+
+def reservas_do_quadro(quadro):
+    """{'circuitos', 'existentes', 'norma', 'sugeridas'} do quadro.
+
+    ``sugeridas`` é o que o usuário pediu da última vez (ou o que já está na planilha, se for mais);
+    na primeira, as da NBR 5410 (6.5.4.7).
+    """
+    circuitos = planilhas.ler_circuitos(quadro)
+    existentes = sum(1 for c in circuitos if regras.eh_reserva(c))
+    ativos = len(circuitos) - existentes
+    norma = regras.reserva_de_circuitos(ativos)
+    pedidas = getattr(quadro, PROPRIEDADE_RESERVAS, norma)
+    return {"circuitos": ativos, "existentes": existentes, "norma": norma, "sugeridas": max(existentes, pedidas)}
+
+
+def definir_reservas(quadro, quantidade):
+    """Deixa o quadro com ``quantidade`` circuitos de reserva na planilha de circuitos.
+
+    Acrescenta os que faltam e retira os que sobram (só os que o usuário não preencheu).
+
+    Returns:
+        (acrescentados, retirados).
+    """
+    if not hasattr(quadro, PROPRIEDADE_RESERVAS):
+        quadro.addProperty("App::PropertyInteger", PROPRIEDADE_RESERVAS, "Quadro",
+                           "Circuitos de reserva pedidos ao gerar o unifilar")
+    if getattr(quadro, PROPRIEDADE_RESERVAS) != int(quantidade):
+        setattr(quadro, PROPRIEDADE_RESERVAS, int(quantidade))
+    circuitos = planilhas.ler_circuitos(quadro)
+    retirar = regras.reservas_a_retirar(circuitos, quantidade)
+    novas = regras.com_reservas(circuitos, quantidade)[len(circuitos):]
+    for numero in retirar:
+        planilhas.remover_circuito(quadro, numero)
+    for reserva in novas:
+        planilhas.adicionar_circuito(quadro, reserva)
+    if retirar or novas:
+        quadro.Document.recompute()
+    return len(novas), len(retirar)
 
 
 def gerar(doc, quadro):

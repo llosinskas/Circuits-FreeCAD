@@ -17,7 +17,7 @@ class CriarQuadro(QtWidgets.QDialog):
         layout.addRow("Identificação do quadro", self.identificacao)
 
         self.bitola = QtWidgets.QLineEdit()
-        self.bitola.setPlaceholderText("Ex. 16, 25, 35,...")
+        self.bitola.setPlaceholderText("Em branco: calculada pelo disjuntor geral")
         layout.addRow("Bitola do cabo de entrada [mm²]", self.bitola)
 
         self.origem = QtWidgets.QLineEdit()
@@ -53,14 +53,15 @@ class CriarQuadro(QtWidgets.QDialog):
 
         self.curva_disjuntor = QtWidgets.QComboBox()
         self.curva_disjuntor.addItems(["B", "C", "D"])
+        self.curva_disjuntor.setCurrentText("C")
         layout.addRow("Curva do disjuntor geral", self.curva_disjuntor)
 
         self.corrente_nominal_disjuntor = QtWidgets.QLineEdit()
-        self.corrente_nominal_disjuntor.setPlaceholderText("Ex. 10, 16, 20,...")
+        self.corrente_nominal_disjuntor.setPlaceholderText("Em branco: calculada pelos circuitos")
         layout.addRow("Corrente nominal do disjuntor geral do quadro [A]", self.corrente_nominal_disjuntor)
 
         self.corrente_cc_disjuntor = QtWidgets.QLineEdit()
-        self.corrente_cc_disjuntor.setPlaceholderText("Ex. 3, 4, 16,...")
+        self.corrente_cc_disjuntor.setPlaceholderText("Em branco: pelo nível de curto-circuito")
         layout.addRow("Corrente de curto circuito do disjuntor [kA]", self.corrente_cc_disjuntor)
 
         self.pot_quadro = QtWidgets.QLineEdit()

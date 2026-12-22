@@ -8,7 +8,6 @@ import Part
 from freecad.Circuits.core import multifilar as desenho_multifilar
 from freecad.Circuits.core import quadro as regras_quadro
 from freecad.Circuits.core.functions.Predial import gerador as regras_gerador
-from freecad.Circuits.core import simbolos
 from freecad.Circuits.core import unifilar as desenho
 from freecad.Circuits.services import gerador as servico_gerador
 from freecad.Circuits.services import pavimentos, planilhas
@@ -60,47 +59,33 @@ def desenhar_dps(doc, posicao, h, grupo):
     grupo.addObject(sketch)
 
 
-def desenhar_quadro(doc, h, grupo, planilha):
-    """Desenha a entrada, o disjuntor geral e os dados do quadro."""
-    try:
-        dados = planilhas.ler_quadro(planilha)  # campo vazio não derruba o cabeçalho (alias perdido)
-        identificacao = dados["indentificacao_painel"]
-        bitola = dados["bitola"]
-        origem = dados["origem"]
-        descricao = dados["descricao"]
-        tensao = dados["tensao"]
-        numero_fases = int(float(dados["numero_fases"].replace(",", ".") or 3))  # número, como dava o get
-        curva_disjuntor = dados["curva_disjuntor"]
-        corrente_nominal = dados["corrente_nominal_disjuntor"]
-        corrente_cc = dados["corrente_curto_circuito"]
-        potencia_instalada = dados["potencia_instalada"]
-        potencia_demanda = dados["potencia_demanda"]
-        material = dados["material_quadro"]
-        tem_dps = dados["DPS"]
+def desenhar_quadro(doc, h, grupo, dados):
+    """Desenha a entrada, o disjuntor geral, o DPS, o IDR e os dados do quadro.
 
-        add_texto(origem, App.Vector(-h * 0.5, 0.5 * h, 0), 90, h, grupo)
-        add_texto(f"#{bitola}", App.Vector(5 * h, h, 0), 0, h, grupo)
-        # proteção e capacidade de interrupção juntas, em cima do arco (sem invadir o DPS nem o IDR)
-        add_texto(f"{curva_disjuntor} {corrente_nominal}A {corrente_cc}kA", App.Vector(10 * h, 5 * h, 0), 0, h, grupo)
-        add_texto(f"Material: {material}", App.Vector(0, -2 * h, 0), 0, h, grupo)
-        add_texto(f"Potência Instalada:{potencia_instalada} kW", App.Vector(0, -3 * h, 0), 0, h, grupo)
-        add_texto(f"Demanda:{potencia_demanda} kW", App.Vector(0, -4 * h, 0), 0, h, grupo)
-        curto = dados["curto_circuito"]
-        add_texto(f"Nível de curto circuito no ponto {curto} kA", App.Vector(0, -5 * h, 0), 0, h, grupo)
-        add_texto(f"{descricao}", App.Vector(0, -6 * h, 0), 0, h, grupo)
-        add_texto(identificacao, App.Vector(0, 5 * h, 0), 0, h, grupo)
-        add_texto(f"{tensao}V", App.Vector(5 * h, 5 * h, 0), 0, h, grupo)
+    Args:
+        dados: de ``planilhas.ler_quadro_completo`` (disjuntor geral calculado se ficou em branco).
+    """
+    fases = max(1, min(3, int(regras_quadro.numero(dados.get("numero_fases"), 3) or 3)))
+    add_texto(dados["indentificacao_painel"], App.Vector(0, 5 * h, 0), 0, h, grupo)
+    if dados["origem"]:
+        add_texto(dados["origem"], App.Vector(-h * 0.5, 0.5 * h, 0), 90, h, grupo)
+    if dados["bitola"]:
+        add_texto(f"#{dados['bitola'].replace('.', ',')}", App.Vector(5 * h, h, 0), 0, h, grupo)
+    if dados["tensao"]:
+        add_texto(f"{dados['tensao']}V", App.Vector(5 * h, 5 * h, 0), 0, h, grupo)
+    # proteção e capacidade de interrupção juntas, em cima do arco (sem invadir o DPS nem o IDR)
+    protecao = desenho.texto_disjuntor_geral(dados)
+    if protecao:
+        add_texto(protecao, App.Vector(10 * h, 5 * h, 0), 0, h, grupo)
+    for indice, texto in enumerate(desenho.linhas_do_quadro(dados), start=2):
+        add_texto(texto, App.Vector(0, -indice * h, 0), 0, desenho.ALTURA_DADOS_QUADRO * h, grupo)
 
-        if tem_dps == "True":
-            classe_dps = dados["classe_DPS"]
-            tensao_dps = dados["tensao_DPS"]
-            corrente_dps = dados["corrente_DPS"]
-            desenhar_dps(doc, App.Vector(15 * h, 5 / 2 * h, 0), h, grupo)
-            # à esquerda do DPS, sem invadir o IDR nem os circuitos (que saem do barramento, à direita)
-            for indice, texto in enumerate((f"DPS classe {classe_dps}", f"{tensao_dps} V", f"{corrente_dps} kA")):
-                add_texto(texto, App.Vector(10.2 * h, (1.7 - 0.65 * indice) * h, 0), 0, 0.45 * h, grupo)
-    except Exception as e:
-        print(f"Erro ao acessar o valor da planilha do quadro: {e}")
+    if regras_quadro.verdadeiro(dados["DPS"]):
+        desenhar_dps(doc, App.Vector(15 * h, 5 / 2 * h, 0), h, grupo)
+        # à esquerda do DPS, sem invadir o IDR nem os circuitos (que saem do barramento, à direita)
+        for indice, texto in enumerate((f"DPS classe {dados['classe_DPS']}", f"{dados['tensao_DPS']} V",
+                                        f"{dados['corrente_DPS']} kA")):
+            add_texto(texto, App.Vector(10.2 * h, (1.7 - 0.65 * indice) * h, 0), 0, 0.45 * h, grupo)
 
     # Linhas de entrada e saída; com DR geral (IDR), ele interrompe a saída do disjuntor geral
     for p1, p2 in (
@@ -108,60 +93,15 @@ def desenhar_quadro(doc, h, grupo, planilha):
         (App.Vector(0, 5 / 2 * h, 0), App.Vector(10 * h, 5 / 2 * h, 0)),
     ):
         grupo.addObject(Draft.make_line(p1, p2))
-    try:
-        idr = regras_quadro.idr_geral(planilhas.ler_quadro(planilha))
-    except Exception as e:
-        App.Console.PrintWarning(f"IDR do quadro {planilha.Label} não lido: {e}\n")
-        idr = None
-    entrada = desenho.entrada_com_idr(h, idr)
+    entrada = desenho.entrada_com_idr(h, regras_quadro.idr_geral(dados))
     for x1, y1, x2, y2 in entrada["linhas"]:
         grupo.addObject(Draft.make_line(App.Vector(x1, y1, 0), App.Vector(x2, y2, 0)))
     for x, y, texto, altura in entrada["textos"]:
         add_texto(texto, App.Vector(x, y, 0), 0, altura, grupo)
 
-    # Terminais e arco do disjuntor
-    pl = App.Placement()
-    pl.Base = App.Vector(10 * h, 5 / 2 * h, 0)
-    grupo.addObject(Draft.make_circle(radius=h / 10, placement=pl, face=True, support=None))
-    pl.Base = App.Vector(13 * h, 5 / 2 * h, 0)
-    grupo.addObject(Draft.make_circle(radius=h / 10, placement=pl, face=True, support=None))
-    pl.Base = App.Vector(11.5 * h, 5 / 2 * h, 0)
-    grupo.addObject(Draft.make_circle(radius=1.5 * h, placement=pl, startangle=0, endangle=180))
-
-    dados = planilhas.ler_quadro(planilha)
-    neutro = dados["neutro"] == "True"
-    terra = dados["terra"] == "True"
-    desenhar_cabo_unifilar(doc, numero_fases, terra, neutro, h, App.Vector(6.5 * h, 2.5 * h, 0), grupo)
-    # polos do disjuntor geral: um traço por fase sobre o arco
-    desenhar_cabo_unifilar(doc, numero_fases, False, False, h, App.Vector(11.5 * h, 3.5 * h, 0), grupo)
-
-
-def tem_medicao(doc, origem):
-    """O quadro é alimentado por uma medição.
-
-    Vale quando a origem do quadro é a sigla de um símbolo de medição da planta
-    (quadro de medição ou medição agrupada), ou quando começa com QM, CM ou "medi".
-    """
-    origem = str(origem).strip().lower()
-    if not origem:
-        return False
-    if origem.startswith(("qm", "cm", "medi")):
-        return True
-    for obj in doc.Objects:
-        if getattr(getattr(obj, "Proxy", None), "Type", "") != "Ponto":
-            continue
-        if "medidores" in simbolos.CATALOGO[obj.Simbolo] and str(obj.Descricao).strip().lower() == origem:
-            return True
-    return False
-
-
-def desenhar_medidor(h, grupo):
-    """Medidor de energia na entrada do quadro: círculo com 'kWh' sobre a linha de entrada."""
-    pl = App.Placement()
-    pl.Base = App.Vector(2.5 * h, 5 / 2 * h, 0)
-    grupo.addObject(Draft.make_circle(radius=0.9 * h, placement=pl, face=False, support=None))
-    add_texto("kWh", App.Vector(1.9 * h, 2.3 * h, 0), 0, 0.45 * h, grupo)
-    add_texto("Medição", App.Vector(1.4 * h, 3.6 * h, 0), 0, 0.5 * h, grupo)
+    _sketch_da_forma(doc, desenho.disjuntor_geral(h, fases), App.Vector(0, 0, 0), grupo, nome="Disjuntor_geral")
+    desenhar_cabo_unifilar(doc, fases, regras_quadro.verdadeiro(dados["terra"]),
+                           regras_quadro.verdadeiro(dados["neutro"]), h, App.Vector(6.5 * h, 2.5 * h, 0), grupo)
 
 
 def desenhar_barramentos(h, grupo, dados, circuitos):
@@ -213,11 +153,16 @@ def desenhar_circuito(doc, circuito, posicao, h, grupo):
     """
     fases, neutro, terra = desenho.condutores_do_circuito(circuito)
     textos = desenho.textos(circuito)
-    forma = desenho.geometria(h, dr=bool(textos.get("dr")), fases=fases, neutro=neutro, terra=terra)
+    if regras_quadro.eh_reserva(circuito):
+        forma = desenho.geometria_reserva(h, fases)
+    else:
+        forma = desenho.geometria(h, dr=bool(textos.get("dr")), fases=fases, neutro=neutro, terra=terra)
     _sketch_da_forma(doc, forma, posicao, grupo)
 
     altura = desenho.ALTURA_TEXTO * h
     for chave, texto in textos.items():
+        if chave not in forma["textos"]:  # a reserva não mostra cabo, potência nem DR
+            continue
         x, y = forma["textos"][chave]
         tamanho = altura * (1.25 if chave == "numero" else 1.0)
         add_texto(texto, posicao + App.Vector(x, y, 0), 0, tamanho, grupo)
@@ -244,11 +189,13 @@ def desenhar_grupo_dr(doc, nome, membros, posicao, h, grupo):
     return len(membros)
 
 
-def _desenhar_circuitos(doc, h, grupo, quadro):
-    """Lê os circuitos da planilha de circuitos do quadro e os desenha descendo pelo barramento.
+def _desenhar_circuitos(doc, h, grupo, circuitos):
+    """Desenha os circuitos do quadro descendo pelo barramento, com as reservas no fim.
 
-    O que estiver em branco na planilha (corrente, cabo, disjuntor) é calculado. Os
-    circuitos com o mesmo ``Grupo_DR`` saem juntos de um DR só (``desenhar_grupo_dr``),
+    Args:
+        circuitos: de ``planilhas.ler_circuitos_completos`` (o que ficou em branco já calculado).
+
+    Os circuitos com o mesmo ``Grupo_DR`` saem juntos de um DR só (``desenhar_grupo_dr``),
     na posição do primeiro deles.
 
     Returns:
@@ -257,7 +204,7 @@ def _desenhar_circuitos(doc, h, grupo, quadro):
     desenhados = 0
     espacamento = ESPACAMENTO_CIRCUITOS * h
     ligado = None  # último ponto do barramento com um circuito ou um grupo
-    for bloco in desenho.blocos(planilhas.ler_circuitos_completos(quadro)):
+    for bloco in desenho.blocos(desenho.ordem_do_desenho(circuitos)):
         posicao = App.Vector(18 * h, 5 / 2 * h - desenhados * espacamento, 0)
         if ligado is not None:
             grupo.addObject(Draft.make_line(ligado, posicao))
@@ -299,8 +246,11 @@ def gerar_diagramas(doc, quadros, h=ALTURA_PADRAO):
 
     Os diagramas são empilhados de cima para baixo, um por quadro, para não se
     sobreporem. Cada um fica na mesma pasta da planilha do quadro.
+
+    Returns:
+        Avisos sobre o disjuntor geral e a entrada de cada quadro (lista de textos).
     """
-    topo = 0.0
+    topo, avisos = 0.0, []
     for quadro in quadros:
         _remover_diagrama_anterior(doc, quadro)
         try:
@@ -312,21 +262,18 @@ def gerar_diagramas(doc, quadros, h=ALTURA_PADRAO):
         grupo.addProperty("App::PropertyString", "quadro_origem", "Diagrama", "Planilha do quadro que gerou o diagrama")
         grupo.quadro_origem = quadro.Name
         pavimentos.guardar_junto(quadro, grupo)  # na pasta do quadro, se ele estiver num pavimento
-        desenhar_quadro(doc, h, grupo, quadro)
 
         circuitos = 0
         try:
-            circuitos = _desenhar_circuitos(doc, h, grupo, quadro)
-        except Exception as e:
-            App.Console.PrintWarning(f"Não foi possível gerar os circuitos do quadro {quadro.Label}: {e}\n")
-
-        try:
-            dados = planilhas.ler_quadro(quadro)
-            if tem_medicao(doc, dados["origem"]):
-                desenhar_medidor(h, grupo)
+            lista = planilhas.ler_circuitos_completos(quadro)
+            dados, do_quadro = planilhas.ler_quadro_completo(quadro, lista)
+            avisos += [f"{quadro.Label}: {aviso}" for aviso in do_quadro]
+            desenhar_quadro(doc, h, grupo, dados)
+            circuitos = _desenhar_circuitos(doc, h, grupo, lista)
             desenhar_barramentos(h, grupo, dados, circuitos)
         except Exception as e:
-            App.Console.PrintWarning(f"Não foi possível desenhar os componentes do quadro {quadro.Label}: {e}\n")
+            App.Console.PrintWarning(f"Diagrama do quadro {quadro.Label} incompleto: {e}\n")
+            avisos.append(f"{quadro.Label}: diagrama incompleto ({e}).")
 
         if topo:
             _deslocar(grupo, App.Vector(0, -topo, 0))
@@ -336,6 +283,7 @@ def gerar_diagramas(doc, quadros, h=ALTURA_PADRAO):
         topo += (ALTURA_CABECALHO + max(circuitos, 1) * ESPACAMENTO_CIRCUITOS) * h
 
     doc.recompute()
+    return avisos
 
 
 def _desenhar_forma(doc, forma, grupo, nome):
@@ -455,8 +403,8 @@ def gerar_multifilares(doc, quadros, h=ALTURA_PADRAO):
             antigo.removeObjectsFromDocument()
             doc.removeObject(nome)
         try:
-            dados = planilhas.ler_quadro(quadro)
-            circuitos = planilhas.ler_circuitos_completos(quadro)
+            circuitos = desenho.ordem_do_desenho(planilhas.ler_circuitos_completos(quadro))
+            dados, _ = planilhas.ler_quadro_completo(quadro, circuitos)
             forma = desenho_multifilar.geometria(dados, circuitos, h)
         except Exception as e:
             App.Console.PrintWarning(f"Não foi possível montar o multifilar do quadro {quadro.Label}: {e}\n")
@@ -483,15 +431,15 @@ AFASTAMENTO_LEGENDA = 4  # em alturas de texto: a legenda fica à direita de tod
 
 
 def _dados_dos_diagramas(doc):
-    """([(dados, circuitos, tem medição)] dos quadros com unifilar desenhado, há transferência do gerador)."""
+    """([(dados, circuitos)] dos quadros com unifilar desenhado, há transferência do gerador)."""
     quadros = []
     for grupo in [o for o in doc.Objects if hasattr(o, "quadro_origem") and hasattr(o, "Group")]:
         quadro = doc.getObject(grupo.quadro_origem)
         if quadro is None:
             continue
         try:
-            dados = planilhas.ler_quadro(quadro)
-            quadros.append((dados, planilhas.ler_circuitos_completos(quadro), tem_medicao(doc, dados.get("origem", ""))))
+            circuitos = planilhas.ler_circuitos_completos(quadro)
+            quadros.append((planilhas.ler_quadro_completo(quadro, circuitos)[0], circuitos))
         except Exception as e:
             App.Console.PrintWarning(f"Legenda do unifilar sem o quadro {quadro.Label}: {e}\n")
     gerador = any(hasattr(o, "diagrama_gerador") and hasattr(o, "Group") for o in doc.Objects)

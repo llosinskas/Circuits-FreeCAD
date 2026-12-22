@@ -8,10 +8,9 @@ como "True"/"False" ou S/N), ``Corrente``, ``Disjuntor`` e ``Cabo``.
 Nada aqui grava na planilha: ``sugerir_fases`` só sugere (o usuário aceita ou não).
 """
 from freecad.Circuits.core import balanceamento
-from freecad.Circuits.core.quadro import reserva_de_circuitos
+from freecad.Circuits.core.quadro import RESERVA, eh_reserva, reserva_de_circuitos
 
 FASES = "RST"
-RESERVA = "Reserva"
 VERDADEIRO = {"true", "s", "sim", "1", "x", "yes"}
 
 
@@ -30,10 +29,6 @@ def sim(valor):
 def fases_do_circuito(circuito):
     """'R', 'RS', 'RST' pelas colunas Fase_R, Fase_S e Fase_T."""
     return "".join(f for f in FASES if sim(circuito.get(f"Fase_{f}", "")))
-
-
-def eh_reserva(circuito):
-    return str(circuito.get("Destino", "")).strip().lower() == RESERVA.lower()
 
 
 def carga_por_fase(circuitos):
@@ -81,11 +76,16 @@ def _numero_do_circuito(circuito):
         return 0
 
 
-def com_reservas(circuitos):
-    """Os circuitos e as reservas da NBR 5410 (6.5.4.7) numeradas em seguida, sem potência nem fase."""
+def com_reservas(circuitos, quantidade=None):
+    """Os circuitos e as reservas que faltam, numeradas em seguida, sem potência nem fase.
+
+    Args:
+        quantidade: total de reservas do quadro; None, as da NBR 5410 (6.5.4.7).
+    """
     linhas = [dict(c) for c in circuitos]
     ativos = [c for c in circuitos if not eh_reserva(c)]
-    faltam = reserva_de_circuitos(len(ativos)) - (len(circuitos) - len(ativos))
+    total = reserva_de_circuitos(len(ativos)) if quantidade is None else int(quantidade)
+    faltam = total - (len(circuitos) - len(ativos))
     proximo = max((_numero_do_circuito(c) for c in circuitos), default=0) + 1
     modelo = {chave: "" for chave in (circuitos[0] if circuitos else {"N_circuito": ""})}
     for indice in range(max(faltam, 0)):
@@ -93,6 +93,16 @@ def com_reservas(circuitos):
         reserva.update({f"Fase_{f}": "False" for f in FASES}, DR="False", Grupo_DR="")
         linhas.append(reserva)
     return linhas
+
+
+def reservas_a_retirar(circuitos, quantidade):
+    """Números das reservas que sobram acima de ``quantidade``: as últimas, e só as que o usuário não
+    preencheu (sem potência nem disjuntor)."""
+    reservas = [c for c in circuitos if eh_reserva(c)]
+    vazias = [str(c["N_circuito"]) for c in reservas
+              if numero(c.get("Potencia")) <= 0 and numero(c.get("Disjuntor")) <= 0]
+    sobram = max(0, len(reservas) - int(quantidade))
+    return vazias[-sobram:] if sobram else []
 
 
 def quadro_de_cargas(circuitos):

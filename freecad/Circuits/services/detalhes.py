@@ -101,7 +101,7 @@ def levantar(doc):
             continue
         folha = quadro_3d.planilha_do_simbolo(doc, o)
         try:
-            montagem = regras_quadro_3d.montar(planilhas.ler_quadro(folha), planilhas.ler_circuitos_completos(folha))
+            montagem = regras_quadro_3d.montar(planilhas.ler_quadro_completo(folha)[0], planilhas.ler_circuitos_completos(folha))
         except Exception as erro:
             App.Console.PrintWarning(f"Detalhamentos: o quadro {o.Label} ficou de fora ({erro})\n")
             continue

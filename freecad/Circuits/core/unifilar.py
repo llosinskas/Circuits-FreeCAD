@@ -38,6 +38,7 @@ ALTURA_DR = 0.9
 X_CONDUTORES = 5.0
 ALTURA_TRACO = 0.6  # altura dos traços dos condutores
 PASSO_TRACO = 0.5  # distância entre os traços dos condutores
+X_FIM_RESERVA = 3.0  # ponta da saída livre do circuito de reserva
 COMPRIMENTO = 8.5  # até a ponta da seta
 TAMANHO_SETA = 0.35
 ALTURA_TEXTO = 0.4  # textos do circuito, em alturas de texto do diagrama
@@ -154,6 +155,59 @@ def geometria(h, dr=False, fases=1, neutro=True, terra=True):
     return {"linhas": linhas, "arcos": arcos, "circulos": circulos, "textos": textos}
 
 
+def geometria_reserva(h, fases=1):
+    """Circuito de reserva, na origem do barramento: só o disjuntor e a saída livre, sem condutores nem
+    seta. Mesmo formato de ``geometria``."""
+    a, b, r = X_DISJUNTOR * h, (X_DISJUNTOR + LARGURA_DISJUNTOR) * h, RAIO_TERMINAL * h
+    meio, fim = (a + b) / 2, X_FIM_RESERVA * h
+    return {
+        "linhas": [(0.0, 0.0, a - r, 0.0), (b + r, 0.0, fim, 0.0)] + polos_do_disjuntor(meio, (b - a) / 2, fases, h),
+        "arcos": [(meio, 0.0, (b - a) / 2, 0.0, 180.0)],
+        "circulos": [(a, 0.0, r), (b, 0.0, r)],
+        "textos": {"protecao": (a - 0.2 * h, 0.95 * h), "fases": (meio - 0.2 * h, -0.8 * h),
+                   "numero": (fim + 0.4 * h, 0.15 * h), "descricao": (fim + 0.4 * h, -0.6 * h)},
+    }
+
+
+def ordem_do_desenho(circuitos):
+    """Os circuitos na ordem da planilha, com as reservas no fim."""
+    return sorted(circuitos, key=regras_quadro.eh_reserva)
+
+
+def disjuntor_geral(h, fases):
+    """Disjuntor geral, em coordenadas do diagrama do quadro: terminais, arco e um traço por polo
+    cruzando o topo do arco, como nos circuitos. Mesmo formato de ``geometria``."""
+    y, a, b = Y_ENTRADA_QUADRO * h, X_ENTRADA_GERAL * h, X_SAIDA_GERAL * h
+    raio, meio = (b - a) / 2, (a + b) / 2
+    n = max(1, min(3, int(fases)))
+    polos = [meio + (i - (n - 1) / 2) * PASSO_POLO_GERAL * h for i in range(n)]
+    meia = ALTURA_POLO_GERAL * h / 2
+    return {"linhas": [(x, y + raio - meia, x, y + raio + meia) for x in polos],
+            "arcos": [(meio, y, raio, 0.0, 180.0)], "circulos": [(a, y, h / 10), (b, y, h / 10)], "textos": {}}
+
+
+def texto_disjuntor_geral(dados):
+    """'C63A 6kA'; sem a corrente (nada para calcular), ''."""
+    corrente = str(dados.get("corrente_nominal_disjuntor", "")).strip().replace(".", ",")
+    if not corrente:
+        return ""
+    interrupcao = str(dados.get("corrente_curto_circuito", "")).strip().replace(".", ",")
+    return f"{str(dados.get('curva_disjuntor', '')).strip()}{corrente}A" + (f" {interrupcao}kA" if interrupcao else "")
+
+
+def linhas_do_quadro(dados):
+    """Textos embaixo da entrada do quadro, só os preenchidos."""
+    def valor(chave):
+        return str(dados.get(chave, "")).strip()
+
+    linhas = [(f"Material: {valor('material_quadro')}", "material_quadro"),
+              (f"Potência instalada: {valor('potencia_instalada').replace('.', ',')} kW", "potencia_instalada"),
+              (f"Demanda: {valor('potencia_demanda').replace('.', ',')} kW", "potencia_demanda"),
+              (f"Curto-circuito no ponto: {valor('curto_circuito').replace('.', ',')} kA", "curto_circuito"),
+              (valor("descricao"), "descricao")]
+    return [texto for texto, chave in linhas if valor(chave)]
+
+
 def textos(circuito):
     """Textos de um circuito lido de ``planilhas.ler_circuitos_completos``.
 
@@ -242,7 +296,10 @@ def textos_grupo_dr(nome, membros):
 X_IDR = 15.9  # DR geral (IDR) na entrada: depois do DPS (15) e antes do barramento (18)
 LARGURA_IDR = 1.4
 ALTURA_IDR = 1.0
-X_SAIDA_GERAL = 13.0  # segundo terminal do disjuntor geral
+X_ENTRADA_GERAL = 10.0  # primeiro terminal do disjuntor geral
+X_SAIDA_GERAL = 13.0  # segundo terminal
+ALTURA_POLO_GERAL = 0.8  # traços dos polos do disjuntor geral
+PASSO_POLO_GERAL = 0.45
 X_BARRAMENTO = 18.0
 
 
@@ -283,6 +340,7 @@ def condutores_do_circuito(circuito):
 
 MAXIMO_CARGAS_LISTADAS = 8
 Y_SAIDA_TRANSFERENCIA = -2.0  # altura da saída do QTA, em alturas de texto
+ALTURA_DADOS_QUADRO = 0.7  # textos embaixo da entrada: não chegam ao barramento
 Y_ENTRADA_QUADRO = 2.5  # entrada do diagrama do quadro (linha do disjuntor geral), em alturas de texto
 
 
@@ -398,13 +456,13 @@ LEGENDA = (
     ("dr_grupo", "DR de um grupo de circuitos, com o sub-barramento"),
     ("idr", "Interruptor DR geral do quadro (IDR)"),
     ("dps", "Dispositivo de proteção contra surtos (DPS), ligado à terra"),
-    ("medidor", "Medidor de energia (kWh)"),
     ("barramento", "Barramento de fases do quadro, de onde saem os circuitos"),
     ("barras", "Barras de neutro (N) e de terra (PE) do quadro"),
     ("fase", "Condutor fase: traço simples"),
     ("neutro", "Condutor neutro: traço em L invertido"),
     ("terra", "Condutor de proteção (PE): traço em T"),
     ("circuito", "Circuito terminal: a seta vai para a carga"),
+    ("reserva", "Circuito de reserva: espaço no quadro, sem carga"),
     ("gerador", "Grupo motor-gerador (GMG)"),
     ("contator", "Contato do contator (K1 rede, K2 gerador)"),
     ("intertravamento", "Intertravamento entre K1 e K2 (tracejado)"),
@@ -434,11 +492,11 @@ def itens_usados(quadros, gerador=False):
     """Chaves de ``LEGENDA`` usadas nos diagramas, na ordem da legenda.
 
     Args:
-        quadros: [(dados do quadro, circuitos completos, tem medição)] de cada diagrama desenhado.
+        quadros: [(dados do quadro, circuitos completos)] de cada diagrama desenhado.
         gerador: há o diagrama da transferência rede/gerador.
     """
     usados = set()
-    for dados, circuitos, medicao in quadros:
+    for dados, circuitos in quadros:
         usados.update(("barramento", "fase"))
         try:
             fases_geral = int(float(str(dados.get("numero_fases", "") or 3).replace(",", ".")))
@@ -453,9 +511,10 @@ def itens_usados(quadros, gerador=False):
             usados.add("idr")
         if regras_quadro.verdadeiro(dados.get("DPS", "")):
             usados.add("dps")
-        if medicao:
-            usados.add("medidor")
         for circuito in circuitos:
+            if regras_quadro.eh_reserva(circuito):
+                usados.update((f"disjuntor_{condutores_do_circuito(circuito)[0]}", "reserva"))
+                continue
             fases, neutro, terra = condutores_do_circuito(circuito)
             usados.update((f"disjuntor_{fases}", "circuito"))
             usados.update(chave for chave, sim in (("neutro", neutro), ("terra", terra)) if sim)
@@ -508,11 +567,6 @@ def simbolo_da_legenda(chave, h):
                                (0, -4, 0, -4.5), (-0.5, -4.5, 0.5, -4.5), (-0.25, -4.75, 0.25, -4.75),
                                (-0.125, -5, 0.125, -5)):
             linhas.append((cx + x1 * s * h, y1 * s * h, cx + x2 * s * h, y2 * s * h))
-    elif chave == "medidor":
-        raio = 0.5 * h
-        linhas.append((0.0, 0.0, 2.2 * h, 0.0))
-        circulos.append((1.1 * h, 0.0, raio))
-        rotulos.append((0.8 * h, 0.12 * h, "kWh", pequeno * 0.8))
     elif chave == "barramento":
         linhas += [(0.4 * h, 0.6 * h, 0.4 * h, -0.6 * h), (0.4 * h, 0.4 * h, 2.2 * h, 0.4 * h),
                    (0.4 * h, -0.4 * h, 2.2 * h, -0.4 * h)]
@@ -526,6 +580,9 @@ def simbolo_da_legenda(chave, h):
     elif chave == "circuito":
         s = TAMANHO_SETA * h
         linhas += [(0.0, 0.0, 2.2 * h, 0.0), (2.2 * h, 0.0, 2.2 * h - s, 0.6 * s), (2.2 * h, 0.0, 2.2 * h - s, -0.6 * s)]
+    elif chave == "reserva":  # saída livre: sem condutores nem seta
+        linhas.append((0.0, 0.0, 1.0 * h, 0.0))
+        rotulos.append((1.2 * h, -0.15 * h, "Reserva", pequeno))
     elif chave == "gerador":
         raio = 0.5 * h
         circulos.append((raio, 0.0, raio))
