@@ -82,6 +82,28 @@ def _faixa(volts):
     return next(faixa for faixa in CORES_DA_TENSAO if volts < faixa[0])
 
 
+# Tomadas de parede: (abaixo de [mm do piso], símbolo). Os limites ficam no meio das alturas usuais (0,30, 1,30 e 2,00 m).
+TOMADAS_POR_ALTURA = ((800.0, "tomada_baixa"), (1650.0, "tomada_media"), (float("inf"), "tomada_alta"))
+TOMADAS_DE_PAREDE = tuple(simbolo for _, simbolo in TOMADAS_POR_ALTURA)
+
+
+def tomada_pela_altura(simbolo, altura_mm):
+    """Tomada baixa, média ou alta pela altura de montagem; os outros símbolos (e a tomada de piso) não mudam."""
+    if simbolo not in TOMADAS_DE_PAREDE:
+        return simbolo
+    return next(tomada for limite, tomada in TOMADAS_POR_ALTURA if altura_mm < limite)
+
+
+def dica_da_tomada(simbolo, alturas_mm):
+    """Texto da legenda com as alturas em que a tomada de parede está na planta; nos outros, a dica do catálogo."""
+    alturas = sorted({round(a / 10.0) for a in alturas_mm})  # cm
+    if simbolo not in TOMADAS_DE_PAREDE or not alturas:
+        return CATALOGO[simbolo]["dica"]
+    textos = [f"{a / 100:.2f}".replace(".", ",") for a in alturas]
+    faixa = f"{textos[0]} a {textos[-1]}" if len(textos) > 2 else " e ".join(textos)
+    return f"Tomada a {faixa} m do piso"
+
+
 def itens_de_legenda_tensao(tensoes, tamanho):
     """Linhas da legenda com a cor de cada tensão usada: (chave, primitivas, texto)."""
     return [(f"tensao_{v}", [("circulo", 0.0, 0.0, tamanho * 0.3), ("circulo", 0.0, 0.0, tamanho * 0.15)],

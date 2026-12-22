@@ -447,21 +447,26 @@ def ajustar_cota(doc, obj, pavimento=None):
 
 
 def ajustar_cotas(doc):
-    """Ajusta o Z de todos os símbolos do documento (veja ``ajustar_cota``). Devolve quantos."""
+    """Ajusta o Z de todos os símbolos do documento (veja ``ajustar_cota``) e troca as tomadas de projetos
+    antigos por baixa, média ou alta pela altura delas. Devolve (símbolos ajustados, tomadas trocadas)."""
+    from freecad.Circuits.objects.ponto import classificar_pela_altura
     simbolos = [
         obj for obj in doc.Objects
         if chave_do_objeto(obj) not in (None, "eletrodutos") and not _linha_marcada(obj)
     ]
+    trocadas = 0
     doc.openTransaction("Ajustar cotas dos símbolos")
     try:
         for obj in simbolos:
             ajustar_cota(doc, obj)
+            if getattr(getattr(obj, "Proxy", None), "Type", "") == "Ponto":
+                trocadas += bool(classificar_pela_altura(obj))
         doc.commitTransaction()
     except Exception:
         doc.abortTransaction()
         raise
     doc.recompute()
-    return len(simbolos)
+    return len(simbolos), trocadas
 
 
 def _marcar(obj, nome):

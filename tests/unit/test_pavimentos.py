@@ -406,7 +406,7 @@ class TestServico(unittest.TestCase):
             self.servico.arquivar(self.doc, obj, primeiro)
             obj.Placement.Base.z = 0.0  # como estavam antes
         self.adicionar(Objeto("Linha"))
-        self.assertEqual(self.servico.ajustar_cotas(self.doc), 2)
+        self.assertEqual(self.servico.ajustar_cotas(self.doc), (2, 0))
         self.assertEqual((a.Placement.Base.z, b.Placement.Base.z), (3000.0, 3000.0))
 
     def test_modelo_3d_vai_para_a_subpasta_3d_da_pasta_do_elemento(self):

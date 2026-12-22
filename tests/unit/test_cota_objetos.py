@@ -74,6 +74,41 @@ class TestAcompanharCota(unittest.TestCase):
             pintar(pintado)
             self.assertEqual(pintado.ViewObject.LineColor, antigo.ViewObject.LineColor)
 
+    def test_altura_e_tomada_ficam_de_acordo(self):
+        proxy = self.ponto.PontoEletrico.__new__(self.ponto.PontoEletrico)
+
+        class Falso:  # como o FreeCAD: avisa o Proxy antes e depois de cada mudança
+            State = ()
+
+            def __setattr__(self, nome, valor):
+                proxy.onBeforeChange(self, nome)
+                object.__setattr__(self, nome, valor)
+                proxy.onChanged(self, nome)
+
+        def tomada(**props):
+            obj = Falso()
+            dados = dict(Simbolo="tomada_baixa", Altura3D=300.0, Label="Tomada baixa002", Descricao="Tomada baixa")
+            for nome, valor in {**dados, **props}.items():
+                object.__setattr__(obj, nome, valor)
+            return obj
+
+        obj = tomada()
+        obj.Altura3D = 1100.0
+        self.assertEqual((obj.Simbolo, obj.Label, obj.Descricao), ("tomada_media", "Tomada média", "Tomada média"))
+        self.assertEqual(obj.Altura3D, 1100.0)
+        obj.Simbolo = "tomada_alta"  # escolhida à mão: vai para a altura usual
+        self.assertEqual(obj.Altura3D, 2000.0)
+        obj.Simbolo = "tomada_piso"
+        self.assertEqual(obj.Altura3D, 0.0)
+        obj.Altura3D = 50.0  # a de piso não muda de tipo
+        self.assertEqual(obj.Simbolo, "tomada_piso")
+        meu = tomada(Label="Geladeira", Descricao="Geladeira")
+        meu.Altura3D = 2200.0
+        self.assertEqual((meu.Simbolo, meu.Label, meu.Descricao), ("tomada_alta", "Geladeira", "Geladeira"))
+        antigo = tomada(State=("Restore",))
+        antigo.Altura3D = 2000.0
+        self.assertEqual(antigo.Simbolo, "tomada_baixa")  # abrir o arquivo não muda nada
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -116,6 +116,23 @@ class TestCorDaTensao(unittest.TestCase):
         usadas |= {simbolos.cor_da_tensao(v) for v in (127, 220, 380)}
         self.assertEqual(len(usadas), 6)
 
+    def test_tomada_pela_altura(self):
+        for altura, tomada in ((0, "baixa"), (300, "baixa"), (799, "baixa"), (800, "media"), (1100, "media"),
+                               (1300, "media"), (1650, "alta"), (2000, "alta"), (2400, "alta")):
+            for simbolo in simbolos.TOMADAS_DE_PAREDE:
+                self.assertEqual(simbolos.tomada_pela_altura(simbolo, altura), f"tomada_{tomada}", altura)
+        for simbolo in simbolos.TOMADAS_DE_PAREDE:  # a altura do catálogo cai na própria faixa
+            self.assertEqual(simbolos.tomada_pela_altura(simbolo, simbolos.CATALOGO[simbolo]["altura_mm"]), simbolo)
+        self.assertEqual(simbolos.tomada_pela_altura("tomada_piso", 2000), "tomada_piso")
+        self.assertEqual(simbolos.tomada_pela_altura("chuveiro", 300), "chuveiro")
+
+    def test_dica_com_as_alturas_da_planta(self):
+        dica = simbolos.dica_da_tomada
+        self.assertEqual(dica("tomada_baixa", [300.0]), simbolos.CATALOGO["tomada_baixa"]["dica"])
+        self.assertEqual(dica("tomada_media", [1300.0, 1100.0, 1100.0]), "Tomada a 1,10 e 1,30 m do piso")
+        self.assertEqual(dica("tomada_baixa", [300.0, 400.0, 600.0]), "Tomada a 0,30 a 0,60 m do piso")
+        self.assertEqual(dica("chuveiro", [2100.0]), simbolos.CATALOGO["chuveiro"]["dica"])
+
     def test_cores_diferentes(self):
         cores = [simbolos.cor_da_tensao(v) for v in (127, 220, 380, None)]
         self.assertEqual(len(set(cores)), 4)

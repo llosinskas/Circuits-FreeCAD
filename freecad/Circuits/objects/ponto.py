@@ -105,6 +105,47 @@ def acompanhar_tensao(obj, prop):
         pintar_pela_tensao(obj)
 
 
+def _trocar_nomes(obj, antigo):
+    """Leva o rótulo e a descrição para os do símbolo novo, se ainda são os do antigo (não os do usuário)."""
+    antes, depois = simbolos.CATALOGO[antigo], simbolos.CATALOGO[obj.Simbolo]
+    if obj.Label.rstrip("0123456789") == antes["legenda"]:
+        obj.Label = depois["legenda"]
+    if getattr(obj, "Descricao", None) == antes["descricao"]:
+        obj.Descricao = depois["descricao"]
+
+
+def classificar_pela_altura(obj):
+    """Troca o símbolo da tomada de parede por baixa, média ou alta conforme ``Altura3D``. Devolve se mudou."""
+    antigo = str(getattr(obj, "Simbolo", ""))
+    if not hasattr(obj, "Altura3D"):
+        return False
+    novo = simbolos.tomada_pela_altura(antigo, _mm(obj.Altura3D))
+    if novo == antigo:
+        return False
+    obj.Simbolo = novo
+    return True
+
+
+def acompanhar_altura(obj, prop, anterior=None):
+    """Mantém a tomada e a altura de acordo: a altura escolhe baixa, média ou alta, e a tomada
+    escolhida à mão em ``Simbolo`` vai para a altura usual dela, se estava em outra faixa.
+
+    Args:
+        anterior: símbolo de antes da mudança de ``Simbolo``.
+    """
+    if "Restore" in getattr(obj, "State", ()):
+        return
+    if prop == "Altura3D":
+        classificar_pela_altura(obj)
+    elif prop == "Simbolo" and anterior in simbolos.CATALOGO and anterior != obj.Simbolo:
+        tomada = simbolos.CATALOGO[obj.Simbolo]["categoria"] == simbolos.TOMADA
+        if tomada and hasattr(obj, "Altura3D"):
+            fora = simbolos.tomada_pela_altura(obj.Simbolo, _mm(obj.Altura3D)) != obj.Simbolo
+            if fora or "tomada_piso" in (anterior, obj.Simbolo):
+                obj.Altura3D = float(simbolos.CATALOGO[obj.Simbolo]["altura_mm"])
+        _trocar_nomes(obj, anterior)
+
+
 def icone_do_simbolo(simbolo):
     from freecad.Circuits import ICON_PATH
     return os.path.join(ICON_PATH, "simbologia", f"{simbolo}.svg")
@@ -209,7 +250,7 @@ class PontoEletrico:
 
         # --- Geração 3D ---
         largura, profundidade, altura = dados["caixa_mm"]
-        if nova("App::PropertyDistance", "Altura3D", "Caixa 3D", "Altura de montagem em relação ao piso"):
+        if nova("App::PropertyDistance", "Altura3D", "Caixa 3D", "Altura de montagem em relação ao piso; na tomada, escolhe baixa, média ou alta"):
             obj.Altura3D = float(dados["altura_mm"])
         if nova("App::PropertyDistance", "CaixaLargura", "Caixa 3D", "Largura da caixa (eixo X)"):
             obj.CaixaLargura = largura
@@ -223,11 +264,16 @@ class PontoEletrico:
             obj.setEditorMode("CotaPiso", 1)  # só leitura no painel
         self._criando = False
 
+    def onBeforeChange(self, obj, prop):
+        if prop == "Simbolo":
+            self._simbolo_anterior = str(getattr(obj, "Simbolo", ""))
+
     def onChanged(self, obj, prop):
-        """Mantém o símbolo 2D na cota do piso do pavimento e na cor da tensão."""
+        """Mantém o símbolo 2D na cota do piso do pavimento, na cor da tensão e na faixa da altura."""
         acompanhar_cota(obj, prop)
         if not getattr(self, "_criando", False):
             acompanhar_tensao(obj, prop)
+            acompanhar_altura(obj, prop, getattr(self, "_simbolo_anterior", None))
 
     def execute(self, obj):
         """Gera o símbolo 2D, no plano do próprio objeto."""
@@ -263,7 +309,8 @@ class ViewProviderPontoEletrico:
         self.Object = vobj.Object
 
     def updateData(self, fp, prop):
-        pass
+        if prop == "Simbolo" and hasattr(fp.ViewObject, "signalChangeIcon"):
+            fp.ViewObject.signalChangeIcon()  # a tomada muda de baixa para alta: o ícone da árvore acompanha
 
     def onChanged(self, vp, prop):
         pass

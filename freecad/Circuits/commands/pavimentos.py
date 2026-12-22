@@ -73,8 +73,11 @@ class AjustarCotas:
     def Activated(self):
         doc = documento_ou_aviso()
         if doc:
-            ajustados = servico.ajustar_cotas(doc)
-            concluido("Ajustar cotas", f"{ajustados} símbolo(s) na cota do piso do pavimento.")
+            ajustados, trocadas = servico.ajustar_cotas(doc)
+            texto = f"{ajustados} símbolo(s) na cota do piso do pavimento."
+            if trocadas:
+                texto += f" {trocadas} tomada(s) trocada(s) por baixa, média ou alta pela altura."
+            concluido("Ajustar cotas", texto)
 
     def IsActive(self):
         return True
@@ -83,7 +86,7 @@ class AjustarCotas:
         return recursos(
             "ajustar_cotas.svg",
             "Ajustar cotas",
-            "Põe cada símbolo 2D no Z do piso do seu pavimento; a altura de montagem fica só no 3D",
+            "Põe cada símbolo 2D no Z do piso do seu pavimento; a altura de montagem fica só no 3D e define se a tomada é baixa, média ou alta",
         )
 
 

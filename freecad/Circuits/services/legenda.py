@@ -51,18 +51,22 @@ def _cor_na_planta(obj):
 
 
 def _cores_do_simbolo(doc, chave):
-    """[(cor, sufixo do texto)] do símbolo na planta: uma linha da legenda por cor, da menor à maior tensão.
+    """[(cor, sufixo do texto, alturas [mm])] do símbolo na planta: uma linha da legenda por cor, da menor à maior tensão.
 
     O sufixo diz as tensões de cada cor e só aparece quando o símbolo está em mais de uma cor.
     """
-    tensoes = {}
+    tensoes, alturas = {}, {}
     for obj in doc.Objects:
         if getattr(getattr(obj, "Proxy", None), "Type", "") == "Ponto" and obj.Simbolo == chave:
-            tensoes.setdefault(_cor_na_planta(obj), set()).add(_volts(obj) or 0)
+            cor = _cor_na_planta(obj)
+            tensoes.setdefault(cor, set()).add(_volts(obj) or 0)
+            altura = getattr(obj, "Altura3D", None)
+            alturas.setdefault(cor, []).extend([] if altura is None else [float(getattr(altura, "Value", altura))])
     cores = sorted(tensoes.items(), key=lambda par: (min(par[1]), str(par[0])))
     if len(cores) == 1:
-        return [(cores[0][0], "")]
-    return [(cor, f" ({' e '.join(str(v) for v in sorted(volts))} V)" if min(volts) else "") for cor, volts in cores]
+        return [(cores[0][0], "", alturas[cores[0][0]])]
+    return [(cor, f" ({' e '.join(str(v) for v in sorted(volts))} V)" if min(volts) else "", alturas[cor])
+            for cor, volts in cores]
 
 
 def _cor_do_primeiro(objetos):
@@ -82,8 +86,9 @@ def itens_da_legenda(doc, tamanho=TAMANHO_PADRAO):
     itens = []
     for chave in simbolos_usados(doc):
         dados = simbolos.CATALOGO[chave]
-        for cor, sufixo in _cores_do_simbolo(doc, chave):
-            itens.append((chave, simbolos.geometria(chave, tamanho), f"{dados['legenda']} - {dados['dica']}{sufixo}", cor))
+        for cor, sufixo, alturas in _cores_do_simbolo(doc, chave):
+            texto = f"{dados['legenda']} - {simbolos.dica_da_tomada(chave, alturas)}{sufixo}"
+            itens.append((chave, simbolos.geometria(chave, tamanho), texto, cor))
     for tipo in interruptores_usados(doc):
         legenda, dica = simbolos.INTERRUPTORES[tipo]
         chave = "interruptor_" + {"Simples": "simples", "Paralelo": "paralelo"}.get(tipo, "intermediario")
