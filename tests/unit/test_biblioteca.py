@@ -101,6 +101,24 @@ class TestBiblioteca(unittest.TestCase):
                 self.assertEqual(b.chave_do_exemplo(b.caminho_do_exemplo(chave)), chave)
         self.assertIsNone(b.chave_do_exemplo("/caminho/Tomada.FCStd"))
 
+    def test_corpo_que_falta_pelo_nome_do_arquivo(self):
+        def teclas(nome):
+            return sum(p[0] == "caixa" for p in b.corpo_que_falta(nome)["primitivas"])
+        self.assertEqual(teclas("Interruptor_3botoes.FCStd") - teclas("Interruptor_1botoes.FCStd"), 2)
+        dois = b.corpo_que_falta("Tomada_Alta_2modulo_110v_com_simbologia.FCStd")
+        um = b.corpo_que_falta("Tomada_Alta_1modulo_110v_com_simbologia.FCStd")
+        self.assertGreater(len(dois["primitivas"]), len(um["primitivas"]))
+        self.assertEqual(b.corpo_que_falta("Caixa_de_passagem_iluminacao_Spot_Laje.FCStd")["apoio"], "teto")
+        self.assertEqual(b.corpo_que_falta("Caixa_Distribuicao_Embutir.FCStd")["apoio"], "parede")
+        self.assertIsNone(b.corpo_que_falta("Lampada.FCStd"))
+
+    def test_ponto_do_corpo_na_ponta_da_linha_do_simbolo(self):
+        simbolo = (672, 215, 2240, 759, 365, 2240)
+        self.assertEqual(b.ponto_do_corpo("parede", (0, 0, 2250), [simbolo]), (715.5, 365, 2250))
+        self.assertEqual(b.ponto_do_corpo("teto", (-206, 283, 3000), [(686, 661, 2868, 835, 810, 2966)]),
+                         (760.5, 735.5, 2966))
+        self.assertEqual(b.ponto_do_corpo("teto", (-206, 283, 3000), []), (-206, 283, 3000))
+
     def test_dimensoes_e_filtro_por_origem_e_recentes(self):
         self.assertEqual(b.dimensoes_do_exemplo("quadro_embutir_24"), (360.0, 100.0, 420.0))
         self.assertEqual(b.dimensoes_do_exemplo("motor_3cv"), (360.0, 250.0, 280.0))

@@ -401,6 +401,14 @@ class CircuitsWorkbench(gui.Workbench):
         except Exception as erro:
             app.Console.PrintWarning(f"Circuits: atualização das prumadas desligada: {erro}\n")
 
+        # Quadro paramétrico: símbolo, planilha, 3D e detalhe do quadro andam juntos.
+        try:
+            from .UI import observador_quadros
+
+            observador_quadros.instalar()
+        except Exception as erro:
+            app.Console.PrintWarning(f"Circuits: quadros paramétricos desligados: {erro}\n")
+
         # Carimbo paramétrico: as folhas acompanham os parâmetros do projeto e as propriedades Carimbo….
         try:
             from .UI import observador_carimbo

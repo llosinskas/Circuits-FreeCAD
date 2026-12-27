@@ -139,7 +139,7 @@ class Janela(QtWidgets.QWidget):
             self.desenhista.carregar_atlas(imagem)
             self._textos_do_atlas = usados
         antigo = self.desenhista.cena["centro"] if self.desenhista.cena else None
-        cena = regras.montar(list(self.leitor.pecas.values()),
+        cena = regras.montar(self.leitor.todas(),
                              regras.retangulos_dos_textos(textos, self._medidas, PIXELS_FONTE))
         self.desenhista.carregar(cena, len(self.leitor.nomes) - 1)
         if antigo is not None:  # o centro dos blocos mudou: a câmera continua olhando para o mesmo lugar
@@ -165,11 +165,10 @@ class Janela(QtWidgets.QWidget):
 
     def resumo(self):
         cena = self.desenhista.cena
-        fora = f" {self.leitor.fora} objeto(s) de link ou malha não aparecem aqui." if self.leitor.fora else ""
         falhas = f" {len(self.leitor.falhas)} objeto(s) não puderam ser lidos." if self.leitor.falhas else ""
         return (f"{len(self.leitor.pecas) + len(self.leitor.textos)} objetos, {len(cena['indices']) // 3} triângulos e "
                 f"{len(cena['linhas'])} linhas em {self.desenhista.adaptador.info['device']} "
-                f"({self.desenhista.adaptador.info['backend_type']}).{fora}{falhas}")
+                f"({self.desenhista.adaptador.info['backend_type']}).{falhas}")
 
     def mostrar(self, vista):
         if vista:

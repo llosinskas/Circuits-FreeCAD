@@ -5,7 +5,7 @@ from pivy import coin
 
 from freecad.Circuits.core import cena_gpu as regras
 
-PROPRIEDADES = {"Shape", "Placement", "Visibility", "Text", "Group"}  # do objeto
+PROPRIEDADES = {"Shape", "Placement", "Visibility", "Text", "Group", "LinkedObject", "LinkPlacement", "Mesh"}  # do objeto
 APARENCIA = ("ShapeColor", "LineColor", "Transparency", "DiffuseColor", "LineWidth", "DrawStyle", "DisplayMode",
              "FontSize", "FontName", "LineSpacing", "TextColor", "Justification", "Visibility")  # da vista
 
@@ -60,6 +60,10 @@ def aparencia(obj):
     return tuple(str(getattr(obj.ViewObject, nome, None)) for nome in APARENCIA)
 
 
+MAXIMO_NO_LINK = 2000  # objetos dentro de um link, contra ligações em círculo
+TOLERANCIA_MM = 0.5
+
+
 def _grupo(obj):
     """O que, num grupo ou nível, vale para tudo o que está dentro."""
     return str(getattr(obj, "Placement", "")), bool(getattr(obj.ViewObject, "Visibility", True))
@@ -73,10 +77,109 @@ def eh_forma(obj):
     return hasattr(obj, "Shape") and not hasattr(obj, "Group") and not obj.isDerivedFrom("App::Link")
 
 
-def peca(obj, ident):
-    """As malhas e as linhas de um objeto com forma, na posição global; None se não há o que desenhar."""
+def pecas_do_link(link, ident):
+    """As peças do componente da biblioteca: os sólidos do objeto ligado, na posição do link."""
+    base = App.Placement()
+    grupo = link.getParentGeoFeatureGroup()
+    if grupo is not None:
+        base = _posicao_global(grupo)
+    saida, vistos = [], 0
+
+    def descer(obj, matriz):
+        nonlocal vistos
+        vistos += 1
+        if vistos > MAXIMO_NO_LINK:
+            return
+        if obj.isDerivedFrom("App::Link"):
+            alvo, matriz = obj.getLinkedObject(True, matriz, True)
+            if alvo is None or alvo == obj:
+                return
+            if hasattr(alvo, "Group"):
+                filhos(alvo, matriz)  # a matriz já tem a posição do alvo
+            else:
+                somar(alvo, matriz)
+        elif hasattr(obj, "Group"):
+            if obj.isDerivedFrom("App::GeoFeature"):
+                matriz = matriz * obj.Placement.toMatrix()
+            filhos(obj, matriz)
+        else:
+            if hasattr(obj, "Placement"):
+                matriz = matriz * obj.Placement.toMatrix()
+            somar(obj, matriz)
+
+    def filhos(obj, matriz):
+        ponta = getattr(obj, "Tip", None)  # num Body só a última operação aparece
+        for filho in [ponta] if ponta is not None else obj.Group:
+            if filho is ponta or getattr(filho, "Visibility", True):
+                descer(filho, matriz)
+
+    def somar(obj, matriz):
+        if hasattr(obj, "Shape") and getattr(obj, "ViewObject", None) is not None:
+            lida = peca(obj, ident, np.array(matriz.A, float).reshape(4, 4))
+            if lida is not None:
+                saida.append(lida)
+
+    descer(link, base.toMatrix())
+    return saida
+
+
+def peca_da_malha(obj, ident):
+    """Um ``Mesh::Feature``, com uma cor só e as faces planas."""
+    pontos, faces = obj.Mesh.Topology
+    if not faces:
+        return None
+    m = _matriz(_posicao_global(obj)) @ np.linalg.inv(_matriz(obj.Mesh.Placement))
+    cantos = np.array([(p.x, p.y, p.z) for p in pontos], float)[np.array(faces).ravel()] @ m[:3, :3].T + m[:3, 3]
+    lados = cantos.reshape(-1, 3, 3)
+    normais = np.repeat(np.cross(lados[:, 1] - lados[:, 0], lados[:, 2] - lados[:, 0]), 3, axis=0)
+    vista = obj.ViewObject
+    return {"ident": ident, "pontos": cantos.astype("f4"), "normais": normais.astype("f4"),
+            "triangulos": np.arange(len(cantos)).reshape(-1, 3), "segmentos": np.zeros((0, 2), "i4"),
+            "cores": [(*tuple(vista.ShapeColor)[:3], 1.0 - float(vista.Transparency) / 100.0)], "partes": [],
+            "cor_linha": (0, 0, 0), "largura": 1.0}
+
+
+def _tesselar(obj):
+    """(pontos, normais, triângulos, segmentos, triângulos por face) de um objeto que a vista ainda não desenhou."""
+    pontos, normais, tri, seg, partes = [], [], [], [], []
+    forma = obj.Shape.copy()
+    forma.Placement = App.Placement()
+    for face in forma.Faces:
+        cantos, faces = face.tessellate(TOLERANCIA_MM)
+        inicio = len(pontos)
+        pontos += [tuple(p) for p in cantos]
+        for p in cantos:
+            try:
+                normais.append(tuple(face.normalAt(*face.Surface.parameter(p))))
+            except Exception:
+                normais.append((0.0, 0.0, 0.0))
+        tri += [tuple(inicio + i for i in f) for f in faces]
+        partes.append(len(faces))
+    for aresta in forma.Edges:
+        try:
+            linha = aresta.discretize(Deflection=TOLERANCIA_MM)
+        except Exception:
+            continue
+        inicio = len(pontos)
+        pontos += [tuple(p) for p in linha]
+        normais += [(0.0, 0.0, 0.0)] * len(linha)
+        seg += [(inicio + i, inicio + i + 1) for i in range(len(linha) - 1)]
+    return (np.array(pontos, "f4").reshape(-1, 3), np.array(normais, "f4").reshape(-1, 3),
+            np.array(tri, "i4").reshape(-1, 3), np.array(seg, "i4").reshape(-1, 2), partes)
+
+
+def peca(obj, ident, matriz=None):
+    """As malhas e as linhas de um objeto com forma; None se não há o que desenhar.
+
+    Args:
+        matriz: posição a usar (4 x 4); sem ela, a posição global do objeto.
+    """
     raiz = obj.ViewObject.RootNode
     pontos = _campo(_no(raiz, "SoCoordinate3"), "point", "f4", 3)
+    pronta = None
+    if not len(pontos) and matriz is not None and not obj.Shape.isNull():
+        pronta = _tesselar(obj)  # objeto escondido no arquivo da biblioteca: a vista dele não foi calculada
+        pontos = pronta[0]
     if not len(pontos):
         return None
     vista = obj.ViewObject
@@ -84,18 +187,20 @@ def peca(obj, ident):
     faces, arestas = _no(raiz, "SoBrepFaceSet"), _no(raiz, "SoBrepEdgeSet")
     tri = regras.triangulos(_campo(faces, "coordIndex", "i4"))
     seg = regras.segmentos(_campo(arestas, "coordIndex", "i4"))
+    if pronta:
+        tri, seg = pronta[2], pronta[3]
     if modo == "Wireframe":
         tri = tri[:0]
     elif modo == "Shaded" and len(tri):
         seg = seg[:0]
-    normais = _campo(_no(raiz, "SoNormal"), "vector", "f4", 3)
+    normais = pronta[1] if pronta else _campo(_no(raiz, "SoNormal"), "vector", "f4", 3)
     todas = np.zeros_like(pontos)
     n = min(len(normais), len(pontos))
     todas[:n] = normais[:n]
-    m = _matriz(_posicao_global(obj))
+    m = _matriz(_posicao_global(obj)) if matriz is None else matriz
     alfa = 1.0 - float(getattr(vista, "Transparency", 0)) / 100.0
     cor = (*tuple(getattr(vista, "ShapeColor", (0.8, 0.8, 0.8)))[:3], alfa)
-    cores, partes = [cor], _campo(faces, "partIndex", "i4").tolist() if len(tri) else []
+    cores, partes = [cor], (pronta[4] if pronta else _campo(faces, "partIndex", "i4").tolist()) if len(tri) else []
     if len(partes) > 1:
         por_face = [tuple(c) for c in getattr(vista, "DiffuseColor", ())]
         if len(por_face) == len(partes):
@@ -125,7 +230,7 @@ class Leitor:
         self.numeros, self.nomes = {}, [None]  # nome -> número; número -> nome (0 = nada)
         self.pecas, self.textos, self.aparencias = {}, {}, {}
         self.grupos = {}
-        self.falhas, self.fora = [], 0  # fora: visíveis que o protótipo não desenha (links, imagens...)
+        self.falhas = []
 
     def numero(self, nome):
         if nome not in self.numeros:
@@ -136,7 +241,7 @@ class Leitor:
     def ler(self, nomes=None):
         """Lê o documento inteiro, ou só os objetos dados."""
         if nomes is None:
-            self.pecas, self.textos, self.aparencias, self.falhas, self.fora = {}, {}, {}, [], 0
+            self.pecas, self.textos, self.aparencias, self.falhas = {}, {}, {}, []
             objetos = self.doc.Objects
             self.grupos = {o.Name: _grupo(o) for o in objetos if hasattr(o, "Group") and o.ViewObject is not None}
         else:
@@ -147,7 +252,7 @@ class Leitor:
             objetos = [o for o in map(self.doc.getObject, nomes) if o is not None]
         for obj in objetos:
             try:
-                if eh_texto(obj) or eh_forma(obj):
+                if eh_texto(obj) or eh_forma(obj) or obj.isDerivedFrom("App::Link") or obj.isDerivedFrom("Mesh::Feature"):
                     self.aparencias[obj.Name] = aparencia(obj)
                 if not visivel(obj):
                     continue
@@ -156,11 +261,21 @@ class Leitor:
                 elif eh_forma(obj):
                     lida = peca(obj, self.numero(obj.Name))
                     if lida is not None:
-                        self.pecas[obj.Name] = lida
-                elif nomes is None and (obj.isDerivedFrom("App::Link") or obj.isDerivedFrom("Mesh::Feature")):
-                    self.fora += 1
+                        self.pecas[obj.Name] = [lida]
+                elif obj.isDerivedFrom("App::Link"):
+                    lidas = pecas_do_link(obj, self.numero(obj.Name))
+                    if lidas:
+                        self.pecas[obj.Name] = lidas
+                elif obj.isDerivedFrom("Mesh::Feature"):
+                    lida = peca_da_malha(obj, self.numero(obj.Name))
+                    if lida is not None:
+                        self.pecas[obj.Name] = [lida]
             except Exception as erro:  # um objeto estranho não derruba a vista
                 self.falhas.append(f"{obj.Label}: {erro}")
+
+    def todas(self):
+        """As peças de todos os objetos, para ``core.cena_gpu.montar``."""
+        return [peca_ for lista in self.pecas.values() for peca_ in lista]
 
     def grupo_mudou(self, nomes):
         """Algum destes é um grupo que mudou de posição ou de visibilidade desde a última leitura."""

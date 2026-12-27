@@ -731,22 +731,28 @@ def detalhar_quadro(doc, folha, config, tipo_barramento=None, na_folha=True):
         and quadro_3d.eh_quadro_com_planilha(doc, simbolo)
     if com_3d:
         quadro_3d.gerar(doc, simbolo)
+    quadro_3d.assinar(simbolo, folha)
     doc.recompute()
     return {"item": item, "folha": pagina, "com_3d": com_3d,
             "avisos": regras.desenho(item["tipo"], item["dados"])["avisos"]}
 
 
+def refazer_quadro(doc, folha):
+    """Refaz o detalhe de um quadro, se já foi desenhado, com os dados atuais. Devolve o nome dele, ou None."""
+    item = item_do_quadro(doc, folha)
+    if item["chave"] not in existentes(doc):
+        return None
+    item["codigo"] = _codigo_do_detalhe(doc, item["chave"])
+    desenhar(doc, [item], apagar=False)
+    return existentes(doc)[item["chave"]].Name
+
+
 def refazer_quadros(doc):
     """Refaz os detalhes de quadro já desenhados, com os dados atuais das planilhas. Devolve quantos."""
-    feitos, antigos = 0, existentes(doc)
+    feitos = 0
     for folha in quadros_com_detalhe(doc):
         try:
-            item = item_do_quadro(doc, folha)
-            if item["chave"] not in antigos:
-                continue
-            item["codigo"] = _codigo_do_detalhe(doc, item["chave"])
-            desenhar(doc, [item], apagar=False)
-            feitos += 1
+            feitos += refazer_quadro(doc, folha) is not None
         except Exception as erro:
             App.Console.PrintWarning(f"Detalhe do quadro {folha.Label} não refeito: {erro}\n")
     return feitos

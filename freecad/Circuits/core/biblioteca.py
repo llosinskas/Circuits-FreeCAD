@@ -254,6 +254,78 @@ def item_do_arquivo(caminho, nome_arquivo, pasta=""):
             "descricao": nome_arquivo, "caminho": caminho, "exemplo": False, "pasta": pasta}
 
 
+# --- corpo 3D dos arquivos sem forma ---------------------------------------------------
+# Vários .FCStd da biblioteca foram salvos com o componente vazio: só o símbolo 2D aparece. A bancada
+# desenha o corpo que falta, em medidas usuais, com a origem no ponto da parede (o ambiente em -y) ou do teto.
+
+PLACA_MM = (75.0, 8.0, 118.0)  # espelho 4x2: largura, espessura, altura
+CAIXA_4X2_MM = (50.0, 50.0, 101.0)
+QUADRO_EMBUTIR_MM = (360.0, 90.0, 420.0)
+
+
+def _tomada(cz):
+    """Tomada 2P+T redonda, com os três furos, centrada na altura ``cz`` do espelho."""
+    y = -PLACA_MM[1]
+    furos = [_cilindro(2.4, 4, z=cz + dz, cx=x, cy=y, eixo=(0.0, -1.0, 0.0)) for x, dz in ((-9.5, 0), (0, -3), (9.5, 0))]
+    return [_cilindro(17, 3, z=cz, cy=y, eixo=(0.0, -1.0, 0.0))] + furos
+
+
+def _teclas(n, cz=0.0, altura=45.0):
+    """``n`` teclas de interruptor lado a lado no espelho."""
+    largura = 48.0 / n
+    return [_caixa(largura - 2, 5, altura, z=cz - altura / 2, cx=-24 + largura * (i + 0.5), cy=-PLACA_MM[1] - 2.5)
+            for i in range(n)]
+
+
+def corpo_que_falta(nome_arquivo):
+    """Corpo 3D de um arquivo da biblioteca salvo sem forma: {'nome', 'primitivas', 'cor', 'apoio'} ou None.
+
+    ``apoio``: "parede" (origem na face da parede) ou "teto" (origem na face de baixo da laje).
+    """
+    texto = _normal(nome_arquivo)
+    achado = re.search(r"(\d+)\s*_?(?:botoes|botao|modulos?)", texto)
+    n = max(1, min(3, int(achado.group(1)))) if achado else 1
+    if "distribuicao" in texto or "quadro" in texto:
+        largura, fundo, altura = QUADRO_EMBUTIR_MM
+        return {"nome": "Quadro de embutir", "apoio": "parede", "cor": (0.88, 0.88, 0.88), "primitivas": [
+            _caixa(largura, fundo, altura, cy=fundo / 2), _caixa(largura + 30, 6, altura + 30, z=-15, cy=-3),
+            _caixa(largura - 40, 8, altura - 40, z=20, cy=-10), _caixa(12, 10, 40, z=altura / 2 - 20, cx=140, cy=-19)]}
+    if "caixa" in texto and "laje" in texto or "spot" in texto:
+        return {"nome": "Caixa de passagem de laje", "apoio": "teto", "cor": (1.0, 0.75, 0.2),
+                "primitivas": [_cilindro(50.5, 80), _cilindro(57, 4, z=-4)]}
+    fundo = [_caixa(*CAIXA_4X2_MM, z=-CAIXA_4X2_MM[2] / 2, cy=CAIXA_4X2_MM[1] / 2),
+             _caixa(*PLACA_MM, z=-PLACA_MM[2] / 2, cy=-PLACA_MM[1] / 2)]
+    if "interruptor" in texto and "tomada" in texto:
+        nome, frente = "Interruptor e tomada", _teclas(1, 24, 32) + _tomada(-22)
+    elif "interruptor" in texto:
+        nome, frente = f"Interruptor de {n} tecla{'s' if n > 1 else ''}", _teclas(n)
+    elif "rede" in texto or "antena" in texto:
+        nome = "Tomada de rede e antena"
+        frente = [_caixa(16, 4, 14, z=8, cy=-PLACA_MM[1] - 2),
+                  _cilindro(5, 8, z=-18, cy=-PLACA_MM[1], eixo=(0.0, -1.0, 0.0))]
+    elif "tomada" in texto:
+        nome = "Tomada" if n == 1 else f"Tomada de {n} módulos"
+        frente = [p for i in range(n) for p in _tomada(36.0 * ((n - 1) / 2 - i))]
+    else:
+        return None
+    return {"nome": nome, "apoio": "parede", "cor": (0.96, 0.96, 0.94), "primitivas": fundo + frente}
+
+
+def ponto_do_corpo(apoio, posicao, caixas):
+    """Onde o corpo entra: na altura do componente vazio e na ponta da linha do símbolo (a parede, no lado +y).
+
+    Args:
+        posicao: (x, y, z) do componente vazio no arquivo.
+        caixas: envolventes (x0, y0, z0, x1, y1, z1) do que aparece junto dele (o símbolo; no teto, o bocal).
+    """
+    if not caixas:
+        return tuple(posicao)
+    x = (min(c[0] for c in caixas) + max(c[3] for c in caixas)) / 2
+    if apoio == "teto":
+        return x, (min(c[1] for c in caixas) + max(c[4] for c in caixas)) / 2, max(c[5] for c in caixas)
+    return x, max(c[4] for c in caixas), posicao[2]
+
+
 # --- miniaturas escuras ------------------------------------------------------------
 
 LUMINOSIDADE_ESCURA = 120  # fundo abaixo disto (0 a 255) é escuro: clareia

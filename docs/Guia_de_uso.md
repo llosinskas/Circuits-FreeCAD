@@ -48,7 +48,7 @@ O [README](../README.md) descreve cada ferramenta em detalhe. Aqui o foco é a o
 
 > **Dica:** salve o projeto (`.FCStd`) logo no começo. Algumas funções, como o link para os componentes da biblioteca, precisam do arquivo salvo.
 
-> **Biblioteca:** **Biblioteca ▾ > Equipamento** mostra à esquerda as pastas da biblioteca, uma por categoria (Tomadas, Interruptores, Iluminação, Quadros e proteção, Caixas, Equipamentos, Outros). Para acrescentar os seus componentes, ponha o `.FCStd` na pasta da categoria (**Abrir pasta**) ou use **Criar modelo**. Projetos antigos que usam componentes como link são religados sozinhos ao abrir, porque os arquivos agora ficam nas pastas das categorias; salve o projeto depois.
+> **Biblioteca:** **Biblioteca ▾ > Equipamento** mostra à esquerda as pastas da biblioteca, uma por categoria (Tomadas, Interruptores, Iluminação, Quadros e proteção, Caixas, Equipamentos, Outros). Para acrescentar os seus componentes, ponha o `.FCStd` na pasta da categoria (**Abrir pasta**) ou use **Criar modelo**. Projetos antigos que usam componentes como link são religados sozinhos ao abrir, porque os arquivos agora ficam nas pastas das categorias; salve o projeto depois. Alguns arquivos da biblioteca (tomadas, interruptores, caixa de distribuição) foram salvos só com o símbolo 2D: a bancada desenha o corpo 3D deles ao inserir e, nos projetos antigos, ao abrir.
 
 ## 2. Criar o projeto e os pavimentos
 
@@ -289,7 +289,8 @@ O IDR aparece na entrada, depois do disjuntor geral e do DPS, com a especificaç
 2. **Dados do quadro ▾ > Quadro de cargas:** monta a planilha *Quadro de cargas* com a carga de cada circuito por fase, o total, o desequilíbrio, os DRs (inclusive os grupos) e os circuitos sem fase. Se faltarem as reservas da NBR 5410, oferece acrescentá-las.
 3. **Dados do quadro ▾ > Componentes:** lista o que vai dentro do quadro (disjuntor geral, DPS, disjuntores, DRs, barramentos e a caixa em módulos DIN) na planilha *Componentes_<quadro>*.
 4. **Modelo 3D ▾ > Quadro 3D:** desenha o quadro em 3D com os componentes montados: a caixa no tamanho comercial (12, 18 ou 24 módulos por fileira), os trilhos DIN, o disjuntor geral, os DPS, o IDR, cada DR seguido dos disjuntores dos circuitos dele, os disjuntores com a alavanca, o barramento de fases (pentes ou espinha de peixe), o neutro (azul) e o terra (verde) embaixo e a porta transparente. Selecione o símbolo do quadro na planta (ou a planilha dele); sem seleção, faz todos os quadros ligados a uma planilha. O **Modelo 3D completo** também desenha os quadros assim. Cada peça tem a especificação e os circuitos nas propriedades e as propriedades IFC (disjuntor e DR como `IfcProtectiveDevice`).
-5. **Folhas ▾ > Detalhe do quadro:** desenha o quadro para a folha e deixa você editar a montagem vendo o resultado na hora:
+5. **Quadro paramétrico:** selecione o símbolo do quadro e mude as propriedades do grupo *Quadro paramétrico* (barramento, disjuntor geral, IDR, DPS, reservas, módulos por fileira, fileiras, medidas da caixa, instalação, porta, IP). A planilha, o 3D, o detalhe e a folha do quadro se refazem sozinhos; mudar a planilha também atualiza o símbolo. Zero é automático. *QuadroResumo* e *QuadroAvisos* mostram o resultado.
+6. **Folhas ▾ > Detalhe do quadro:** desenha o quadro para a folha e deixa você editar a montagem vendo o resultado na hora:
    - Selecione o símbolo do quadro (ou a planilha) e clique no botão.
    - Em **Montagem**, escolha o **barramento**: *Pente* (disjuntores em fileiras, um pente ligando os vizinhos) ou *Espinha de peixe* (barras no meio e disjuntores dos dois lados; os circuitos com DR ficam em fileira, embaixo). Arraste os disjuntores na lista para mudar a ordem, ou clique num deles na prévia e use *Antes*, *Depois*, *Nova fileira aqui* e *Trocar de lado*. *Ordem automática* volta ao começo. Embaixo ficam a caixa, a porta e o grau de proteção; em *Automática*, a bancada calcula as medidas.
    - Em **Apresentação na folha**, escolha a escala, a folha (própria ou junto com os outros detalhes), colorido ou preto e branco e o que sai além da vista frontal: corte, porta, dados do quadro, relação de circuitos com a posição de cada um, lista de componentes e notas.
@@ -408,7 +409,7 @@ Para imprimir, use os botões de exportação do TechDraw com a folha aberta.
 | Roda | Aproxima no ponto do cursor |
 | Clique (Ctrl soma) | Seleciona o objeto também no FreeCAD |
 
-A janela acompanha as mudanças do projeto. **Comparar** gira o modelo nas duas vistas e mostra o tempo de cada quadro: quanto menor, mais leve. Componentes da biblioteca inseridos como link, malhas e cotas ainda não aparecem nela.
+A janela acompanha as mudanças do projeto. **Comparar** gira o modelo nas duas vistas e mostra o tempo de cada quadro: quanto menor, mais leve. Os componentes da biblioteca aparecem também quando são links. Cotas ainda não aparecem nela.
 
 ## 12. Problemas comuns
 

@@ -22,6 +22,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from freecad.Circuits import LIBRARY_PATH as BIBLIOTECA  # noqa: E402  (a pasta Componentes da bancada)
+from freecad.Circuits.services import biblioteca  # noqa: E402
 
 LADO = 384  # px
 
@@ -59,6 +60,10 @@ def gerar(caminho, refazer=False):
         return None
     doc = App.openDocument(caminho)
     try:
+        # componente salvo sem forma: a prévia mostra o corpo que a bancada desenha na inserção (nada é salvo)
+        biblioteca.desenhar_corpo(doc, os.path.basename(caminho), [
+            o for o in doc.Objects if o.TypeId not in NAO_SAO_FORMA and hasattr(o, "Shape")])
+        doc.recompute()
         _esperar(0.3)
         formas = _formas(doc)
         if not formas:

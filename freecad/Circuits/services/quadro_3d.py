@@ -13,6 +13,7 @@ import FreeCAD as App
 import Part
 
 from freecad.Circuits.core import quadro_3d as regras
+from freecad.Circuits.core import quadro_parametrico
 from freecad.Circuits.core.simbolos import CATALOGO, QUADRO
 from freecad.Circuits.services import pavimentos, planilhas
 from freecad.Circuits.services.estilo import nova_peca_3d
@@ -106,11 +107,10 @@ def gerar(doc, simbolo):
     sigla = getattr(simbolo, "Descricao", "") or simbolo.Label
     conjunto.Label = f"Quadro {sigla} 3D"
     _propriedade(conjunto, "App::PropertyString", MARCA, "Quadro", "Símbolo do quadro", simbolo.Name)
-    largura, profundidade, altura = modelo["dimensoes"]
     _propriedade(conjunto, "App::PropertyString", "Resumo", "Quadro", "Caixa e módulos",
-                 f"{modelo['modulos']} módulos, {modelo['fileiras']} fileira(s) de {modelo['por_fileira']} "
-                 f"({modelo['modulos_ocupados']} ocupados, {modelo['reserva']} de reserva); barramento tipo "
-                 f"{modelo['tipo_barramento'].lower()}; {largura:.0f} x {altura:.0f} x {profundidade:.0f} mm")
+                 quadro_parametrico.resumo(modelo))
+    _propriedade(conjunto, "App::PropertyString", "Dimensoes", "Quadro", "Largura x profundidade x altura [mm]",
+                 " x ".join(f"{v:.0f}" for v in modelo["dimensoes"]))
     for i, peca in enumerate(modelo["pecas"]):
         objeto = nova_peca_3d(doc, f"{simbolo.Name}_peca")
         objeto.Label = f"{sigla} - {peca['rotulo']}"
@@ -131,6 +131,13 @@ def gerar(doc, simbolo):
     conjunto.Placement = App.Placement(App.Vector(base.x, base.y, cota), simbolo.Placement.Rotation)
     pavimentos.guardar_3d(doc, simbolo, conjunto)
     return conjunto
+
+
+def assinar(simbolo, folha):
+    """Anota no símbolo com que dados o 3D e o detalhe acabaram de ser feitos, para o quadro paramétrico não os
+    refazer em seguida."""
+    if simbolo is not None and hasattr(simbolo, "QuadroAssinatura"):
+        simbolo.QuadroAssinatura = quadro_parametrico.assinatura(*dados_do_quadro(folha), ler_config(folha))
 
 
 def gerar_todos(doc):

@@ -127,6 +127,8 @@ class TestBibliotecaNoDocumento(unittest.TestCase):
         filho = Objeto(Name="Corpo", Group=[])
         grupo = Objeto(Name="Grupo", Group=[filho])
 
+        self.s.Part.getShape.return_value.isNull.return_value = False  # todos com forma
+
         def mesclar(caminho):
             doc.Objects += [grupo, filho]
         doc.mergeProject = mesclar
@@ -134,6 +136,24 @@ class TestBibliotecaNoDocumento(unittest.TestCase):
         self.assertEqual(parte.Label, "Tomada")
         self.assertEqual(parte.Group, [grupo])  # o filho continua dentro do grupo
         self.assertEqual(self.equipamentos.Group, [parte])
+
+    def test_componente_salvo_sem_forma_ganha_o_corpo_uma_vez(self):
+        doc = Documento("/p.FCStd")
+        parte = doc.addObject("App::Part", "P")
+        parte.componente_biblioteca = "/lib/Interruptor_2botoes.FCStd"
+        vazio, simbolo = doc.addObject("App::Link", "Vazio"), doc.addObject("App::Link", "Simbolo")
+        parte.Group = [vazio, simbolo]
+        vazio.Placement.Base = types.SimpleNamespace(x=0.0, y=0.0, z=1200.0)
+        caixa = types.SimpleNamespace(XMin=0, YMin=278, ZMin=1208, XMax=80, YMax=364, ZMax=1208)
+        formas = {"Vazio": types.SimpleNamespace(isNull=lambda: True),
+                  "Simbolo": types.SimpleNamespace(isNull=lambda: False, BoundBox=caixa)}
+        self.s.Part.getShape = lambda o: formas[o.Name]
+        del vazio.Group, simbolo.Group
+        self.assertEqual(self.s.completar_corpos(doc), ["P"])
+        corpo = parte.Group[-1]
+        self.assertEqual((corpo.TypeId, corpo.Placement.Base), ("Part::Feature", (40.0, 364, 1200.0)))
+        parte.Group.remove(corpo)  # apagado pelo usuário: não volta
+        self.assertEqual(self.s.completar_corpos(doc), [])
 
     def test_link_exige_projeto_salvo(self):
         with self.assertRaisesRegex(RuntimeError, "salve o projeto"):

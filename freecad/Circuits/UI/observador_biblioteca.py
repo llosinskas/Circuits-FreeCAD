@@ -51,6 +51,19 @@ def reparar(nome):
     return religados, faltando
 
 
+def completar(nome):
+    """Corpo 3D dos componentes inseridos antes, cujo arquivo da biblioteca só tem o símbolo."""
+    try:
+        feitos = biblioteca.completar_corpos(App.getDocument(nome))
+    except Exception as erro:
+        App.Console.PrintWarning(f"Circuits: corpo 3D da biblioteca não desenhado: {erro}\n")
+        return []
+    if feitos:
+        App.Console.PrintMessage(f"Circuits: corpo 3D desenhado em {len(feitos)} componente(s) da biblioteca salvos só "
+                                 "com o símbolo. Salve o projeto.\n")
+    return feitos
+
+
 def _restaurando(doc):
     try:
         return any("Restore" in obj.State for obj in doc.Objects)
@@ -82,6 +95,7 @@ class ObservadorBiblioteca:
             return
         self.conferidos.add(nome)
         reparar(nome)
+        completar(nome)
 
     def slotCreatedDocument(self, doc):
         self._agendar(doc)

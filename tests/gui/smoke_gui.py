@@ -600,6 +600,40 @@ def scenario_extras(doc):
                                  module("services.eletrodutos").gerar_descidas(doc)])
     attempt("dialogo_relatorio", lambda: sorted(module("UI.dialogs.report_dialog").ReportDialog().get_opcoes()))
     attempt("dialogo_circuito", lambda: module("UI.insert_circuit").InsertCircuit().close())
+    def corpo_da_biblioteca():
+        """Componente salvo só com o símbolo: ganha o corpo 3D e aparece na cena da Vista GPU."""
+        servico = module("services.biblioteca")
+        caminho = os.path.join(servico.ELECTRIC_LIBRARY_PATH, "Interruptores", "Interruptor_2botoes.FCStd")
+        teste = App.newDocument("BibliotecaTeste")
+        try:
+            parte = servico.inserir(teste, caminho, servico.COPIA)
+            leitor = module("services.cena_gpu").Leitor(teste)
+            leitor.ler()
+            corpos = [o for o, _ in servico._finais(parte) if hasattr(o, "corpo_da_biblioteca")]
+            return [(o.Label, o.Name in leitor.pecas) for o in corpos]
+        finally:
+            App.closeDocument(teste.Name)
+            App.setActiveDocument(doc.Name)
+
+    def quadro_parametrico():
+        """Propriedade do símbolo mudada: a planilha e o quadro 3D acompanham."""
+        servico, quadro_3d = module("services.quadro_parametrico"), module("services.quadro_3d")
+        teste = App.newDocument("QuadroTeste")
+        try:
+            simbolo = module("objects.ponto").create_ponto("quadro_distribuicao")
+            folha = module("services.planilhas").criar_planilha_quadro(teste, {"indentificacao": "QD9", "numero_fases": "3"})
+            module("services.identificacao").vincular_planilha(teste, simbolo, folha, "QD9")
+            quadro_3d.gerar(teste, simbolo)
+            servico.sincronizar(simbolo)
+            simbolo.QuadroLargura, simbolo.QuadroIDR = 900, True
+            servico.atualizar(teste, {simbolo.Name}, set())
+            return [simbolo.QuadroResumo, teste.getObject(f"{simbolo.Name}_3D").Dimensoes, quadro_3d.ler_config(folha)["largura"]]
+        finally:
+            App.closeDocument(teste.Name)
+            App.setActiveDocument(doc.Name)
+
+    attempt("corpo_da_biblioteca", corpo_da_biblioteca)
+    attempt("quadro_parametrico", quadro_parametrico)
     attempt("exemplo_biblioteca", lambda: [o.Label for o in module("services.biblioteca").inserir(
         doc, "exemplo:quadro_embutir_24", pavimento=module("services.pavimentos").garantir_ativo(doc)).Group])
     attempt("seletor_componentes", lambda: module("UI.dialogs").ComponentSelectorDialog(

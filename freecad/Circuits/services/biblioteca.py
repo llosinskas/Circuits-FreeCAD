@@ -23,11 +23,12 @@ import Part
 
 from freecad.Circuits import ELECTRIC_LIBRARY_PATH
 from freecad.Circuits.core import biblioteca as regras
-from freecad.Circuits.services import pavimentos
+from freecad.Circuits.services import estilo, pavimentos
 from freecad.Circuits.services.documento import GRUPOS_MODELO
 
 LINK, COPIA = "link", "copia"
 MARCA_OBJETO = "objeto_biblioteca"
+MARCA_CORPO, COMPLETADO = "corpo_da_biblioteca", "corpo_completado"
 
 
 def _arquivos(pasta):
@@ -181,6 +182,86 @@ def inserir_exemplo(doc, chave, pavimento=None):
     return parte
 
 
+def _finais(objeto):
+    """Os objetos de dentro do componente que não são grupos, com o grupo em que cada um está."""
+    saida = []
+    for filho in getattr(objeto, "Group", None) or []:
+        if getattr(filho, "TypeId", "") in ORIGEM:
+            continue
+        if getattr(filho, "TypeId", "") in ("App::DocumentObjectGroup", "App::Part"):
+            saida += _finais(filho)
+        else:
+            saida.append((filho, objeto))
+    return saida
+
+
+def desenhar_corpo(doc, nome_arquivo, objetos):
+    """Desenha o corpo 3D que falta num componente salvo sem forma (``core.biblioteca.corpo_que_falta``).
+
+    Args:
+        objetos: os objetos (ou links) do componente, sem os grupos.
+    Returns:
+        (corpo, objeto vazio que ele substitui), ou None se nada falta ou a bancada não conhece o componente.
+    """
+    dados = regras.corpo_que_falta(nome_arquivo)
+    if dados is None:
+        return None
+    vazio, caixas = None, []
+    for obj in objetos:
+        forma = Part.getShape(obj)
+        if forma.isNull():
+            vazio = vazio or obj
+        else:
+            c = forma.BoundBox
+            caixas.append((c.XMin, c.YMin, c.ZMin, c.XMax, c.YMax, c.ZMax))
+    if vazio is None:
+        return None
+    base = vazio.Placement.Base
+    corpo = estilo.nova_peca_3d(doc, "Corpo_3D")
+    corpo.Label = dados["nome"]
+    corpo.Shape = _forma_do_exemplo(dados)
+    lugar = corpo.Placement
+    lugar.Base = App.Vector(*regras.ponto_do_corpo(dados["apoio"], (base.x, base.y, base.z), caixas))
+    corpo.Placement = lugar
+    corpo.addProperty("App::PropertyString", MARCA_CORPO, "Biblioteca",
+                      "Corpo desenhado pela bancada: o componente deste arquivo foi salvo sem o 3D")
+    setattr(corpo, MARCA_CORPO, vazio.Name)
+    try:
+        corpo.ViewObject.ShapeColor = dados["cor"]
+    except Exception:
+        pass
+    return corpo, vazio
+
+
+def completar_corpos(doc, partes=None):
+    """Põe o corpo 3D nos componentes cujo arquivo só tem o símbolo. Cada componente é completado uma vez: o corpo
+    apagado pelo usuário não volta.
+
+    Returns:
+        Rótulos dos componentes completados.
+    """
+    feitos = []
+    for parte in partes if partes is not None else list(doc.Objects):
+        origem = str(getattr(parte, "componente_biblioteca", "") or "")
+        if not origem or origem.startswith(regras.EXEMPLO) or getattr(parte, COMPLETADO, False):
+            continue
+        finais = _finais(parte)
+        nome = os.path.basename(origem.replace("\\", "/"))
+        if any(getattr(o, "LinkedObject", o) is None for o, _ in finais):
+            continue  # link quebrado: o arquivo não foi achado
+        desenhado = desenhar_corpo(doc, nome, [o for o, _ in finais])
+        if desenhado is None:
+            continue
+        corpo, vazio = desenhado
+        next(g for o, g in finais if o is vazio).addObject(corpo)
+        parte.addProperty("App::PropertyBool", COMPLETADO, "Biblioteca", "O corpo 3D já foi desenhado pela bancada")
+        setattr(parte, COMPLETADO, True)
+        feitos.append(parte.Label)
+    if feitos:
+        doc.recompute()
+    return feitos
+
+
 def _documento_aberto(caminho):
     alvo = os.path.normpath(caminho)
     return next((d for d in App.listDocuments().values() if os.path.normpath(d.FileName or "") == alvo), None)
@@ -217,6 +298,7 @@ def inserir_arquivo(doc, caminho, modo=LINK, pavimento=None):
         for obj in _raizes(novos):
             parte.addObject(obj)
         doc.recompute()
+        completar_corpos(doc, [parte])
         return parte
 
     origem = _documento_aberto(caminho) or App.openDocument(caminho, hidden=True)
@@ -245,6 +327,7 @@ def inserir_arquivo(doc, caminho, modo=LINK, pavimento=None):
     for obj in _raizes(list(origem.Objects)):
         ligar(obj, parte)
     doc.recompute()
+    completar_corpos(doc, [parte])
     return parte
 
 
