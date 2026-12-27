@@ -13,6 +13,7 @@ from freecad.Circuits.services.alinhamento import listar_simbolos
 from freecad.Circuits.services.eletrodutos import _preparar_caminho
 
 ALTURA_ELETRODUTO_PADRAO = 2800.0  # mm, eletroduto no teto
+MEDICOES = ("quadro_medicao", "medicao_agrupada")  # de onde saem os alimentadores
 QUADROS_DE_ORIGEM = ("quadro_distribuicao", "quadro_comando")  # medição não é origem de circuito
 
 
@@ -153,6 +154,14 @@ def listar_caixas(doc):
     return caixas
 
 
+def listar_medicoes(doc):
+    """Quadros de medição da planta: não alimentam circuitos, mas é deles que saem os alimentadores."""
+    return [{"id": obj.Name, "nome": obj.Label, "x": obj.Placement.Base.x, "y": obj.Placement.Base.y, "tipo": "quadro",
+             "altura": _mm(obj.Altura3D), "pavimento": _pavimento(doc, obj),
+             "refs": {str(obj.Descricao).strip(), obj.Label, obj.Name} - {""}}
+            for obj in listar_simbolos(doc) if getattr(obj, "Simbolo", "") in MEDICOES]
+
+
 def _mesmo_pavimento(a, b):
     return not a or not b or a == b
 
@@ -170,7 +179,7 @@ def conectar(doc, objetos=(), tolerancia=regras.TOLERANCIA_ENCAIXE_MM):
         continuam sem eletroduto).
     """
     caminhos = [obj for obj in objetos if hasattr(obj, "Points")] or listar_eletrodutos(doc)
-    caixas = listar_caixas(doc)
+    caixas = listar_caixas(doc) + listar_medicoes(doc)
     ligadas = set()
     destino = None
     doc.openTransaction("Conectar eletrodutos às caixas")
@@ -228,19 +237,53 @@ def _info_circuito(doc, cache):
     return info
 
 
-def dados_dos_circuitos(doc, planilha):
+def dados_dos_circuitos(doc, planilha, analise=None):
     """{número do circuito: {'comprimento' [m], 'agrupados'}} dos circuitos do quadro na rede.
 
     O quadro da planilha é achado pelo símbolo de quadro ligado a ela (propriedade
-    ``Planilha``). Sem símbolo ligado ou sem rede, devolve {}.
+    ``Planilha``). Sem símbolo ligado ou sem rede, devolve {}. ``analise``: resultado de ``analisar``
+    já feito, para ler vários quadros sem repetir a análise.
     """
     nomes = {c["nome"] for c in listar_caixas(doc) if c["tipo"] == "quadro" and planilha.Name in c.get("refs", ())}
     if not nomes:
         return {}
     return {
         c["circuito"]: {"comprimento": c["comprimento"], "agrupados": c["agrupados"]}
-        for c in analisar(doc)["circuitos"] if c["quadro"] in nomes
+        for c in (analise or analisar(doc))["circuitos"] if c["quadro"] in nomes
     }
+
+
+def _redes(caminhos_por_pav, caixas, ligacoes=()):
+    """(pavimentos, caminhos, caixas, subidas) de cada rede: um pavimento, ou os ligados por subidas juntos."""
+    from freecad.Circuits.core import subidas as regras_subidas
+    pavs = sorted(set(caminhos_por_pav) | {c["pavimento"] for c in caixas})
+    grupos = regras_subidas.grupos_de_pavimentos([p for p in pavs if p], ligacoes)
+    if "" in pavs:
+        grupos.append([""])
+    for grupo in grupos:
+        do_grupo = [c for c in caixas if c["pavimento"] in grupo]
+        if not do_grupo:
+            continue
+        sem_pavimento = caminhos_por_pav.get("", []) if grupo != [""] else []
+        if len(grupo) == 1:
+            yield grupo, caminhos_por_pav.get(grupo[0], []) + sem_pavimento, do_grupo, ()
+        else:  # uma rede só, com os nós de cada pavimento separados e as subidas entre eles
+            caminhos = [dict(c, pavimento=pav) for pav in grupo for c in caminhos_por_pav.get(pav, []) + sem_pavimento]
+            yield grupo, caminhos, do_grupo, [lig for lig in ligacoes if any(p in grupo for p, _, _ in lig["pontos"])]
+
+
+def comprimentos_entre_quadros(doc):
+    """({(nome interno, nome interno): m} entre os símbolos de quadro e de medição, pelos eletrodutos,
+    eletrocalhas e subidas, {nome interno: nomes pelos quais a medição pode ser citada})."""
+    from freecad.Circuits.services import roteamento
+    caixas, medicoes = listar_caixas(doc), listar_medicoes(doc)
+    comprimentos = {}
+    for _, caminhos, do_grupo, ligacoes in _redes(roteamento.caminhos_por_pavimento(doc), caixas + medicoes,
+                                                  _ligacoes(doc, com_eletrocalhas=True)):
+        comprimentos.update(regras.comprimentos_entre(
+            caminhos, [c for c in do_grupo if c["tipo"] == "quadro"],
+            [c for c in do_grupo if c["tipo"] != "quadro"], ligacoes))
+    return comprimentos, {m["id"]: m["refs"] for m in medicoes}
 
 
 def analisar_pavimentos(doc, caminhos_por_pav, caixas, ligacoes=()):
@@ -251,24 +294,9 @@ def analisar_pavimentos(doc, caminhos_por_pav, caixas, ligacoes=()):
         caixas: de ``listar_caixas``.
         ligacoes: subidas entre pavimentos (``services.subidas.ligacoes``).
     """
-    from freecad.Circuits.core import subidas as regras_subidas
-    pavs = sorted(set(caminhos_por_pav) | {c["pavimento"] for c in caixas})
-    grupos = regras_subidas.grupos_de_pavimentos([p for p in pavs if p], ligacoes)
-    if "" in pavs:
-        grupos.append([""])
     cache, resultados = {}, []
-    for grupo in grupos:
-        do_grupo = [c for c in caixas if c["pavimento"] in grupo]
-        if not do_grupo:
-            continue
-        sem_pavimento = caminhos_por_pav.get("", []) if grupo != [""] else []
-        if len(grupo) == 1:
-            caminhos = caminhos_por_pav.get(grupo[0], []) + sem_pavimento
-            resultado = regras.analisar(caminhos, do_grupo, _info_circuito(doc, cache))
-        else:  # uma rede só, com os nós de cada pavimento separados e as subidas entre eles
-            caminhos = [dict(c, pavimento=pav) for pav in grupo for c in caminhos_por_pav.get(pav, []) + sem_pavimento]
-            do_grupo_ligacoes = [lig for lig in ligacoes if any(p in grupo for p, _, _ in lig["pontos"])]
-            resultado = regras.analisar(caminhos, do_grupo, _info_circuito(doc, cache), ligacoes=do_grupo_ligacoes)
+    for grupo, caminhos, do_grupo, do_grupo_ligacoes in _redes(caminhos_por_pav, caixas, ligacoes):
+        resultado = regras.analisar(caminhos, do_grupo, _info_circuito(doc, cache), ligacoes=do_grupo_ligacoes)
         resultado["pavimento"] = grupo[0]
         for circuito in resultado["circuitos"]:
             circuito.setdefault("pavimento", grupo[0])

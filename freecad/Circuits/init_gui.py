@@ -145,7 +145,7 @@ BOARD_DATA_TOOLS = ["GerarPlanilha", "CircuitosQuadro", "AddCircuito", "newSprea
                     "QuadroCargas", "ComponentesQuadro"]
 DIAGRAM_TOOLS = ["GerarUnifilar", "GerarMultifilar", "LegendaUnifilar"]
 BOARD_TOOLS = BOARD_DATA_TOOLS + ["MontarCircuitos"] + DIAGRAM_TOOLS
-CALC_TOOLS = ["CalcDemanda", "CalcGerador", "CalcCurto", "CalcFatorPotencia", "CalcPartidaMotor", "CalcPressurizacao",
+CALC_TOOLS = ["CalcDemanda", "CalcAlimentadores", "CalcGerador", "CalcCurto", "CalcFatorPotencia", "CalcPartidaMotor", "CalcPressurizacao",
               "CalcRecalque"]
 DOCUMENT_TOOLS = [
     "LegendaSimbolos",
@@ -208,7 +208,7 @@ GROUPS = {
     "Grupo_Medicao": ("Medição", "Centro de medição Enel: planejar, gerar, colunas, mural e busway", METERING_TOOLS),
     "Grupo_DadosQuadro": ("Dados do quadro", "Planilha do quadro, planilha de circuitos, circuito por formulário, balanceamento das fases, quadro de cargas e componentes", BOARD_DATA_TOOLS),
     "Grupo_Diagramas": ("Diagramas", "Diagramas unifilar e multifilar de cada quadro e a legenda do unifilar", DIAGRAM_TOOLS),
-    "Grupo_Calculos": ("Cálculos", "Demanda do quadro, gerador diesel, curto-circuito, fator de potência, partida de motor, pressurização de escada e bomba de recalque", CALC_TOOLS),
+    "Grupo_Calculos": ("Cálculos", "Demanda do quadro, alimentadores e queda de tensão total, gerador diesel, curto-circuito, fator de potência, partida de motor, pressurização de escada e bomba de recalque", CALC_TOOLS),
     "Grupo_Documentos": ("Documentos", "Legenda de símbolos, notas, quantitativos (arquivos e planilha), revisão de componentes, relatório em PDF e Sketches em preto", DOCUMENT_TOOLS),
     "Grupo_Folhas": (
         "Folhas", "Folhas de desenho com carimbo: planta, diagramas, cortes e detalhes arrumados na escala",

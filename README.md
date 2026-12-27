@@ -570,11 +570,23 @@ O botão **SPDA e aterramento** da barra *Planta elétrica* reúne tudo o que o 
 | Cálculo | O que faz |
 |---|---|
 | Demanda | Aplica fatores de demanda residenciais aos circuitos e grava no quadro |
+| Alimentadores | Cabo do medidor até cada quadro e a queda de tensão somada até o último ponto |
 | Gerador diesel | Potência do gerador pelas cargas, demanda, diversidade e partida do maior motor; disjuntor, cabos, neutro, PE e tanque de diesel |
 | Luminotécnico | Método dos lúmens: quantidade, malha e iluminância; distribui as luminárias no retângulo selecionado e guarda o cálculo nele para o memorial |
 | Pressurização | Vazão de ar da escada (portas fechadas e abertas), ventilador e motor |
 | Bomba de recalque | Vazão, tubo, altura manométrica e motor |
 | Resistência de terra | Resistência das hastes em linha e número de hastes (no botão SPDA e aterramento) |
+
+### Alimentadores e queda de tensão total
+
+**Cálculos > Alimentadores** mostra uma linha por quadro: quem o alimenta, a corrente (a demanda dele mais a dos quadros abaixo), o comprimento, o cabo, a queda até o quadro, o pior circuito e a queda total. Tudo é recalculado enquanto você edita.
+
+- **Origem:** o quadro de cima ou o medidor. Quem já é um circuito do quadro de cima não é somado de novo.
+- **Comprimento:** com 0, vale o dos eletrodutos, eletrocalhas e subidas entre os dois símbolos; sem ligação, digite.
+- **Cabo:** *Automático* é o que suporta o disjuntor geral. **Usar os cabos que atendem** engrossa só os alimentadores que precisam.
+- Quadro sem disjuntor geral que alimenta outros quadros recebe o disjuntor calculado pela soma deles.
+- **Gravar** leva a origem, o comprimento e o cabo para a planilha de cada quadro e refaz a planilha *Alimentadores*. O resultado aparece no unifilar, no memorial e, em metros de cabo, no quantitativo.
+- **Limite:** o parâmetro *Queda máxima total*, 7 % por padrão. A NBR 5410 (6.2.7) usa 7 % a partir do transformador; quando a concessionária entrega em baixa tensão, são 5 % a partir do ponto de entrega: confira o seu caso.
 
 ### Curto-circuito, fator de potência e partida de motor
 

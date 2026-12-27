@@ -38,6 +38,10 @@ Como no plano residencial, os testes vêm antes do código, em `tests/plano/`, e
 
 ## Etapa I1: árvore de distribuição e alimentadores
 
+**Feito:** `core/distribuicao.py` (árvore, corrente acumulada, queda total, cabo que atende), a coluna
+`comprimento_alimentador`, o botão Alimentadores e as linhas no unifilar de cada quadro. **Falta:** cabos em
+paralelo, método de instalação do alimentador, os símbolos novos e o unifilar geral.
+
 **Por quê:** o curto, a queda acumulada, a demanda e a seletividade andam pela árvore.
 Hoje cada quadro só tem a `origem` em texto.
 

@@ -11,9 +11,11 @@ import math
 
 from freecad.Circuits.core import curto, nbr5410
 from freecad.Circuits.core import quadro as regras
+from freecad.Circuits.core.functions.Predial import gerador
 from freecad.Circuits.core.memorial import demanda_dos_circuitos
 
 CORRENTES = [16, 20, 25, 32, 40, 50, 63, 70, 80, 100, 125, 160, 200, 250, 320, 400, 500, 630]
+SECOES_ENTRADA = nbr5410.SECOES + [150, 185, 240, 300]  # cabo de entrada; as grandes pela tabela do gerador
 CURVA = "C"
 FASES = "RST"
 TENSAO_DE_LINHA_V = 300.0  # acima disto a tensão digitada num quadro com mais de uma fase é a de linha (380, 440)
@@ -83,14 +85,20 @@ def corrente_de_projeto(dados, circuitos, parametros=None):
     return max(equilibrada, max(por_fase.values()) * fator)
 
 
+def capacidade_de_entrada(secao, fases, isolacao="PVC"):
+    """Capacidade [A] do cabo de entrada no método B1, a 30 °C (acima de 120 mm², a de três carregados)."""
+    if secao in nbr5410.SECOES:
+        return nbr5410.capacidade(secao, "B1", 3 if fases == 3 else 2, isolacao)
+    return gerador.capacidade(secao, "B1", isolacao)
+
+
 def _cabo_de_entrada(corrente, fases, parametros):
     """Menor seção [mm²] que suporta o disjuntor geral (método B1), ou None acima da tabela."""
     p = parametros or {}
     isolacao = p.get("isolacao", "PVC")
     fator = nbr5410.fct(p.get("temperatura_ambiente", 30.0), isolacao)
-    carregados = 3 if fases == 3 else 2
-    return next((s for s in nbr5410.SECOES if s >= nbr5410.SECAO_MINIMA_PADRAO
-                 and nbr5410.capacidade(s, "B1", carregados, isolacao) * fator >= corrente), None)
+    return next((s for s in SECOES_ENTRADA if s >= nbr5410.SECAO_MINIMA_PADRAO
+                 and capacidade_de_entrada(s, fases, isolacao) * fator >= corrente), None)
 
 
 def completar(dados, circuitos, parametros=None):
@@ -152,10 +160,10 @@ def completar(dados, circuitos, parametros=None):
             completo["bitola"] = _texto(cabo) if cabo else ""
             if cabo is None:
                 avisos.append(f"cabo de entrada para {_br(geral)} A acima da tabela: preencha bitola.")
-        elif secao in nbr5410.SECOES:
+        elif secao in SECOES_ENTRADA:
             p = parametros or {}
             isolacao = p.get("isolacao", "PVC")
-            suporta = (nbr5410.capacidade(secao, "B1", 3 if fases == 3 else 2, isolacao)
+            suporta = (capacidade_de_entrada(secao, fases, isolacao)
                        * nbr5410.fct(p.get("temperatura_ambiente", 30.0), isolacao))
             if suporta < geral:
                 avisos.append(f"o cabo de entrada de {_br(secao)} mm² suporta {_br(suporta)} A, menos que o "

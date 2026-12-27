@@ -36,11 +36,17 @@ def _nome_do_quadro(quadro):
 
 
 def quadros_do_projeto(doc):
-    """[(nome, origem, seção do cabo de entrada)] de cada quadro."""
+    """[(nome, origem, seção do cabo de entrada, comprimento do alimentador [m] ou 0)] de cada quadro."""
+    from freecad.Circuits.services import alimentadores
+    try:
+        comprimentos = {a["id"]: a["comprimento"] for a in alimentadores.calcular(doc)["alimentadores"]}
+    except Exception:
+        comprimentos = {}  # vale o comprimento de exemplo
     resultado = []
     for quadro in planilhas.listar_quadros(doc):
         dados = planilhas.ler_quadro(quadro)
-        resultado.append((_nome_do_quadro(quadro), dados.get("origem", ""), dados.get("bitola", "")))
+        resultado.append((_nome_do_quadro(quadro), dados.get("origem", ""), dados.get("bitola", ""),
+                          round(comprimentos.get(quadro.Name, 0.0), 1)))
     return resultado
 
 

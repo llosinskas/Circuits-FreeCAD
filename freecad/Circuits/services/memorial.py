@@ -98,6 +98,11 @@ def _quadros(doc, avisos):
     return resultado
 
 
+def _alimentadores(doc, avisos):
+    from freecad.Circuits.services import alimentadores
+    return alimentadores.calcular(doc) if planilhas.listar_quadros(doc) else None
+
+
 def _curto(doc, avisos):
     from freecad.Circuits.services import curto
     folha = curto.planilha(doc)
@@ -228,7 +233,7 @@ def coletar(doc):
         "rotulos_parametros": {chave: valor[1] for chave, valor in regras_parametros.CAMPOS.items()},
     }
     for chave, funcao in (("ambientes", _ambientes), ("luminotecnico", _luminotecnico), ("quadros", _quadros),
-                          ("curto", _curto), ("aterramento", _aterramento), ("spda", _spda), ("gerador", _gerador),
+                          ("alimentadores", _alimentadores), ("curto", _curto), ("aterramento", _aterramento), ("spda", _spda), ("gerador", _gerador),
                           ("centro_medicao", _centro), ("murais", _murais), ("prumadas", _prumadas),
                           ("ocupacao", _ocupacao)):
         try:

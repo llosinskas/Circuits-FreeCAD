@@ -25,6 +25,10 @@ class CriarQuadro(QtWidgets.QDialog):
         self.origem.setPlaceholderText("Ex. Padrão, QD1, QGBT, ...")
         layout.addRow("Origem", self.origem)
 
+        self.comprimento = QtWidgets.QLineEdit()
+        self.comprimento.setPlaceholderText("Em branco: pelos eletrodutos até a origem")
+        layout.addRow("Comprimento do cabo de entrada [m]", self.comprimento)
+
         self.curto = QtWidgets.QLineEdit()
         self.curto.setPlaceholderText("Ex. 3, 5, 6, ...")
         layout.addRow("Nível de curto circuito [kA]", self.curto)
@@ -137,6 +141,7 @@ class CriarQuadro(QtWidgets.QDialog):
             "IDR": self.idr.isChecked(),
             "sensibilidade_IDR": self.sensibilidade_idr.currentText(),
             "tipo_barramento": self.barramento.currentText(),
+            "comprimento_alimentador": self.comprimento.text().strip().replace(",", "."),
         }
 
 

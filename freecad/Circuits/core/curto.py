@@ -203,15 +203,15 @@ def linhas_dos_quadros(quadros):
     """Linhas iniciais: a entrada (exemplo de rede e transformador) e uma barra por quadro.
 
     Args:
-        quadros: [(nome, origem, seção do cabo de entrada)] (textos; origem que não é
+        quadros: [(nome, origem, seção do cabo de entrada, comprimento do alimentador [m], opcional)] (textos; origem que não é
             outro quadro vira a entrada).
     """
-    nomes = {nome for nome, _, _ in quadros}
+    nomes = {q[0] for q in quadros}
     linhas = [dict(EXEMPLO_ENTRADA)]
-    for nome, origem, secao in quadros:
+    for nome, origem, secao, *comprimento in quadros:
         linhas.append({"nome": nome, "origem": origem if origem in nomes and origem != nome else ENTRADA,
-                       "secao": secao or "10", "comprimento": COMPRIMENTO_PADRAO_M, "paralelos": "1",
-                       "material": "cobre"})
+                       "secao": secao or "10", "comprimento": f"{comprimento[0]:g}" if comprimento and comprimento[0] else COMPRIMENTO_PADRAO_M,
+                       "paralelos": "1", "material": "cobre"})
     return linhas
 
 

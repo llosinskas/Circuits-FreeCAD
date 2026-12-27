@@ -348,6 +348,54 @@ class Rede:
         return donos[::-1]
 
 
+def comprimentos_entre(caminhos, pontas, passagens=(), ligacoes=()):
+    """Comprimento [m] pela rede entre cada par de pontas (quadros e medidores), com as verticais do caminho.
+
+    Args:
+        caminhos: como em ``Rede.construir``.
+        pontas: dicionários com ``id``, ``x``, ``y``, ``altura`` [mm] e ``pavimento``.
+        passagens: outras caixas, por onde o cabo desce e sobe ao passar (``x``, ``y``, ``altura``, ``pavimento``).
+        ligacoes: subidas entre pavimentos, como em ``Rede.construir``.
+    Returns:
+        {(id, id): metros} nos dois sentidos, só dos pares ligados.
+    """
+    rede = Rede.construir(caminhos, ligacoes=ligacoes)
+    varios = bool(ligacoes)
+
+    def no_de(caixa):
+        return rede.no_mais_proximo((caixa["x"], caixa["y"]), caixa.get("pavimento") if varios else None)
+
+    nos = {}
+    for ponta in pontas:
+        no = no_de(ponta)
+        if no is not None:
+            nos[ponta["id"]] = (no, float(ponta["altura"]))
+    alturas = {}
+    for caixa in list(pontas) + list(passagens):
+        no = no_de(caixa)
+        if no is not None:
+            alturas.setdefault(no, []).append(float(caixa["altura"]))
+
+    resultado = {}
+    for a, (origem, altura_a) in nos.items():
+        dist, anterior = rede.distancias(origem)
+        for b, (destino, altura_b) in nos.items():
+            if a == b or destino not in dist:
+                continue
+            vertical, altura, no = 0.0, altura_b, destino
+            while no != origem:
+                aresta = frozenset((no, anterior[no]))
+                chega = rede.altura_aresta.get(aresta, rede.altura[no])
+                caixas = alturas.get(no, ()) if no != destino else ()
+                vertical += min((abs(altura - h) + abs(h - chega) for h in caixas), default=abs(altura - chega))
+                no = anterior[no]
+                # a subida já é a vertical: do outro lado, o cabo sai na altura de lá
+                altura = rede.altura_aresta.get(aresta, rede.altura[no])
+            vertical += abs(altura - altura_a)
+            resultado[(a, b)] = (dist[destino] + vertical) / 1000.0
+    return resultado
+
+
 def _rotulo_condutores(fases, neutro, terra):
     """Condutores do circuito, como 'F+N+T' ou 'F+F+F+T'."""
     return "+".join(["F"] * fases + (["N"] if neutro else []) + (["T"] if terra else []))

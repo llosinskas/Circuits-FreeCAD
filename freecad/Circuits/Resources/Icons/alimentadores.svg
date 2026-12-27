@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- Alimentadores: o medidor em cima ligado a dois quadros embaixo -->
+  <path d="M32 22V34M14 44V34H50V44" fill="none" stroke="#ffffff" stroke-width="8" stroke-opacity="0.85" stroke-linejoin="round"/>
+  <path d="M32 22V34M14 44V34H50V44" fill="none" stroke="#e8710a" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="32" cy="14" r="10" fill="#ffffff" stroke="#5f6368" stroke-width="3"/>
+  <path d="M28 18L36 10" stroke="#5f6368" stroke-width="3" stroke-linecap="round"/>
+  <rect x="5" y="43" width="18" height="16" rx="2" fill="#1a73e8" stroke="#ffffff" stroke-width="2"/>
+  <rect x="41" y="43" width="18" height="16" rx="2" fill="#1a73e8" stroke="#ffffff" stroke-width="2"/>
+</svg>

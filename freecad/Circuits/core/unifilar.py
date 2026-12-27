@@ -196,7 +196,8 @@ def texto_disjuntor_geral(dados):
 
 
 def linhas_do_quadro(dados):
-    """Textos embaixo da entrada do quadro, só os preenchidos."""
+    """Textos embaixo da entrada do quadro, só os preenchidos, e os do alimentador
+    (``linhas_alimentador``, de ``core.distribuicao.linhas_do_unifilar``)."""
     def valor(chave):
         return str(dados.get(chave, "")).strip()
 
@@ -205,7 +206,7 @@ def linhas_do_quadro(dados):
               (f"Demanda: {valor('potencia_demanda').replace('.', ',')} kW", "potencia_demanda"),
               (f"Curto-circuito no ponto: {valor('curto_circuito').replace('.', ',')} kA", "curto_circuito"),
               (valor("descricao"), "descricao")]
-    return [texto for texto, chave in linhas if valor(chave)]
+    return [texto for texto, chave in linhas if valor(chave)] + list(dados.get("linhas_alimentador", ()))
 
 
 def textos(circuito):

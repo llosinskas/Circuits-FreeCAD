@@ -4,13 +4,14 @@ import FreeCADGui as Gui
 
 from freecad.Circuits.commands._base import avisar, concluido, documento_ou_aviso, padronizar, pedir_selecao, recursos
 from freecad.Circuits.commands.gerar_unifilar import _escolher_quadro
-from freecad.Circuits.core import comando, curto, fator_potencia, formularios
+from freecad.Circuits.core import comando, curto, distribuicao, fator_potencia, formularios
 from freecad.Circuits.core.functions.Predial import demanda, gerador, luminotecnico, pressurizacao, recalque
-from freecad.Circuits.services import circuitos, pavimentos
+from freecad.Circuits.services import alimentadores, circuitos, parametros, pavimentos, planilhas
 from freecad.Circuits.services import curto as servico_curto
 from freecad.Circuits.services import gerador as servico_gerador
 from freecad.Circuits.services import unifilar
 from freecad.Circuits.services import luminotecnico as servico_luminotecnico
+from freecad.Circuits.UI.dialogs.alimentadores_dialog import AlimentadoresDialog
 from freecad.Circuits.UI.dialogs.calculo_dialog import CalculoDialog
 from freecad.Circuits.UI.dialogs.ComponentInserter import ComponentInsertionMode
 
@@ -315,6 +316,46 @@ class CalcCurto:
         )
 
 
+class CalcAlimentadores:
+    """Cabo de entrada de cada quadro e queda de tensão do medidor ao último ponto."""
+
+    TITULO = "Alimentadores"
+
+    def Activated(self):
+        doc = documento_ou_aviso()
+        if not doc:
+            return
+        if not planilhas.listar_quadros(doc):
+            avisar(self.TITULO, "Nenhum quadro no projeto. Crie um quadro com Planilha do quadro primeiro.")
+            return
+        quadros, outras = alimentadores.ler(doc)
+        dialogo = AlimentadoresDialog(quadros, parametros.ler(doc), outras)
+        if not dialogo.exec_():
+            return
+        alterados = alimentadores.aplicar(doc, dialogo.get_dados())
+        resultado = alimentadores.calcular(doc)
+        folha = alimentadores.gravar_planilha(doc, resultado)
+        texto = distribuicao.relatorio(resultado)
+        if resultado["avisos"]:
+            texto += "\n\nAtenção:\n" + "\n".join(resultado["avisos"])
+        texto += f"\n\nResultado na planilha \"{folha.Label}\"."
+        if alterados:
+            texto += f" {alterados} quadro(s) alterado(s): gere de novo o Unifilar para mostrar os cabos."
+        concluido(self.TITULO, texto, janela=True)
+
+    def IsActive(self):
+        return True
+
+    def GetResources(self):
+        return recursos(
+            "alimentadores.svg",
+            "Alimentadores",
+            "Cabo do medidor até cada quadro: comprimento pelos eletrodutos, queda de tensão somada até o último "
+            "ponto e o cabo que atende",
+        )
+
+
+Gui.addCommand("CalcAlimentadores", padronizar(CalcAlimentadores()))
 Gui.addCommand("CalcDemanda", padronizar(CalcDemanda()))
 Gui.addCommand("CalcGerador", padronizar(CalcGerador()))
 Gui.addCommand("DistribuirLuminarias", padronizar(DistribuirLuminarias()))

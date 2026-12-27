@@ -229,6 +229,20 @@ def _pecas_eletrodutos(doc):
         return []
 
 
+def _alimentadores(doc):
+    """[(pavimento, {(seção, função): m})] dos cabos de entrada dos quadros (``services.alimentadores``)."""
+    try:
+        from freecad.Circuits.services import alimentadores
+        return [(_pavimento_do_quadro(doc, doc.getObject(nome)), fios) for nome, fios in alimentadores.fios(doc) if fios]
+    except Exception:
+        return []
+
+
+def _somar_fios(destino, fios):
+    for chave, metros in fios.items():
+        destino[chave] = destino.get(chave, 0.0) + metros
+
+
 def _conector(quantidade):
     return {"item": "Conector haste-cabo", "especificacao": "", "quantidade": quantidade, "unidade": "un",
             "grupo": "Aterramento"}
@@ -276,7 +290,9 @@ def levantar_por_pavimento(doc, fiacao=None):
     for pavimento, quantidade in conectores.items():
         de(pavimento)["componentes"].append(_conector(quantidade))
     for pavimento, fios in fiacao.get("fios_por_pavimento", {}).items():
-        de(pavimento)["fios"] = fios
+        de(pavimento)["fios"] = dict(fios)
+    for pavimento, fios in _alimentadores(doc):
+        _somar_fios(de(pavimento)["fios"], fios)
     # as verticais até as caixas, as mudanças de altura entre eletrodutos e as prumadas (no pavimento de baixo)
     for vertical in (fiacao["verticais"] + fiacao.get("transicoes", []) + prumadas_eletroduto + _saidas_verticais(doc)
                      + subidas_eletroduto):
@@ -310,9 +326,12 @@ def levantar(doc):
                                                        + _busway(doc) + _prumadas_verticais(doc) + subidas_componentes
                                                        + _spda(doc))
                                 for item in itens]
+    fios = dict(fiacao["fios"])
+    for _, do_alimentador in _alimentadores(doc):
+        _somar_fios(fios, do_alimentador)
     linhas = regras.montar(
         coletar_pontos(doc), coletar_eletrodutos(doc), componentes,
-        fios=fiacao["fios"],
+        fios=fios,
         verticais=(fiacao["verticais"] + fiacao.get("transicoes", []) + prumadas_eletroduto + _saidas_verticais(doc)
                    + subidas_eletroduto),
         aterramento=condutores,

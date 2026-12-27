@@ -312,11 +312,22 @@ Todos ficam em **Cálculos ▾**. Os formulários mostram poucas perguntas, com 
 | Botão | Para quê |
 |---|---|
 | Demanda | Grava a potência instalada e a demanda no quadro (aparecem no unifilar) |
+| Alimentadores | Cabo do medidor até cada quadro, com a queda de tensão somada até o último ponto |
 | Gerador diesel | Potência do gerador, disjuntor, cabos e tanque; desenha a transferência rede/gerador |
 | Curto-circuito | Estudo pela IEC 60909: I″k3, pico, fase-terra e capacidade de interrupção por quadro |
 | Fator de potência | Banco de capacitores em estágios e risco de ressonância |
 | Partida de motor | Contatores, relé térmico e disjuntor-motor; insere o motor na planta |
 | Pressurização, Bomba de recalque | Pré-dimensionamento do ventilador e da bomba |
+
+### Alimentadores e queda de tensão total
+
+1. Desenhe os eletrodutos do quadro de medição até o quadro geral e dele até os outros quadros (ou só anote os comprimentos).
+2. Clique em **Cálculos ▾ > Alimentadores**. Cada linha é um quadro; escolha em *Alimentado por* o quadro de cima ou o medidor.
+3. Confira o *Comprimento*: `auto` veio dos eletrodutos; em *sem comprimento*, digite os metros.
+4. Veja a coluna *Situação*. Se algum quadro passa do limite, clique em **Usar os cabos que atendem**.
+5. **Gravar** guarda nas planilhas dos quadros e na planilha *Alimentadores*. Gere de novo o unifilar para mostrar os cabos e a queda.
+
+O limite é o parâmetro *Queda máxima total* (7 %). Se a concessionária entrega em baixa tensão, a NBR 5410 usa 5 % a partir do ponto de entrega: mude em **Projeto ▾ > Parâmetros**.
 
 ### Centro de medição (Enel SP)
 

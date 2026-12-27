@@ -248,9 +248,11 @@ def gerar_diagramas(doc, quadros, h=ALTURA_PADRAO):
     sobreporem. Cada um fica na mesma pasta da planilha do quadro.
 
     Returns:
-        Avisos sobre o disjuntor geral e a entrada de cada quadro (lista de textos).
+        Avisos sobre o disjuntor geral, a entrada e a queda total de cada quadro (lista de textos).
     """
+    from freecad.Circuits.services import alimentadores
     topo, avisos = 0.0, []
+    linhas_alimentador, quedas = alimentadores.para_o_unifilar(doc)
     for quadro in quadros:
         _remover_diagrama_anterior(doc, quadro)
         try:
@@ -268,7 +270,9 @@ def gerar_diagramas(doc, quadros, h=ALTURA_PADRAO):
             lista = planilhas.ler_circuitos_completos(quadro)
             dados, do_quadro = planilhas.ler_quadro_completo(quadro, lista)
             avisos += [f"{quadro.Label}: {aviso}" for aviso in do_quadro]
-            desenhar_quadro(doc, h, grupo, dados)
+            if quadro.Name in quedas:
+                avisos.append(f"{quadro.Label}: {quedas[quadro.Name]}")
+            desenhar_quadro(doc, h, grupo, dict(dados, linhas_alimentador=linhas_alimentador.get(quadro.Name, [])))
             circuitos = _desenhar_circuitos(doc, h, grupo, lista)
             desenhar_barramentos(h, grupo, dados, circuitos)
         except Exception as e:

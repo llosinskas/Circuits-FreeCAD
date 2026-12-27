@@ -41,6 +41,12 @@ def analisar(doc, com_bandejas=True):
     Returns:
         O resultado de ``core.rede.juntar``, com ``trechos`` e ``rotas``.
     """
+    return rede.analisar_pavimentos(doc, caminhos_por_pavimento(doc, com_bandejas), rede.listar_caixas(doc),
+                                    rede._ligacoes(doc, com_eletrocalhas=com_bandejas))
+
+
+def caminhos_por_pavimento(doc, com_bandejas=True):
+    """{nome do pavimento: caminhos de ``core.rede.Rede.construir``} dos eletrodutos e das eletrocalhas."""
     caminhos_por_pav = {}
     for obj in rede.listar_eletrodutos(doc):
         try:
@@ -53,9 +59,7 @@ def analisar(doc, com_bandejas=True):
                 caminhos_por_pav.setdefault(bandejas._nome_pavimento(doc, obj), []).append(_caminho_bandeja(obj))
             except Exception:
                 continue
-
-    return rede.analisar_pavimentos(doc, caminhos_por_pav, rede.listar_caixas(doc),
-                                    rede._ligacoes(doc, com_eletrocalhas=com_bandejas))
+    return caminhos_por_pav
 
 
 def _eh_subida(obj):

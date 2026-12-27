@@ -706,6 +706,47 @@ def _icu_dos_quadros(dados):
     return icu
 
 
+def _minuscula(texto):
+    """O texto com a primeira letra minúscula (as siglas dos quadros ficam)."""
+    return texto[:1].lower() + texto[1:]
+
+
+def _secao_alimentadores(dados):
+    """Alimentadores e queda de tensão da entrada ao último ponto (``core.distribuicao``)."""
+    resultado = dados.get("alimentadores")
+    if not resultado or not resultado["alimentadores"]:
+        return None, [], []
+    from freecad.Circuits.core import distribuicao  # importa este módulo, pelo disjuntor geral
+    limite, blocos, linhas = resultado["limite"], [], []
+    avisos = [f"Alimentadores: {aviso}" for aviso in resultado["avisos"]]
+    nomes = {a["id"]: a["nome"] for a in resultado["alimentadores"]}
+    blocos.append(("paragrafo", "Queda de tensão somada desde a entrada: os alimentadores do caminho mais o circuito "
+                                f"terminal de maior queda, até {br_g(limite)} % (NBR 5410, 6.2.7). A corrente de cada "
+                                "alimentador é a demanda do quadro mais a dos quadros que ele alimenta, sem diversidade."))
+    blocos.append(("formula", "ΔV% = b · (ρ · cos φ / S + λ · sen φ) · L · I / V × 100, com b = √3 no trifásico e 2 no "
+                              "monofásico; a maior entre cos φ = 1 e cos φ = 0,92"))
+    for a in resultado["alimentadores"]:
+        completo = not a["falta"]
+        pior = a["pior"]
+        circuito = "-" if not pior["queda"] else f"{br_g(pior['queda'])} (limite)" if pior["suposta"] else f"{br(pior['queda'])} (C{pior['numero']})"
+        linhas.append([a["nome"], a["origem"], br(a["corrente"], 1), br_g(a["secao"]) if a["secao"] else "-",
+                       br(a["comprimento"], 1) if a["comprimento"] else "-",
+                       br(a["queda"]) if a["queda"] is not None else "-", br(a["acumulada"]) if completo else "-",
+                       circuito, br(a["total"]) if completo else "-",
+                       "a conferir" if a["ok"] is None else _ok(a["ok"])])
+        if a["ok"] is not True:
+            avisos.append(f"Alimentador do {a['nome']}: {_minuscula(distribuicao.situacao(a, nomes))}"
+                          + (f"; cabo que atende: {br_g(a['sugerida'])} mm²" if a["sugerida"] > a["secao"] else "") + ".")
+        if completo:
+            parcelas = " + ".join(br(x["queda"]) for x in distribuicao.caminho(a, resultado))
+            blocos.append(("formula", f"{a['nome']}: {parcelas}{' + ' + br(pior['queda']) if pior['queda'] else ''} = {br(a['total'])} % ≤ "
+                                      f"{br_g(limite)} % → {_ok(a['total'] <= limite + 1e-9)}"))
+    blocos.insert(2, ("tabela", ["Quadro", "Origem", "I [A]", "Cabo [mm²]", "L [m]", "ΔV [%]", "ΔV até o quadro [%]",
+                                 "ΔV do circuito [%]", "ΔV total [%]", "Situação"], linhas,
+                      [1.2, 1.2, 0.9, 0.9, 0.9, 0.9, 1.1, 1.3, 1.0, 1.3]))
+    return "Alimentadores e queda de tensão total", blocos + [("aviso", a) for a in avisos], avisos
+
+
 def _secao_gerador(dados):
     g = dados.get("gerador")
     if not g or not g.get("resumo"):
@@ -1031,7 +1072,7 @@ def montar(dados):
 
     Args:
         dados: de ``services.memorial.coletar``: ``projeto``, ``contagem``, ``parametros``,
-            ``rotulos_parametros``, ``ambientes``, ``luminotecnico``, ``quadros``, ``curto``,
+            ``rotulos_parametros``, ``ambientes``, ``luminotecnico``, ``quadros``, ``alimentadores``, ``curto``,
             ``aterramento``, ``spda``, ``gerador``, ``centro_medicao``, ``murais``, ``ocupacao``, ``avisos``.
         Blocos: ``paragrafo``, ``formula``, ``lista``, ``aviso``, ``subtitulo``, ``tabela`` e ``desenho``
         (geometria em mm de ``core.centro_medicao.mural``: linhas, círculos, textos e limites).
@@ -1053,6 +1094,10 @@ def montar(dados):
         titulo, blocos, avisos_q = _secao_quadro(q, parametros, icc or None)
         secoes.append((titulo, blocos))
         avisos += avisos_q
+    titulo, blocos, avisos_alimentadores = _secao_alimentadores(dados)
+    if titulo:
+        secoes.append((titulo, blocos))
+        avisos += avisos_alimentadores
     titulo, blocos, avisos_curto = _secao_curto(dados)
     if titulo:
         secoes.append((titulo, blocos))

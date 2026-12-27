@@ -27,7 +27,7 @@ CAMPOS = {
     "temperatura_ambiente": (30.0, "Temperatura ambiente [°C]", "Temperatura do ar onde passam os cabos"),
     "temperatura_solo": (20.0, "Temperatura do solo [°C]", "Para linhas enterradas"),
     "queda_terminal": (4.0, "Queda máxima nos circuitos terminais [%]", "NBR 5410: 4 % a partir do quadro"),
-    "queda_total": (7.0, "Queda máxima total [%]", "NBR 5410: 7 % desde a entrada, com o alimentador"),
+    "queda_total": (7.0, "Queda máxima total [%]", "NBR 5410, 6.2.7: 7 % a partir do transformador; 5 % a partir do ponto de entrega em baixa tensão da concessionária"),
     "tempo_curto": (0.0, "Tempo de atuação no curto [s]",
                     "0 não verifica: disjuntores limitadores têm I²t menor que I²·t; confira no catálogo. "
                     "Preencha (ex.: 0,1 s) para verificar S ≥ I·√t / k"),

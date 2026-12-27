@@ -502,6 +502,14 @@ def scenario(doc):
     generator.generate()
     result["steps"]["pdf_gerado"] = os.path.getsize(pdf_path) > 0
 
+    locate("freecad.Circuits.UI.dialogs.alimentadores_dialog:AlimentadoresDialog").exec_ = (
+        lambda self: (self.comprimentos[0].setValue(60), self.usar_sugeridos(), 1)[-1])
+    run("CalcAlimentadores")
+    run("CalcAlimentadores")  # segunda vez: a mesma planilha
+    folhas_alim = [o for o in doc.Objects if hasattr(o, "alimentadores_do_projeto")]
+    result["steps"]["alimentadores"] = [len(folhas_alim)] + [
+        str(folhas_alim[0].getContents(f"{c}4")) for c in "ACDEGLMN"] if folhas_alim else []
+
     run("PlanilhaQuantitativos")
     run("PlanilhaQuantitativos")  # segunda vez: a mesma planilha, refeita
     run("RevisaoComponentes")
