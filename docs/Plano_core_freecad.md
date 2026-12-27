@@ -26,6 +26,7 @@ resolve **um** problema, pequeno, com a issue antes.
 | 3 | TechDraw | O corte processa todos os sólidos, até os que o plano não toca | 561 sólidos: 0,67 s; só os 30 cruzados: 0,13 s, mesmo volume | C++ | médio |
 | 4 | Part (vista 3D) | A malha é refeita a cada gravação da forma, no meio do comando | 200 tubos: 1,5 s visíveis, 0,02 s ocultos | C++ | grande |
 | 5 | Coin3D / Part | Cerca de 25 a 28 nós de cena por objeto, mesmo para três linhas | 1000 objetos: 25 mil nós; num só: cerca de 100 | C++ | diagnóstico |
+| 7 | TechDraw (tela) | Cada aresta posta na vista mede de novo todas as anteriores | corte com 722 arestas no 1.1.3: 10 a 15 s de tela travada por desenho; 1.0.0: menos de 1 s | C++ | pequeno a médio |
 | 6 | Gui | Um observador da interface em Python derruba o FreeCAD ao ler `.Object` de uma vista em construção | falha certa no 1.0.0 e no 1.1.3 | C++ | pequeno |
 
 ### 1. Draft: não selecionar cada objeto criado
@@ -94,11 +95,23 @@ resolve **um** problema, pequeno, com a issue antes.
 - **Teste:** um observador que lê `.Object` e a criação de um `Part::Box`.
 - Falta procurar no GitHub deles se já existe uma issue.
 
+### 7. TechDraw: não medir a vista a cada aresta
+- **O que acontece:** `QGIViewPart::drawAllEdges` e `drawAllVertexes` chamam `addToGroup` para cada item; o Qt
+  chama `prepareGeometryChange`, que pede o `boundingRect` da vista, e `QGIView::customChildrenBoundingRect`
+  percorre todos os filhos. Em cada aresta, `QGIEdge::boundingRect` chama `shape()`, que lê a preferência
+  `EdgeFuzz` de novo (busca no XML). O tempo cresce com o quadrado do número de arestas.
+- **Como foi visto:** pilha do processo travado (`eu-stack`), 5 amostras em pontos diferentes, todas aí.
+- **Ideias:** ler `EdgeFuzz` uma vez por desenho; guardar o retângulo da vista enquanto os itens entram.
+- **Ganho:** qualquer corte ou vista com centenas de arestas, em qualquer bancada. É o melhor ponto para
+  começar no TechDraw: a causa está localizada e a medida é grande.
+- **Falta:** ver se o `main` ainda faz assim e procurar issue igual no GitHub deles.
+- **Na bancada:** o corte da folha já não usa essa vista (é um símbolo SVG).
+
 ## O que não entra
 - **Malha fina do 1.0** (6,4°): o `main` já usa 28,5°. A bancada já corrige no 1.0. Há quem ache a malha
   atual grossa demais em curvas pequenas ([13433](https://github.com/FreeCAD/FreeCAD/issues/13433)).
 - **`get_svg` do Draft:** parecia pesado no perfil, mas custa cerca de 0,1 ms por objeto. A lentidão da
-  planta na folha é da bancada, que gera o desenho duas vezes: corrigir aqui.
+  planta na folha era da bancada, que gerava o desenho várias vezes: corrigido aqui.
 - **Travamento do corte fora do modelo:** suspeita levantada lendo o código, testada e não confirmada.
 - **Reescrever em Rust:** o núcleo é C++ sobre OCCT e Qt; nenhum ponto acima depende da linguagem.
 

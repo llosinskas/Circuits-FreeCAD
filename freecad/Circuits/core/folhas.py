@@ -829,5 +829,35 @@ def marcas_do_corte(p1, p2, letra, tamanho_seta):
     return {"setas": setas, "letras": letras}
 
 
+COR_SUPERFICIE_CORTADA = "#d3d7df"
+TRACO_VISTO_MM, TRACO_CORTADO_MM = 0.35, 0.5  # no papel
+
+
+def _caminho(linha, fechado=False):
+    return "M " + " L ".join(f"{x:.6g},{y:.6g}" for x, y in linha) + (" Z" if fechado else "")
+
+
+def svg_do_corte(linhas, superficies, fator):
+    """Corpo SVG do corte, em mm do modelo, como os do ``Draft.get_svg``.
+
+    Args:
+        linhas: [[(x, y), ...]] o que se vê atrás do plano (x ao longo da linha de corte, y = altura).
+        superficies: [[contorno, furo, ...]] de cada superfície cortada, pintada e de contorno mais grosso.
+        fator: escala da vista (as espessuras são as do papel).
+    """
+    if not linhas and not superficies:
+        return ""
+    partes = []
+    if superficies:
+        d = " ".join(_caminho(contorno, True) for contornos in superficies for contorno in contornos)
+        partes.append(f'<path d="{d}" fill="{COR_SUPERFICIE_CORTADA}" fill-rule="evenodd" stroke="#000000" '
+                      f'stroke-width="{TRACO_CORTADO_MM / fator:.6g}" stroke-linejoin="round"/>')
+    if linhas:
+        d = " ".join(_caminho(linha) for linha in linhas)
+        partes.append(f'<path d="{d}" fill="none" stroke="#000000" stroke-width="{TRACO_VISTO_MM / fator:.6g}" '
+                      'stroke-linecap="round" stroke-linejoin="round"/>')
+    return '<g transform="scale(1,-1)">' + "".join(partes) + "</g>"
+
+
 def titulo_do_corte(letra):
     return f"Corte {letra}-{letra}"

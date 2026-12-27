@@ -476,7 +476,7 @@ Botão **Folhas ▾** (barra *Quadros e documentos*). As folhas são do TechDraw
 3. **Corte na folha**: desenhe na planta uma linha onde o corte passa, selecione e clique. Sai o corte do modelo 3D (gere o **Modelo 3D** antes), com a letra (Corte A-A) e as setas na planta. Quem olha fica à esquerda da linha, do primeiro para o segundo ponto, e olha para a direita dela.
 4. **Detalhe na folha**: desenhe um círculo (ou retângulo) em volta do que quer ampliar, selecione e clique. Sai o detalhe D1, D2... da planta, recortado no retângulo em volta da forma, em pelo menos o dobro da escala da folha, e o nome dele aparece na planta.
 5. **Organizar folha**: arruma de novo as vistas da folha, na escala que você escolher ou na maior que couber.
-6. **Atualizar folhas**: depois de mudar o projeto, redesenha as plantas, diagramas e detalhes de todas as folhas no mesmo lugar e escala (os cortes e as tabelas o TechDraw atualiza sozinho).
+6. **Atualizar folhas**: depois de mudar o projeto, redesenha as plantas, diagramas, detalhes e cortes de todas as folhas no mesmo lugar e escala (as tabelas o TechDraw atualiza sozinho). Os cortes de versões anteriores, que travavam o FreeCAD 1.1 por vários segundos, viram desenho leve no mesmo lugar, a não ser que tenham cotas.
 
 **Carimbo paramétrico:** os campos do carimbo vêm de fontes, como os rótulos de informações do projeto no Revit, e se atualizam sozinhos em todas as folhas:
 

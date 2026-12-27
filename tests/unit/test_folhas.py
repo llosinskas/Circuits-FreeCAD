@@ -276,5 +276,20 @@ class TestFaixaDeDestaque(unittest.TestCase):
         self.assertIn("#F5C400", folhas.modelo_svg("A3"))  # padrão: Elétrico
 
 
+class TestSvgDoCorte(unittest.TestCase):
+    def test_linhas_e_superficies_cortadas(self):
+        parede = [[(0, 0), (150, 0), (150, 2800), (0, 2800)], [(50, 1000), (100, 1000), (100, 1200)]]
+        svg = folhas.svg_do_corte([[(0, 0), (5000, 0)], [(150, 2800), (5000, 2800)]], [parede], 0.02)
+        ET.fromstring(svg)
+        self.assertEqual(folhas.limites_do_svg(svg), (0.0, 0.0, 5000.0, 2800.0))
+        self.assertIn('scale(1,-1)', svg)  # Y do modelo para cima
+        self.assertIn('fill-rule="evenodd"', svg)  # o furo da superfície fica vazado
+        self.assertIn(f'stroke-width="{0.35 / 0.02:.6g}"', svg)  # espessura no papel
+        self.assertEqual(svg.count("<path"), 2)  # um caminho para as superfícies e um para todas as linhas
+
+    def test_sem_nada(self):
+        self.assertEqual(folhas.svg_do_corte([], [], 0.02), "")
+
+
 if __name__ == "__main__":
     unittest.main()

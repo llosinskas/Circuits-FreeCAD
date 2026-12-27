@@ -542,7 +542,16 @@ def scenario(doc):
     run("DetalheQuadro")  # folha própria, com a espinha de peixe
     Gui.Selection.clearSelection()
     dialogo_quadro.get_dados = dados_quadro
+    import Draft
+    linha_corte = Draft.make_wire([App.Vector(-500, 1000, 0), App.Vector(6000, 1000, 0)], face=False)
+    doc.recompute()
+    Gui.Selection.clearSelection()
+    Gui.Selection.addSelection(linha_corte)
+    run("CorteNaFolha")
+    Gui.Selection.clearSelection()
     run("AtualizarFolhas")
+    result["steps"]["corte"] = [(o.TypeId, o.Label, "evenodd" in o.Symbol, len(o.Symbol) > 500)
+                                for o in doc.Objects if '"tipo": "corte"' in str(getattr(o, "vista_circuits", ""))]
     folhas_bancada = [o for o in doc.Objects if o.TypeId == "TechDraw::DrawPage"]
     result["steps"]["detalhamentos"] = {
         "detalhes": sorted(o.Label for o in doc.Objects if hasattr(o, "detalhe_tipico")),

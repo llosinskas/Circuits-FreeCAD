@@ -9,11 +9,15 @@ qualquer grupo ou objeto) são ``TechDraw::DrawViewSymbol`` com o SVG do
 O desenho fica guardado na vista: ``atualizar`` refaz o SVG a partir do modelo,
 mantendo o lugar. Cada vista guarda em ``vista_circuits`` (JSON) o que mostra.
 
-O corte é uma ``TechDraw::DrawViewSection`` do modelo 3D, feita a partir de uma linha
-desenhada na planta; a vista de cima do 3D, base dos cortes, fica escondida na folha.
+O corte do modelo 3D, feito a partir de uma linha desenhada na planta, também é um símbolo: a
+bancada corta os sólidos e projeta o que fica atrás (``geometria_do_corte``). O corte do TechDraw
+(``TechDraw::DrawViewSection``, com a base escondida na folha) travava o FreeCAD 1.1 por 10 a 15 s a
+cada desenho da vista: ao pôr cada aresta na tela, ele mede de novo todas as anteriores. A
+preferência ``CorteTechDraw`` volta a ele (para cotar o corte na folha, por exemplo).
 O detalhe é a planta recortada por um círculo (ou outra forma fechada) desenhado nela,
 numa escala maior.
 """
+import contextlib
 import datetime
 import json
 import os
@@ -22,12 +26,15 @@ import re
 
 import Draft
 import FreeCAD as App
+import Part
 
 from freecad.Circuits.core import detalhe_quadro
 from freecad.Circuits.core import folhas as regras
 from freecad.Circuits.services import parametros as servico_parametros
 from freecad.Circuits.services import pavimentos
 
+PREFERENCIAS = "User parameter:BaseApp/Preferences/Mod/Circuits"
+PREFERENCIA_CORTE = "CorteTechDraw"  # True: corte do TechDraw (DrawViewSection)
 MARCA_FOLHA = "folha_circuits"
 DESENHO_PRONTO = "desenho_folha"  # no App::Part do detalhe: o desenho de ``core.detalhe_quadro`` (JSON)
 MARCA_VISTA = "vista_circuits"
@@ -44,6 +51,50 @@ MARCAS_3D = ("pasta_3d", "descida_3d", "saida_3d", "prumada_3d", "conexoes_3d_de
 
 
 # --- folhas e carimbo ---------------------------------------------------------------------------
+
+_lote = None  # {"conteudo": {(fontes, fator): (svg, limites)}, "limites": {fontes: limites}, "fator", "recompute"}
+_cortes = {"solidos": [], "prontos": {}}  # cortes já calculados, enquanto os sólidos são os mesmos
+
+
+@contextlib.contextmanager
+def em_lote(doc):
+    """Enquanto as folhas são montadas ou arrumadas, cada desenho é convertido uma vez por escala e o
+    documento é recomputado uma vez só, no fim. Dentro do bloco, o que as vistas mostram não pode mudar."""
+    global _lote
+    if _lote is not None:
+        yield
+        return
+    _lote = {"conteudo": {}, "limites": {}, "fator": 1.0, "recompute": False}
+    try:
+        yield
+        recomputar = _lote["recompute"]
+    finally:
+        _lote = None
+    if recomputar:
+        doc.recompute()
+
+
+def _recomputar(doc):
+    if _lote is None:
+        doc.recompute()
+    else:
+        _lote["recompute"] = True
+
+
+def _por(obj, **valores):
+    """Grava só o que muda: gravar o mesmo valor faz o TechDraw refazer a vista."""
+    for nome, valor in valores.items():
+        atual = getattr(obj, nome, None)
+        if isinstance(valor, (int, float)) and not isinstance(valor, bool):
+            try:
+                igual = abs(_mm(atual) - valor) < 1e-9
+            except (TypeError, ValueError):
+                igual = False
+        else:
+            igual = (list(atual) if isinstance(valor, list) and atual is not None else atual) == valor
+        if not igual:
+            setattr(obj, nome, valor)
+
 
 def _mm(valor):
     """Número em mm de uma propriedade de comprimento (X e Y das vistas são grandezas)."""
@@ -381,7 +432,7 @@ def nova_folha(doc, formato=regras.FORMATO_PADRAO, titulo="Planta baixa"):
     preencher(folha, valores)  # o que veio da folha anterior vai para os parâmetros, se faltar lá
     _garantir_propriedades(folha)
     renumerar(doc)
-    doc.recompute()
+    _recomputar(doc)
     return folha
 
 
@@ -464,8 +515,36 @@ def svg_do_objeto(obj, fator):
 
 def conteudo(doc, info, fator):
     """(SVG completo, limites do desenho no modelo) da vista 2D descrita em ``info``."""
-    objetos = objetos_2d([doc.getObject(n) for n in info["fontes"]])
-    corpos = [svg_do_objeto(obj, fator) for obj in objetos]
+    fontes = _chave_das_fontes(doc, info)
+    if _lote is not None and (fontes, fator) in _lote["conteudo"]:
+        return _lote["conteudo"][fontes, fator]
+    resultado = _converter(doc, info, fator)
+    if _lote is not None:
+        _lote["conteudo"][fontes, fator] = resultado
+        _lote["limites"][fontes] = resultado[1]
+    return resultado
+
+
+def _chave_das_fontes(doc, info):
+    return json.dumps(_pontos_do_corte(doc, info)) if info["tipo"] == "corte" else tuple(info["fontes"])
+
+
+def limites_do_conteudo(doc, info, provavel):
+    """Limites do desenho no modelo, que não dependem da escala. Se ainda não foi medido neste lote, converte
+    na escala ``provavel``: se for a que sair, a mesma conversão serve para desenhar."""
+    if _lote is not None:
+        fontes = _chave_das_fontes(doc, info)
+        if fontes in _lote["limites"]:
+            return _lote["limites"][fontes]
+    return conteudo(doc, info, provavel)[1]
+
+
+def _converter(doc, info, fator):
+    if info["tipo"] == "corte":
+        corpos = [regras.svg_do_corte(*_geometria_guardada(doc, *_pontos_do_corte(doc, info)), fator)]
+    else:
+        objetos = objetos_2d([doc.getObject(n) for n in info["fontes"]])
+        corpos = [svg_do_objeto(obj, fator) for obj in objetos]
     return regras.montar_simbolo(corpos, regras.unidades_por_mm(App.Version())), regras.limites_do_svg("".join(corpos))
 
 
@@ -479,7 +558,7 @@ def _info(vista):
 def _gravar_info(vista, info):
     if not hasattr(vista, MARCA_VISTA):
         vista.addProperty("App::PropertyString", MARCA_VISTA, "Circuits", "O que a vista da bancada mostra (JSON)")
-    setattr(vista, MARCA_VISTA, json.dumps(info, ensure_ascii=False))
+    _por(vista, **{MARCA_VISTA: json.dumps(info, ensure_ascii=False)})
 
 
 def _vistas(folha):
@@ -498,13 +577,16 @@ def _titulo(doc, folha, vista):
     return titulo
 
 
-def _nova_vista(doc, folha, tipo_td, nome, rotulo, info):
+def _nova_vista(doc, folha, tipo_td, nome, rotulo, info, titulo=None):
+    """Cria a vista e o título dela (``titulo``: o que já existe, de outra vista que esta substitui)."""
     vista = doc.addObject(tipo_td, nome)
     _gravar_info(vista, info)
     vista.Label = rotulo
     if hasattr(vista, "ScaleType"):
         vista.ScaleType = "Custom"
     folha.addView(vista)
+    if titulo is not None:
+        setattr(titulo, MARCA_TITULO, vista.Name)
     _titulo(doc, folha, vista)
     return vista
 
@@ -686,6 +768,116 @@ def _pontos_da_linha(linha):
     return (pontos[0].x, pontos[0].y), (pontos[-1].x, pontos[-1].y), pontos[0].z
 
 
+DESVIO_CURVA_MM = 0.25  # das curvas do corte, no modelo
+
+
+def _corte_do_techdraw():
+    return bool(App.ParamGet(PREFERENCIAS).GetBool(PREFERENCIA_CORTE, False))
+
+
+def _solidos_globais(obj):
+    """Sólidos do objeto na posição do documento (o quadro 3D, por exemplo, fica dentro de um ``App::Part``)."""
+    forma = obj.Shape
+    try:
+        ajuste = obj.getGlobalPlacement().multiply(obj.Placement.inverse())
+        if not ajuste.isIdentity():
+            forma = forma.copy()
+            forma.transformShape(ajuste.toMatrix())
+    except Exception:
+        pass
+    return forma.Solids
+
+
+def _polilinha(aresta):
+    if len(aresta.Vertexes) == 2 and isinstance(aresta.Curve, (Part.Line, Part.LineSegment)):
+        pontos = [v.Point for v in aresta.Vertexes]
+    else:
+        pontos = aresta.discretize(Deflection=DESVIO_CURVA_MM)
+    return [(p.x, p.y) for p in pontos]
+
+
+def geometria_do_corte(doc, p1, p2):
+    """Corta os sólidos visíveis pelo plano vertical de P1 a P2 e projeta o que fica atrás dele.
+
+    Returns:
+        (linhas, superfícies) de ``core.folhas.svg_do_corte``.
+    """
+    import TechDraw
+
+    plano = regras.corte(p1, p2)
+    nx, ny, _ = plano["normal"]
+    ux, uy, _ = plano["xdirecao"]
+    x0, y0 = plano["origem"]
+    # para o sistema da vista: x ao longo da linha, y = altura, z para quem olha (o plano é z = 0)
+    matriz = App.Matrix(ux, uy, 0, -(ux * x0 + uy * y0), 0, 0, 1, 0, nx, ny, 0, -(nx * x0 + ny * y0), 0, 0, 0, 1)
+    atras, superficies = [], []
+    for obj in solidos_do_modelo(doc):
+        for solido in _solidos_globais(obj):
+            solido = solido.transformed(matriz)
+            caixa = solido.BoundBox
+            if caixa.ZMin >= -1e-6:  # na frente do plano: não aparece
+                continue
+            if caixa.ZMax <= 1e-6:
+                atras.append(solido)
+                continue
+            frente = Part.makeBox(caixa.XLength + 20, caixa.YLength + 20, caixa.ZMax + 10,
+                                  App.Vector(caixa.XMin - 10, caixa.YMin - 10, 0))
+            try:
+                resto = solido.cut(frente)
+            except Exception as erro:
+                App.Console.PrintWarning(f"{obj.Label} ficou fora do corte: {erro}\n")
+                continue
+            atras += resto.Solids
+            for face in resto.Faces:
+                if abs(face.BoundBox.ZMin) < 1e-4 and abs(face.BoundBox.ZMax) < 1e-4:
+                    superficies.append([[(p.x, p.y) for p in fio.discretize(Deflection=DESVIO_CURVA_MM)]
+                                        for fio in [face.OuterWire] + [f for f in face.Wires
+                                                                       if not f.isSame(face.OuterWire)]])
+    if not atras:
+        return [], superficies
+    projecao = TechDraw.projectEx(Part.makeCompound(atras), App.Vector(0, 0, 1))
+    # arestas vivas e contornos aparentes visíveis; as emendas entre tangentes ficam de fora
+    linhas = [_polilinha(aresta) for indice in (0, 3) for aresta in projecao[indice].Edges]
+    return linhas, superficies
+
+
+def _posicao_global(obj):
+    try:
+        return tuple(obj.getGlobalPlacement().toMatrix().A)
+    except Exception:
+        return ()
+
+
+def _geometria_guardada(doc, p1, p2):
+    """O corte já calculado, se os sólidos visíveis são os mesmos e estão no mesmo lugar; senão, calcula.
+    As formas ficam guardadas para a comparação ser com elas, e não com um código que pode se repetir."""
+    solidos = [(doc.Name, obj.Name, _posicao_global(obj), obj.Shape) for obj in solidos_do_modelo(doc)]
+    antes = _cortes["solidos"]
+    if len(antes) != len(solidos) or any(a[:3] != b[:3] or not (a[3] is b[3] or a[3].isSame(b[3]))
+                                         for a, b in zip(antes, solidos)):
+        _cortes.update(solidos=solidos, prontos={})
+    if (p1, p2) not in _cortes["prontos"]:
+        _cortes["prontos"][p1, p2] = geometria_do_corte(doc, p1, p2)
+    return _cortes["prontos"][p1, p2]
+
+
+def _pontos_do_corte(doc, info):
+    """P1 e P2 da linha do corte; se ela foi apagada, os da última vez."""
+    linha = doc.getObject(info["fontes"][0])
+    if linha is not None:
+        return _pontos_da_linha(linha)[:2]
+    return tuple(tuple(p) for p in info["pontos"])
+
+
+def _letra_do_corte(doc, linha):
+    usadas = [getattr(o, MARCA_CORTE) for o in doc.Objects if hasattr(o, MARCA_CORTE)]
+    letra = getattr(linha, MARCA_CORTE, "") or regras.proxima_letra(usadas)
+    if not hasattr(linha, MARCA_CORTE):
+        linha.addProperty("App::PropertyString", MARCA_CORTE, "Circuits", "Letra do corte desenhado na folha")
+    setattr(linha, MARCA_CORTE, letra)
+    return letra
+
+
 def inserir_corte(doc, folha, linha):
     """Corte do modelo 3D pela linha desenhada na planta (as setas olham para a direita dela).
 
@@ -695,14 +887,20 @@ def inserir_corte(doc, folha, linha):
     solidos = solidos_do_modelo(doc)
     if not solidos:
         return None
+    letra = _letra_do_corte(doc, linha)
     p1, p2, z = _pontos_da_linha(linha)
+    if _corte_do_techdraw():
+        vista = _corte_nativo(doc, folha, linha, letra, p1, p2, solidos)
+    else:
+        info = {"tipo": "corte", "fontes": [linha.Name], "letra": letra, "pontos": [p1, p2]}
+        vista = _nova_vista(doc, folha, "TechDraw::DrawViewSymbol", "Corte", regras.titulo_do_corte(letra), info)
+    _desenhar_marcas_do_corte(doc, linha, p1, p2, z, letra)
+    return vista
+
+
+def _corte_nativo(doc, folha, linha, letra, p1, p2, solidos):
     limites = _limites_3d(solidos)
     plano = regras.corte(p1, p2, ((limites[0] + limites[3]) / 2.0, (limites[1] + limites[4]) / 2.0))
-    usadas = [getattr(o, MARCA_CORTE) for o in doc.Objects if hasattr(o, MARCA_CORTE)]
-    letra = getattr(linha, MARCA_CORTE, "") or regras.proxima_letra(usadas)
-    if not hasattr(linha, MARCA_CORTE):
-        linha.addProperty("App::PropertyString", MARCA_CORTE, "Circuits", "Letra do corte desenhado na folha")
-    setattr(linha, MARCA_CORTE, letra)
     largura, altura = regras.tamanho_do_corte(limites, plano)
     base = _base_dos_cortes(doc, folha, solidos)
     info = {"tipo": "corte", "fontes": [linha.Name], "letra": letra, "largura": largura, "altura": altura}
@@ -721,8 +919,38 @@ def inserir_corte(doc, folha, linha):
             setattr(vista, propriedade, valor)
         except Exception:
             pass
-    _desenhar_marcas_do_corte(doc, linha, p1, p2, z, letra)
     return vista
+
+
+def _eh_desenho(vista, info):
+    """A bancada faz o SVG da vista (planta, detalhe e corte; o corte do TechDraw e a tabela, não)."""
+    return info.get("tipo") in ("desenho", "detalhe") or (
+        info.get("tipo") == "corte" and vista.TypeId == "TechDraw::DrawViewSymbol")
+
+
+def _converter_corte_antigo(doc, folha, vista, info):
+    """Corte do TechDraw feito por versões anteriores: vira desenho no mesmo lugar, se nada depende dele
+    (cotas, por exemplo) e a linha ainda existe. Devolve a vista nova, ou None se ficou como estava."""
+    linha = doc.getObject((info.get("fontes") or [""])[0])
+    if vista.TypeId != "TechDraw::DrawViewSection" or linha is None or "fator" not in info or _corte_do_techdraw():
+        return None
+    titulo = _titulo(doc, folha, vista)
+    if any(o.Name not in (folha.Name, titulo.Name) for o in vista.InList) \
+            or any(getattr(vista, p, None) for p in ("CosmeticEdges", "CosmeticVertexes", "CenterLines")):
+        return None
+    rotulo, x, y, base = vista.Label, _mm(vista.X), _mm(vista.Y), vista.BaseView
+    folha.removeView(vista)
+    doc.removeObject(vista.Name)
+    if base is not None and hasattr(base, MARCA_BASE) and not any(
+            v.TypeId == "TechDraw::DrawViewSection" for v in folha.Views):
+        folha.removeView(base)
+        doc.removeObject(base.Name)
+    p1, p2, _ = _pontos_da_linha(linha)
+    novo = {k: v for k, v in info.items() if k not in ("largura", "altura")}
+    novo["pontos"] = [p1, p2]
+    nova = _nova_vista(doc, folha, "TechDraw::DrawViewSymbol", "Corte", rotulo, novo, titulo)
+    _por(nova, X=x, Y=y)
+    return nova
 
 
 def _desenhar_marcas_do_corte(doc, linha, p1, p2, z, letra):
@@ -749,10 +977,12 @@ def _desenho_do_detalhe(clip):
     return next((v for v in getattr(clip, "Views", []) if v.TypeId == "TechDraw::DrawViewSymbol"), None)
 
 
-def _tamanho(doc, vista, info):
-    """(largura, altura) no modelo para ``core.folhas.organizar``."""
-    if info["tipo"] == "desenho":
-        _, limites = conteudo(doc, info, 1.0)
+def _tamanho(doc, vista, info, provavel=1.0):
+    """(largura, altura) no modelo para ``core.folhas.organizar``. O desenho é medido na escala em que
+    deve sair (a de agora, ou a ``provavel``), para a mesma conversão servir depois."""
+    if info["tipo"] != "detalhe" and _eh_desenho(vista, info):
+        limites = limites_do_conteudo(doc, info, 1.0 / info["escala"] if info.get("escala")
+                                      else info.get("fator", provavel))
         return None if limites is None else (limites[2] - limites[0], limites[3] - limites[1])
     if info["tipo"] == "detalhe":
         regiao = _regiao(doc, info)
@@ -769,12 +999,14 @@ def _aplicar_desenho(doc, vista, info, fator, centro):
         desenho, regiao = _desenho_do_detalhe(vista), _regiao(doc, info)
         if desenho is None or regiao is None:
             return
-        desenho.Symbol, desenho.Scale = svg, fator
-        desenho.X, desenho.Y = regras.deslocamento_do_detalhe(limites, regiao, fator)
-        vista.Width, vista.Height = (regiao[2] - regiao[0]) * fator, (regiao[3] - regiao[1]) * fator
+        x, y = regras.deslocamento_do_detalhe(limites, regiao, fator)
+        _por(desenho, Symbol=svg, Scale=fator, X=x, Y=y)
+        _por(vista, Width=(regiao[2] - regiao[0]) * fator, Height=(regiao[3] - regiao[1]) * fator)
     else:
-        vista.Symbol, vista.Scale = svg, fator
-    vista.X, vista.Y = centro  # o TechDraw centra o desenho do símbolo no X, Y
+        _por(vista, Symbol=svg, Scale=fator)
+    _por(vista, X=centro[0], Y=centro[1])  # o TechDraw centra o desenho do símbolo no X, Y
+    if info["tipo"] == "corte":
+        info["pontos"] = _pontos_do_corte(doc, info)
     info.update(limites=list(limites), fator=fator)
     _gravar_info(vista, info)
 
@@ -785,11 +1017,24 @@ def organizar(doc, folha, escala=None):
     Returns:
         O resultado de ``core.folhas.organizar`` (``cabe`` False: use um formato maior).
     """
+    with em_lote(doc):
+        return _organizar(doc, folha, escala)
+
+
+def cabe(doc, folha):
+    """Se as vistas cabem na folha, sem desenhar nada (para montar a folha antes de ``organizar``)."""
+    return _arranjo(doc, folha)[0]["cabe"]
+
+
+def _arranjo(doc, folha, escala=None):
+    """(resultado de ``core.folhas.organizar``, [(vista, info)] na mesma ordem)."""
     formato = getattr(folha, MARCA_FOLHA, regras.FORMATO_PADRAO)
     entradas, vistas = [], []
-    for vista in _vistas(folha):
-        info = _info(vista)
-        tamanho_ = _tamanho(doc, vista, info)
+    infos = [(vista, _info(vista)) for vista in _vistas(folha)]
+    provavel = 1.0 / escala if escala else next(
+        (i["fator"] for v, i in infos if "fator" in i and not i.get("escala") and _eh_desenho(v, i)), _lote["fator"] if _lote else 1.0)
+    for vista, info in infos:
+        tamanho_ = _tamanho(doc, vista, info, provavel)
         if tamanho_ is None:
             continue
         entradas.append({"nome": vista.Name, "largura": tamanho_[0], "altura": tamanho_[1],
@@ -797,28 +1042,35 @@ def organizar(doc, folha, escala=None):
                          "escala": info.get("escala")})
         vistas.append((vista, info))
     resultado = regras.organizar(entradas, formato, escala)
+    if _lote is not None and resultado["escala"]:
+        _lote["fator"] = 1.0 / resultado["escala"]
+    return resultado, vistas
+
+
+def _organizar(doc, folha, escala):
+    resultado, vistas = _arranjo(doc, folha, escala)
     for (vista, info), arranjo in zip(vistas, resultado["vistas"]):
         centro = (arranjo["x"], arranjo["y"])
-        if info["tipo"] in ("desenho", "detalhe"):
+        if _eh_desenho(vista, info):
             _aplicar_desenho(doc, vista, info, arranjo["fator"], centro)
         else:
-            vista.Scale = arranjo["fator"]
-            vista.X, vista.Y = centro
+            _por(vista, Scale=arranjo["fator"], X=centro[0], Y=centro[1])
             info.update(fator=arranjo["fator"])
             _gravar_info(vista, info)
         titulo = _titulo(doc, folha, vista)
-        titulo.Text = regras.titulo_da_vista(info.get("rotulo") or vista.Label, arranjo["escala"], info["tipo"])
-        titulo.X, titulo.Y = arranjo["titulo_x"], arranjo["titulo_y"]
+        texto = regras.titulo_da_vista(info.get("rotulo") or vista.Label, arranjo["escala"], info["tipo"])
+        titulo_x = arranjo["titulo_x"]
         fonte = doc.getObject(info["fontes"][0]) if len(info.get("fontes", [])) == 1 else None
         if hasattr(fonte, DESENHO_PRONTO):  # várias vistas com nome próprio: o título fica no canto, não sob uma delas
-            largura = max(len(linha) for linha in titulo.Text) * regras.LARGURA_LETRA_TITULO
-            titulo.X = arranjo["x"] - arranjo["largura"] / 2 + largura / 2
+            largura = max(len(linha) for linha in texto) * regras.LARGURA_LETRA_TITULO
+            titulo_x = arranjo["x"] - arranjo["largura"] / 2 + largura / 2
+        _por(titulo, Text=texto, X=titulo_x, Y=arranjo["titulo_y"])
     texto = regras.escala_do_carimbo(resultado["escala"], [
         (a["escala"], bool(info.get("escala"))) for a, (_, info) in zip(resultado["vistas"], vistas)
         if info["tipo"] != "tabela"])
     if texto:
         preencher(folha, {"Escala": texto})
-    doc.recompute()
+    _recomputar(doc)
     return resultado
 
 
@@ -834,12 +1086,17 @@ def ajustar_fonte(vista):
 
 
 def atualizar(doc, folhas=None):
-    """Refaz o desenho das vistas 2D a partir do modelo, mantendo o lugar e a escala de cada uma;
-    nas tabelas, troca a fonte padrão pela legível (``ajustar_fonte``).
+    """Refaz o desenho das vistas 2D e dos cortes a partir do modelo, mantendo o lugar e a escala de cada
+    uma; nas tabelas, troca a fonte padrão pela legível (``ajustar_fonte``).
 
     Returns:
         Quantidade de vistas refeitas.
     """
+    with em_lote(doc):
+        return _atualizar(doc, folhas)
+
+
+def _atualizar(doc, folhas):
     total = 0
     for folha in folhas or listar_folhas(doc):
         for vista in _vistas(folha):
@@ -847,11 +1104,19 @@ def atualizar(doc, folhas=None):
             if info.get("tipo") == "tabela":
                 total += ajustar_fonte(vista)
                 continue
-            if info.get("tipo") not in ("desenho", "detalhe") or "fator" not in info:
+            if info.get("tipo") == "corte":
+                vista = _converter_corte_antigo(doc, folha, vista, info) or vista
+                info = _info(vista)
+                linha = doc.getObject((info.get("fontes") or [""])[0])
+                if linha is not None and "pontos" in info:  # a linha mudou de lugar: as setas também
+                    p1, p2, z = _pontos_da_linha(linha)
+                    if [list(p) for p in info["pontos"]] != [list(p1), list(p2)]:
+                        _desenhar_marcas_do_corte(doc, linha, p1, p2, z, info.get("letra", ""))
+            if not _eh_desenho(vista, info) or "fator" not in info:
                 continue
             # no lugar atual, mesmo que o usuário tenha arrastado a vista
             _aplicar_desenho(doc, vista, info, info["fator"], (_mm(vista.X), _mm(vista.Y)))
             total += 1
     atualizar_carimbos(doc)
-    doc.recompute()
+    _recomputar(doc)
     return total

@@ -50,7 +50,7 @@ class Objeto(types.SimpleNamespace):
 
 class Documento:
     def __init__(self):
-        self.Objects, self.Label, self.removidos = [], "Casa Silva", []
+        self.Name, self.Objects, self.Label, self.removidos = "Doc", [], "Casa Silva", []
         self.CreatedBy = "Projetista"
 
     def getObject(self, nome):
@@ -305,6 +305,127 @@ class TestFolhasServico(unittest.TestCase):
         self.assertEqual(dentro.Scale, fator)
         # planta de (0, -6000) a (10000, 0): centro (5000, -3000); região centrada em (1000, -1000)
         self.assertEqual((dentro.X, dentro.Y), (4000 * fator, -2000 * fator))
+
+    def _contar(self):
+        self.convertidos, original = [], self.s.Draft.get_svg.side_effect
+        self.s.Draft.get_svg.side_effect = lambda obj, **k: (self.convertidos.append(obj.Name), original(obj, **k))[1]
+
+    def test_arrumar_de_novo_converte_cada_desenho_uma_vez(self):
+        folha = self.s.nova_folha(self.doc, "A1")
+        self.s.inserir(self.doc, folha, [self.pav])
+        self.s.organizar(self.doc, folha)
+        self._contar()
+        self.s.organizar(self.doc, folha)  # a escala não muda: mede e desenha com a mesma conversão
+        self.assertEqual(sorted(self.convertidos), ["E1", "T1"])
+
+    def test_lote_guarda_as_conversoes_e_recomputa_uma_vez(self):
+        folha = self.s.nova_folha(self.doc, "A1")
+        self.s.inserir(self.doc, folha, [self.pav])
+        self.s.organizar(self.doc, folha)
+        self._contar()
+        with mock.patch.object(self.doc, "recompute") as recompute:
+            with self.s.em_lote(self.doc):
+                self.s.organizar(self.doc, folha)
+                with self.s.em_lote(self.doc):  # um dentro do outro
+                    self.s.organizar(self.doc, folha)
+                recompute.assert_not_called()
+            recompute.assert_called_once()
+        self.assertEqual(len(self.convertidos), 2)
+        self.s.organizar(self.doc, folha)  # fora do lote, lê o modelo de novo
+        self.assertEqual(len(self.convertidos), 4)
+
+    def test_ver_se_cabe_nao_desenha(self):
+        folha = self.s.nova_folha(self.doc, "A1")
+        vista = self.s.inserir(self.doc, folha, [self.pav])[0]
+        self._contar()
+        with self.s.em_lote(self.doc):
+            self.assertTrue(self.s.cabe(self.doc, folha))
+            self.assertFalse(hasattr(vista, "Symbol"))
+            outra = self.s.inserir(self.doc, folha, [self.pav])[0]
+            self.assertTrue(self.s.cabe(self.doc, folha))
+            self.assertEqual(len(self.convertidos), 2)  # o tamanho não depende da escala: medido uma vez
+        self.s.organizar(self.doc, folha)
+        self.assertTrue(vista.Symbol and outra.Symbol)
+
+    def test_nao_regrava_o_que_nao_mudou(self):
+        folha = self.s.nova_folha(self.doc, "A1")
+        vista = self.s.inserir(self.doc, folha, [self.pav])[0]
+        self.s.organizar(self.doc, folha)
+        gravadas = []
+
+        class Vigiada(type(vista)):
+            def __setattr__(self, nome, valor):
+                gravadas.append(nome)
+                super().__setattr__(nome, valor)
+
+        vista.__class__ = Vigiada
+        self.s.atualizar(self.doc)
+        self.s.organizar(self.doc, folha)
+        self.assertEqual(gravadas, [])  # gravar igual faz o TechDraw refazer a vista
+        self.eletroduto.svg = '<path d="M 0,0 L 10000,-5000"/>'
+        self.s.atualizar(self.doc)
+        self.assertIn("Symbol", gravadas)
+
+    def _folha_com_corte(self, do_techdraw=False):
+        self.s.App.ParamGet.return_value.GetBool.return_value = do_techdraw
+        forma = types.SimpleNamespace(isNull=lambda: False, Solids=[1],
+                                      isSame=lambda outra: False,
+                                      BoundBox=types.SimpleNamespace(XMin=0, YMin=0, ZMin=0, XMax=8000, YMax=5000,
+                                                                     ZMax=3000))
+        parede = Objeto(Name="Parede", Label="Parede", TypeId="Part::Feature", InList=[], Shape=forma,
+                        ViewObject=types.SimpleNamespace(Visibility=True))
+        self.linha = Objeto(Name="Linha", Label="Linha", TypeId="Part::Part2DObjectPython", InList=[],
+                            Points=[Vetor(0, 2500), Vetor(8000, 2500)],
+                            Placement=types.SimpleNamespace(multVec=lambda p: p))
+        self.doc.Objects += [parede, self.linha]
+        folha = self.s.nova_folha(self.doc, "A1")
+        with mock.patch.object(self.s.pavimentos, "guardar_junto"):
+            return folha, self.s.inserir_corte(self.doc, folha, self.linha)
+
+    GEOMETRIA = ([[(-8000, 0), (0, 0)]], [[[(-8000, 0), (-7850, 0), (-7850, 3000), (-8000, 3000)]]])
+
+    def test_corte_como_desenho(self):
+        with mock.patch.object(self.s, "geometria_do_corte", return_value=self.GEOMETRIA) as geometria:
+            folha, corte = self._folha_com_corte()
+            self.assertEqual((corte.TypeId, corte.Label), ("TechDraw::DrawViewSymbol", "Corte A-A"))
+            self.assertEqual(self.s.organizar(self.doc, folha)["escala"], 20)  # 8 × 3 m
+            self.assertIn("evenodd", corte.Symbol)
+            self.assertFalse([o for o in self.doc.Objects if hasattr(o, "base_dos_cortes")])
+            self.s.organizar(self.doc, folha)
+            self.s.atualizar(self.doc)
+            geometria.assert_called_once()  # o 3D não mudou: vale o corte já calculado
+            self.doc.getObject("Parede").Shape = types.SimpleNamespace(**vars(self.doc.getObject("Parede").Shape))
+            self.s.atualizar(self.doc)
+            self.assertEqual(geometria.call_count, 2)
+            # a linha apagada não perde o corte: vale o lugar guardado
+            self.doc.removeObject("Linha")
+            self.s.atualizar(self.doc)
+            self.assertEqual(geometria.call_args.args[1:], ((0, 2500), (8000, 2500)))
+
+    def test_corte_antigo_do_techdraw_vira_desenho_ao_atualizar(self):
+        folha, antigo = self._folha_com_corte(do_techdraw=True)
+        self.s.organizar(self.doc, folha)
+        antigo.X = 333.0
+        titulo = next(v for v in folha.Views if getattr(v, "titulo_de", "") == antigo.Name)
+        self.s.App.ParamGet.return_value.GetBool.return_value = False
+        folha.removeView = folha.Views.remove
+        antigo.InList = [folha]
+        with mock.patch.object(self.s, "geometria_do_corte", return_value=self.GEOMETRIA), \
+                mock.patch.object(self.s.pavimentos, "guardar_junto"):
+            self.s.atualizar(self.doc)
+        cortes = [v for v in self.s._vistas(folha)]
+        self.assertEqual([(v.TypeId, v.Label, v.X, v.Scale) for v in cortes],
+                         [("TechDraw::DrawViewSymbol", "Corte A-A", 333.0, 0.05)])
+        self.assertEqual([v for v in folha.Views if getattr(v, "titulo_de", "") == cortes[0].Name], [titulo])
+        self.assertFalse([o for o in self.doc.Objects if o.TypeId == "TechDraw::DrawViewSection"
+                          or hasattr(o, "base_dos_cortes")])
+
+    def test_corte_antigo_com_cota_fica(self):
+        folha, antigo = self._folha_com_corte(do_techdraw=True)
+        self.s.App.ParamGet.return_value.GetBool.return_value = False
+        antigo.InList = [folha, Objeto(Name="Cota", TypeId="TechDraw::DrawViewDimension")]
+        self.s.atualizar(self.doc)
+        self.assertIn(antigo, folha.Views)
 
     def test_corte_pela_linha_da_planta(self):
         forma = types.SimpleNamespace(isNull=lambda: False, Solids=[1],

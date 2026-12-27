@@ -496,6 +496,11 @@ def distribuir_em_folhas(doc, entradas, conteudo, titulo, formato):
     Returns:
         [(rótulo, folha)] na ordem das entradas (folha None se o objeto não tem desenho).
     """
+    with folhas.em_lote(doc):
+        return _distribuir(doc, entradas, conteudo, titulo, formato)
+
+
+def _distribuir(doc, entradas, conteudo, titulo, formato):
     reaproveitar = folhas_marcadas(doc, conteudo)
     outro_formato = [f for f in reaproveitar if str(getattr(f, folhas.MARCA_FOLHA, "")) != formato]
     reaproveitar = [f for f in reaproveitar if f not in outro_formato]
@@ -504,6 +509,8 @@ def distribuir_em_folhas(doc, entradas, conteudo, titulo, formato):
     usadas, resultado = [], []
 
     def proxima():
+        if usadas:  # a anterior está completa: agora sim, desenha
+            folhas.organizar(doc, usadas[-1])
         folha = reaproveitar.pop(0) if reaproveitar else folhas.nova_folha(doc, formato, titulo)
         marcar_folha(folha, conteudo)
         usadas.append(folha)
@@ -522,22 +529,21 @@ def distribuir_em_folhas(doc, entradas, conteudo, titulo, formato):
             continue
         vista = vistas[0]
         _rotular(vista, rotulo, escala)
-        cabe = folhas.organizar(doc, atual)["cabe"]
-        if not cabe and len(folhas._vistas(atual)) > 1:
+        if len(folhas._vistas(atual)) > 1 and not folhas.cabe(doc, atual):
             _remover_vista(doc, atual, vista)
-            folhas.organizar(doc, atual)
             atual = proxima()
             vista = folhas.inserir(doc, atual, [obj])[0]
             _rotular(vista, rotulo, escala)
-            folhas.organizar(doc, atual)
         resultado.append((rotulo, atual))
+    if atual is not None:
+        folhas.organizar(doc, atual)
     for folha in reaproveitar + outro_formato:  # as que sobraram de uma montagem anterior
         apagar_folha(doc, folha)
     folhas.renumerar(doc)
     for n, folha in enumerate(usadas, start=1):
         folha.Label = f"Folha {folhas.listar_folhas(doc).index(folha) + 1:02d} - {titulo}" + (
             f" {n}" if len(usadas) > 1 else "")
-    doc.recompute()
+    folhas._recomputar(doc)
     return resultado
 
 
