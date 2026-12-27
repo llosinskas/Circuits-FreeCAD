@@ -133,13 +133,16 @@ def _itens_de_eletrodutos(doc, tamanho):
 
 
 def _itens_de_fiacao(doc, tamanho):
-    """Marcas dos condutores (fase, neutro, retorno, terra) da fiação desenhada na planta."""
+    """Marcas dos condutores (fase, neutro, retorno, terra) da fiação desenhada nos pontos e nos eletrodutos."""
     from freecad.Circuits.core.simbologia import itens_de_legenda_fiacao, lista_de_condutores
-    usados = set()
+    usados, nos_eletrodutos = set(), False
     for obj in doc.Objects:
         if hasattr(obj, "fiacao_de"):
             usados.update(lista_de_condutores(getattr(obj, "Condutores", "") or "F+N+T"))
-    return itens_de_legenda_fiacao(usados, tamanho) if usados else []
+        elif hasattr(obj, "fios_trecho") and hasattr(obj, "Condutores"):
+            usados.update(lista_de_condutores(obj.Condutores))
+            nos_eletrodutos = True
+    return itens_de_legenda_fiacao(usados, tamanho, nos_eletrodutos)
 
 
 def _itens_de_verticais(doc, tamanho):

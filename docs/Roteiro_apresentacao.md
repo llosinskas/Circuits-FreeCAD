@@ -382,7 +382,7 @@ Para uma apresentação única, use os arquivos prontos de cada parte e só most
 | 1–2 | Novo projeto: abas e níveis do BIM | `casa_00` |
 | 2–4 | Ambientes + Pontos automáticos (interruptor ao lado da porta, uma luminária no banheiro) | `casa_02` |
 | 4–5 | Definir circuito e Identificar pontos | `casa_04` |
-| 5–6 | Fiação automática com os fios por trecho | `casa_05` |
+| 5–6 | Fiação automática com a fiação nos eletrodutos, separada por circuito | `casa_05` |
 | 6–7 | Montar circuitos e o Unifilar | `casa_06` |
 | 7–8 | Modelo 3D completo e Quadro 3D | `casa_09` |
 | 8–9 | Relatório PDF folheado | `casa_11` |

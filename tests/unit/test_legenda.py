@@ -70,6 +70,15 @@ class TestLegenda(unittest.TestCase):
         self.assertEqual([t for _, t, _ in itens[:2]], ["(127 V)", "(220 V)"])
         self.assertNotIn("(220 V)", itens[2][1])  # uma cor só: o texto não muda
 
+    def test_marcas_da_fiacao_nos_eletrodutos(self):
+        doc = types.SimpleNamespace(Objects=[types.SimpleNamespace(fios_trecho="E1", Condutores="2F+T"),
+                                             types.SimpleNamespace(fios_trecho="E1", Text=["C1", "#2,5"])])
+        itens = self.legenda.itens_da_legenda(doc)
+        self.assertEqual([c for c, *_ in itens], ["fiacao_F", "fiacao_T", "fiacao_eletroduto"])
+        self.assertIn("C1", itens[-1][2])  # diz o que são o número e a seção
+        self.assertLess(max(p[3] for p in itens[-1][1]), 1.6 * self.legenda.TAMANHO_PADRAO)  # não encosta no texto
+        self.assertEqual({cor for *_, cor in itens}, {(0.0, 0.0, 0.0)})
+
     def test_so_interruptores(self):
         doc = types.SimpleNamespace(Objects=[types.SimpleNamespace(Proxy=types.SimpleNamespace(Type="Switch"),
                                                                    Tipo="Intermediário")])

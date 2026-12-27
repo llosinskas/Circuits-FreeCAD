@@ -251,6 +251,15 @@ class TestFolhasServico(unittest.TestCase):
         self.assertEqual(titulo.Text, ["PLANTA BAIXA - TERREO", "ESCALA 1:20"])
         self.assertEqual(folha.Template.EditableTexts["Escala"], "1:20")
 
+    def test_texto_de_duas_linhas_nao_sai_sobreposto(self):
+        texto = desenho("Text", "<text>C1</text>")
+        texto.ViewObject.FontSize = 100.0
+        texto.ViewObject.LineSpacing = 1.0
+        self.s.svg_do_objeto(texto, 1 / 50)
+        medidas = self.s.Draft.get_svg.call_args.kwargs
+        self.assertAlmostEqual(medidas["fontsize"], 4.0)  # o Draft divide por 2: 2 mm no papel
+        self.assertAlmostEqual(medidas["linespacing"], 2.2)  # a 2ª linha 2,2 mm abaixo da 1ª
+
     def test_atualizar_mantem_o_lugar_do_desenho(self):
         folha = self.s.nova_folha(self.doc, "A1")
         vista, = self.s.inserir(self.doc, folha, [self.pav])

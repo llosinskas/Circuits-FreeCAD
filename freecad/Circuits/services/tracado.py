@@ -1,6 +1,6 @@
 """Fiação automática no documento: traça os eletrodutos do quadro aos pontos (``core.tracado``),
 completa a rede (caixas de passagem, rótulos, descidas), ajusta os diâmetros pela ocupação e
-escreve os fios de cada trecho."""
+desenha a fiação de cada trecho."""
 import Draft
 import FreeCAD as App
 
@@ -69,7 +69,7 @@ def tracar(doc, nomes_pavimentos=None, diametro="3/4", tipo="Flexível", materia
     Refaz os eletrodutos da fiação automática anterior desses pavimentos; os desenhados à mão ficam
     e entram na árvore (``core.tracado``). Depois: caixas de passagem nas derivações, diâmetro e siglas
     na planta, descidas entre alturas, diâmetro aumentado pela taxa de ocupação (só nos automáticos) e
-    os fios de cada trecho (``roteamento.identificar_fios``).
+    a fiação de cada trecho (``roteamento.identificar_fios``).
 
     Returns:
         {'eletrodutos': [nomes], 'resumo': ``core.tracado.resumo``, 'removidos', 'ja_ligadas',
@@ -104,6 +104,8 @@ def tracar(doc, nomes_pavimentos=None, diametro="3/4", tipo="Flexível", materia
              "pavimentos": sorted(nomes), "avisos": avisos}
     if not criados:
         return saida
+    if fios:
+        roteamento.remover_fios(doc)  # refeitos no fim, uma vez só, com os eletrodutos novos
     resultados = eletrodutos_planta.analisar(doc)
     saida["caixas"] = eletrodutos_planta.criar_caixas(doc, resultados)
     if ajustar_diametros:

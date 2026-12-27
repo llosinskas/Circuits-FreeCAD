@@ -5,15 +5,21 @@ de cada pavimento (a ponta de eletroduto que para na borda de uma eletrocalha en
 nela). O resultado diz por onde cada cabo passa (``rotas``) e quantos condutores há
 em cada trecho, de onde sai o eletroduto mínimo pela taxa de ocupação.
 """
+import importlib
+
 import Draft
 import FreeCAD as App
 
+from freecad.Circuits.core import fiacao_eletroduto
 from freecad.Circuits.core import ocupacao as regras
+from freecad.Circuits.objects.ponto import forma_das_primitivas
 from freecad.Circuits.services import bandejas, pavimentos, rede
+from freecad.Circuits.services.estilo import COR_SKETCH, pintar_linha
 
 MARCA_PLANILHA = "ocupacao_eletrodutos"
 MARCA_FIOS = "fios_trecho"
 ALTURA_TEXTO_FIOS = 100.0  # mm
+LADO_DO_SIMBOLO = 100.0  # mm: meia largura do símbolo sem forma legível
 
 
 def _caminhos_eletroduto(obj):
@@ -172,34 +178,133 @@ def descrever(doc, rota):
 
 
 def remover_fios(doc):
-    """Apaga os textos de fios por trecho (propriedade ``fios_trecho``). Devolve quantos."""
-    textos = [o for o in doc.Objects if hasattr(o, MARCA_FIOS)]
-    for obj in textos:
+    """Apaga a fiação dos eletrodutos e os textos das eletrocalhas (propriedade ``fios_trecho``). Devolve quantos."""
+    desenhos = [o for o in doc.Objects if hasattr(o, MARCA_FIOS)]
+    for obj in desenhos:
         doc.removeObject(obj.Name)
-    return len(textos)
+    return len(desenhos)
+
+
+def _caixa_do_simbolo(obj):
+    """Retângulo do símbolo na planta; sem forma legível, um quadrado em volta do ponto de inserção."""
+    try:
+        caixa = obj.Shape.BoundBox
+        lados = float(caixa.XMin), float(caixa.YMin), float(caixa.XMax), float(caixa.YMax)
+        if lados[0] < lados[2] and lados[1] < lados[3]:
+            return fiacao_eletroduto.retangulo(*lados)
+    except Exception:
+        pass
+    base = obj.Placement.Base
+    return fiacao_eletroduto.retangulo(base.x - LADO_DO_SIMBOLO, base.y - LADO_DO_SIMBOLO,
+                                       base.x + LADO_DO_SIMBOLO, base.y + LADO_DO_SIMBOLO)
+
+
+def _caixa_do_texto(obj):
+    altura = getattr(getattr(obj, "ViewObject", None), "FontSize", ALTURA_TEXTO_FIOS)
+    altura = float(getattr(altura, "Value", altura))
+    giro = getattr(obj.Placement, "Rotation", None)
+    angulo = float(giro.toEuler()[0]) if hasattr(giro, "toEuler") else 0.0
+    base = obj.Placement.Base
+    return fiacao_eletroduto.caixa_do_texto(base.x, base.y, angulo, list(obj.Text), altura)
+
+
+def _paredes(doc, pav):
+    """Linhas das paredes e dos pilares do pavimento na planta: vista de cima, a parede esconde o texto."""
+    try:
+        paredes = importlib.import_module("freecad.Circuits.services.ambientes_paredes")
+        arestas = [aresta for face in paredes.planta_das_paredes(doc, pav) for aresta in face.Edges]
+        return [[(v.Point.x, v.Point.y) for v in aresta.Vertexes] for aresta in arestas if len(aresta.Vertexes) == 2]
+    except Exception as erro:  # sem a planta das paredes, a fiação só não desvia delas
+        App.Console.PrintLog(f"Fiação nos eletrodutos sem as paredes: {erro}\n")
+        return []
+
+
+def _obstaculos(doc):
+    """{pavimento: [polígonos]} do que a fiação dos eletrodutos não deve cobrir: os símbolos, a
+    identificação deles, a fiação dos pontos, os textos dos eletrodutos (Ø, siglas das peças) e as paredes."""
+    por_pavimento = {}
+
+    def incluir(obj, poligono):
+        por_pavimento.setdefault(rede._pavimento(doc, obj), []).append(poligono)
+
+    for obj in rede.listar_simbolos(doc):
+        incluir(obj, _caixa_do_simbolo(obj))
+    for obj in doc.Objects:
+        if hasattr(obj, "fiacao_de"):
+            incluir(obj, _caixa_do_simbolo(obj))
+        elif hasattr(obj, "Text") and (hasattr(obj, "identificacao_de") or hasattr(obj, "rotulo_eletroduto")):
+            incluir(obj, _caixa_do_texto(obj))
+    for nome in {rede._pavimento(doc, obj) for obj in rede.listar_eletrodutos(doc)}:
+        pav = pavimentos.por_nome(doc, nome) if nome else None
+        por_pavimento.setdefault(nome, []).extend(_paredes(doc, pav))
+    return por_pavimento
+
+
+def _marcar_e_guardar(doc, obj, dono, rotulo, pav):
+    obj.addProperty("App::PropertyString", MARCA_FIOS, "Rede", "Eletroduto ou eletrocalha desta fiação")
+    setattr(obj, MARCA_FIOS, dono)
+    obj.Label = rotulo
+    if pav is not None:
+        pavimentos.pasta(doc, pav, "fiacao").addObject(obj)
+
+
+def _posicao(x, y, z, angulo=0.0):
+    return App.Placement(App.Vector(x, y, z), App.Rotation(App.Vector(0, 0, 1), angulo))
+
+
+def _desenhar_fiacao(doc, item, pav, z, altura):
+    """As marcas dos condutores num objeto só e um texto por circuito (número e seção)."""
+    nome = _rotulo(doc, item["dono"])
+    desenho = doc.addObject("Part::Feature", "Fiacao_eletroduto")
+    desenho.Shape = forma_das_primitivas([("linha", *s) for s in item["segmentos"]])
+    desenho.Placement = _posicao(0, 0, z)
+    desenho.addProperty("App::PropertyString", "Condutores", "Rede", "Condutores que passam no trecho (F, N, R, T)")
+    desenho.Condutores = item["condutores"]
+    pintar_linha(desenho, COR_SKETCH)
+    try:  # sem os vértices, que pareceriam marcas a mais
+        desenho.ViewObject.PointSize = 1
+        desenho.ViewObject.PointColor = COR_SKETCH
+    except Exception:
+        pass
+    _marcar_e_guardar(doc, desenho, item["dono"], f"Fiação {nome}", pav)
+    for bloco in item["textos"]:
+        texto = Draft.make_text(bloco["linhas"], placement=_posicao(bloco["x"], bloco["y"], z, bloco["angulo"]),
+                                height=altura)
+        try:
+            texto.ViewObject.Justification = "Center"
+        except Exception:
+            pass
+        _marcar_e_guardar(doc, texto, item["dono"], f"{bloco['linhas'][0]} {nome}", pav)
 
 
 def identificar_fios(doc, resultado=None, altura=ALTURA_TEXTO_FIOS):
-    """Recria na planta os fios de cada trecho (``C1 #2,5 F+N+T``), ao lado de cada eletroduto e
-    eletrocalha, na pasta Fiação do pavimento e na cota do piso dele.
+    """Recria na planta a fiação de cada trecho de eletroduto, com as marcas dos condutores separadas
+    por circuito e o número de cada um (``core.fiacao_eletroduto``), e os circuitos de cada eletrocalha
+    num texto, na pasta Fiação do pavimento e na cota do piso dele.
 
     Returns:
-        Quantidade de textos.
+        Quantidade de trechos identificados.
     """
     remover_fios(doc)
     resultado = resultado or analisar(doc)
-    total = 0
     trechos = [t for t in resultado["trechos"] if not t.get("vertical")]  # a subida não tem trecho em planta
-    for item in regras.identificacao_dos_trechos(trechos, afastamento=1.4 * altura):
+
+    def pavimento_e_cota(item):
         pav = pavimentos.por_nome(doc, item["pavimento"]) if item["pavimento"] else None
-        z = pavimentos.elevacao(pav) if pav is not None else 0.0
-        posicao = App.Placement(App.Vector(item["x"], item["y"], z), App.Rotation(App.Vector(0, 0, 1), item["angulo"]))
-        texto = Draft.make_text(item["linhas"], placement=posicao, height=altura)
-        texto.addProperty("App::PropertyString", MARCA_FIOS, "Rede", "Fios do trecho de eletroduto ou eletrocalha")
-        setattr(texto, MARCA_FIOS, item["dono"])
-        texto.Label = f"Fios {_rotulo(doc, item['dono'])}"
-        if pav is not None:
-            pavimentos.pasta(doc, pav, "fiacao").addObject(texto)
-        total += 1
+        return pav, pavimentos.elevacao(pav) if pav is not None else 0.0
+
+    desenhos = fiacao_eletroduto.desenhar(trechos, altura, _obstaculos(doc))
+    for item in desenhos:
+        _desenhar_fiacao(doc, item, *pavimento_e_cota(item), altura)
+    bandejas_ = regras.identificacao_das_bandejas(trechos, afastamento=1.4 * altura)
+    for item in bandejas_:
+        pav, z = pavimento_e_cota(item)
+        texto = Draft.make_text([item["texto"]], placement=_posicao(item["x"], item["y"], z, item["angulo"]), height=altura)
+        _marcar_e_guardar(doc, texto, item["dono"], f"Fios {_rotulo(doc, item['dono'])}", pav)
     doc.recompute()
-    return total
+    return len(desenhos) + len(bandejas_)
+
+
+def atualizar_fios(doc):
+    """Refaz a fiação dos eletrodutos se ela já está na planta (o circuito ou o eletroduto mudou)."""
+    return identificar_fios(doc) if any(hasattr(o, MARCA_FIOS) for o in doc.Objects) else 0

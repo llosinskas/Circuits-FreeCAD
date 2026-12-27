@@ -651,6 +651,19 @@ def _pontos_do_caminho(d):
     return pontos
 
 
+# Traço e intervalo [mm no papel] de cada DrawStyle; as pontas quadradas da linha aumentam o traço e comem o intervalo
+TIPOS_DE_LINHA = {"Dashed": (2.0, 1.5), "Dotted": (0.1, 1.2), "Dashdot": (2.5, 1.3, 0.1, 1.3)}
+
+
+def tipo_de_linha(svg, estilo, fator):
+    """Corpo do ``Draft.get_svg`` com o tracejado do ``DrawStyle``, que o Draft escreve sempre como linha
+    cheia (``fator``: escala da vista; as medidas são as do papel)."""
+    if estilo not in TIPOS_DE_LINHA:
+        return svg
+    medidas = ",".join(f"{mm / fator:.6g}" for mm in TIPOS_DE_LINHA[estilo])
+    return re.sub(r"stroke-dasharray:[^;\"]*", f"stroke-dasharray:{medidas}", svg)
+
+
 LARGURA_LETRA = 0.55  # largura média de uma letra em relação à altura da fonte
 
 

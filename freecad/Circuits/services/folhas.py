@@ -39,6 +39,7 @@ MARCA_MARCA = "marca_de_folha"  # setas e letras dos cortes e detalhes na planta
 ALTURA_TEXTO_TITULO = 3.5  # mm na folha
 ESCALA_BASE_CORTES = 1e-5  # a vista de cima, base dos cortes, vira um ponto no canto da folha
 CAMPOS_COPIADOS = ("Obra", "Cliente", "Desenho", "Responsavel", "Registro", "Revisao")
+ENTRELINHA = 1.1  # da base de uma linha do texto à da seguinte, em alturas do texto (a do Draft some na folha)
 MARCAS_3D = ("pasta_3d", "descida_3d", "saida_3d", "prumada_3d", "conexoes_3d_de")
 
 
@@ -442,16 +443,20 @@ def _tamanho_do_texto(obj, fator):
 
 def svg_do_objeto(obj, fator):
     """Corpo SVG do objeto visto de cima, em mm do modelo (``Draft.get_svg`` do TechDraw); os textos com a
-    altura que têm no modelo. O detalhe do quadro tem o desenho pronto, com preenchimento e espessuras."""
+    altura e a entrelinha que têm no modelo, e o tracejado na medida do papel. O detalhe do quadro tem o desenho pronto, com preenchimento e espessuras."""
     if hasattr(obj, DESENHO_PRONTO):
         desenho = detalhe_quadro.ler(getattr(obj, DESENHO_PRONTO))
         if desenho is not None:
             base, giro = obj.Placement.Base, obj.Placement.Rotation.toEuler()[0]
             return detalhe_quadro.svg(desenho, fator, base.x, base.y, giro)
         return "".join(svg_do_objeto(filho, fator) for filho in objetos_2d(obj.Group))
+    tamanho = _tamanho_do_texto(obj, fator)
+    vista = getattr(obj, "ViewObject", None)
+    entrelinha = tamanho / 2.0 * ENTRELINHA * float(getattr(vista, "LineSpacing", 1.0) or 1.0)
     try:
-        return _get_svg()(obj, scale=fator, linewidth=0.35, fontsize=_tamanho_do_texto(obj, fator),
-                          direction=App.Vector(0, 0, 1), techdraw=True) or ""
+        svg = _get_svg()(obj, scale=fator, linewidth=0.35, fontsize=tamanho, linespacing=entrelinha,
+                         direction=App.Vector(0, 0, 1), techdraw=True) or ""
+        return regras.tipo_de_linha(svg, str(getattr(vista, "DrawStyle", "")), fator)
     except Exception as erro:
         App.Console.PrintWarning(f"{obj.Label} ficou fora da folha: {erro}\n")
         return ""

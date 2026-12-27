@@ -143,6 +143,13 @@ class TestConferencia(unittest.TestCase):
         identificacao.atualizar_anotacao(self.doc)
         self.assertEqual(self.textos(), ["C1 · 1 ponto · 600 VA", "C2 · 2 pontos · 1200 VA"])
 
+    def test_definir_circuito_refaz_a_fiacao_dos_eletrodutos(self):
+        identificacao = importlib.import_module("freecad.Circuits.services.identificacao")
+        roteamento = mock.Mock()
+        with mock.patch.dict(sys.modules, {"freecad.Circuits.services.roteamento": roteamento}):
+            identificacao.atualizar_anotacao(self.doc)
+        roteamento.atualizar_fios.assert_called_once_with(self.doc)
+
     def test_pavimento_escondido_nao_e_desenhado(self):
         pavs = {n: types.SimpleNamespace(Label=n, ViewObject=types.SimpleNamespace(Visibility=True))
                 for n in ("Térreo", "Superior")}

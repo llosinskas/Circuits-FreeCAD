@@ -205,7 +205,7 @@ def agrupar_trechos(trechos):
     return grupos
 
 
-# --- identificação dos fios por trecho, na planta -----------------------------------------------
+# --- condutores por trecho, na planta (as marcas nos eletrodutos estão em ``core.fiacao_eletroduto``) ---
 
 LETRAS_FUNCAO = (("fase", "F"), ("neutro", "N"), ("retorno", "R"), ("terra", "T"))
 
@@ -220,43 +220,33 @@ def condutores_do_circuito(condutores):
     return "+".join(partes)
 
 
-def texto_dos_fios(condutores, tipo="eletroduto"):
-    """Linhas do texto de um trecho: ``C1 #2,5 F+N+T`` por circuito (seções diferentes, linhas
-    separadas); na eletrocalha, uma linha só com os circuitos e o total de cabos."""
+def texto_da_bandeja(condutores):
+    """Texto de um trecho de eletrocalha: os circuitos e o total de cabos (``C1, C2 · 9 cabos``)."""
     if not condutores:
-        return []
-    if tipo == "bandeja":
-        circuitos = _circuitos(condutores) or ["sem circuito"]
-        return [f"{', '.join(circuitos)} · {len(condutores)} cabos"]
-    grupos = {}
-    for c in condutores:
-        grupos.setdefault((c.get("circuito", ""), float(c["secao"])), []).append(c)
-    linhas = []
-    for (circuito, secao), lista in grupos.items():
-        rotulo = f"{circuito} " if circuito else ""
-        linhas.append(f"{rotulo}#{secao:g} {condutores_do_circuito(lista)}".replace(".", ","))
-    return linhas
+        return ""
+    circuitos = _circuitos(condutores) or ["sem circuito"]
+    return f"{', '.join(circuitos)} · {len(condutores)} cabo{'s' if len(condutores) > 1 else ''}"
 
 
-def identificacao_dos_trechos(trechos, afastamento=120.0):
-    """Onde escrever os fios de cada eletroduto e eletrocalha na planta.
+def identificacao_das_bandejas(trechos, afastamento=120.0):
+    """Onde escrever os circuitos de cada eletrocalha na planta.
 
-    Num mesmo dono, trechos com os mesmos condutores levam um texto só, no meio do mais
-    longo, do lado direito da linha (o diâmetro ``Ø`` fica do lado esquerdo).
+    Numa mesma eletrocalha, trechos com os mesmos condutores levam um texto só, no meio do mais
+    longo, do lado direito da linha.
 
     Returns:
-        [{'dono', 'tipo', 'pavimento', 'x', 'y', 'angulo' (graus, sempre legível), 'linhas'}].
+        [{'dono', 'pavimento', 'x', 'y', 'angulo' (graus, sempre legível), 'texto'}].
     """
     escolhidos = {}
     for trecho in trechos:
-        linhas = texto_dos_fios(trecho["condutores"], trecho.get("tipo", "eletroduto"))
-        if not linhas or "de" not in trecho:
+        texto = texto_da_bandeja(trecho["condutores"])
+        if not texto or "de" not in trecho or trecho.get("tipo") != "bandeja":
             continue
-        chave = (trecho.get("pavimento", ""), trecho["dono"], tuple(linhas))
-        if chave not in escolhidos or trecho["comprimento"] > escolhidos[chave][0]["comprimento"]:
-            escolhidos[chave] = (trecho, linhas)
+        chave = (trecho.get("pavimento", ""), trecho["dono"], texto)
+        if chave not in escolhidos or trecho["comprimento"] > escolhidos[chave]["comprimento"]:
+            escolhidos[chave] = trecho
     resultado = []
-    for (pavimento, dono, _), (trecho, linhas) in sorted(escolhidos.items()):
+    for (pavimento, dono, texto), trecho in sorted(escolhidos.items(), key=lambda par: par[0]):
         (ax, ay), (bx, by) = trecho["de"], trecho["ate"]
         comprimento = math.hypot(bx - ax, by - ay)
         if comprimento <= 0:
@@ -266,9 +256,9 @@ def identificacao_dos_trechos(trechos, afastamento=120.0):
             ux, uy = -ux, -uy
         mx, my = (ax + bx) / 2.0, (ay + by) / 2.0
         resultado.append({
-            "dono": dono, "tipo": trecho.get("tipo", "eletroduto"), "pavimento": pavimento,
+            "dono": dono, "pavimento": pavimento,
             "x": round(mx + uy * afastamento, 6), "y": round(my - ux * afastamento, 6),
-            "angulo": round(math.degrees(math.atan2(uy, ux)), 6), "linhas": linhas,
+            "angulo": round(math.degrees(math.atan2(uy, ux)), 6), "texto": texto,
         })
     return resultado
 

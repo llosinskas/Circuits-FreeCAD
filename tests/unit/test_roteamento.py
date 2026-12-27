@@ -123,23 +123,74 @@ class TestRoteamento(unittest.TestCase):
         self.s.gravar_planilha(self.doc, self.s.ocupacao(self.doc))
         self.assertEqual(self.doc.removidos, [primeira.Name])
 
-    def test_fios_por_trecho_na_planta(self):
+    def _textos(self):
         criados = []
 
         def texto(linhas, placement=None, height=None):
-            obj = types.SimpleNamespace(Name=f"Text{len(criados)}", Label="", linhas=linhas, Placement=placement)
+            obj = types.SimpleNamespace(Name=f"Text{len(criados)}", Label="", Text=linhas, Placement=placement,
+                                        ViewObject=types.SimpleNamespace(Justification="Left"))
             obj.addProperty = lambda tipo, nome, grupo, dica: setattr(obj, nome, "")
             criados.append(obj)
             self.doc.Objects.append(obj)
             return obj
 
         self.s.Draft.make_text.side_effect = texto
+        return criados
+
+    def _marcas(self):
+        return [o for o in self.doc.Objects if hasattr(o, "Condutores")]
+
+    def test_fiacao_no_eletroduto_separada_por_circuito(self):
+        textos = self._textos()
         self.assertEqual(self.s.identificar_fios(self.doc), 1)
-        self.assertEqual(len(criados[0].linhas), 6)  # um circuito por linha
-        self.assertEqual(criados[0].linhas[0], "C1 #2,5 F+N+T")
-        self.assertEqual(criados[0].fios_trecho, "E1")
-        self.s.identificar_fios(self.doc)  # repetir apaga os anteriores
-        self.assertIn("Text0", self.doc.removidos)
+        desenho, = self._marcas()
+        self.assertEqual((desenho.fios_trecho, desenho.Condutores), ("E1", "6F+6N+6T"))
+        self.assertEqual([t.Text for t in textos], [[f"C{n}", "#2,5"] for n in range(1, 7)])  # um por circuito
+        self.assertTrue(all(t.fios_trecho == "E1" and t.ViewObject.Justification == "Center" for t in textos))
+
+    def test_repetir_a_fiacao_troca_a_anterior(self):
+        self._textos()
+        self.s.identificar_fios(self.doc)
+        antes = [o.Name for o in self.doc.Objects if hasattr(o, "fios_trecho")]
+        self.s.identificar_fios(self.doc)
+        self.assertEqual(sorted(self.doc.removidos), sorted(antes))
+        self.assertEqual(len(self._marcas()), 1)
+
+    def test_atualizar_so_refaz_a_fiacao_que_existe(self):
+        textos = self._textos()
+        self.assertEqual(self.s.atualizar_fios(self.doc), 0)
+        self.assertEqual(textos, [])
+        self.s.identificar_fios(self.doc)
+        self.tomadas[0].Circuito = "9"
+        self.assertEqual(self.s.atualizar_fios(self.doc), 1)
+        self.assertEqual(textos[-1].Text, ["C9", "#2,5"])
+
+    def test_eletrocalha_continua_com_o_texto(self):
+        textos = self._textos()
+        resultado = {"trechos": [{"dono": "B1", "tipo": "bandeja", "comprimento": 3.0, "de": (0, 0), "ate": (3000, 0),
+                                  "condutores": [{"secao": 2.5, "funcao": "fase", "circuito": "C1"}]}]}
+        self.assertEqual(self.s.identificar_fios(self.doc, resultado), 1)
+        self.assertEqual(textos[0].Text, ["C1 · 1 cabo"])
+        self.assertEqual(self._marcas(), [])
+
+    def test_identificacao_dos_pontos_e_obstaculo(self):
+        texto = types.SimpleNamespace(Name="Id1", Text=["C1 · 100 VA", "#2,5 F+N+T"], identificacao_de="T1",
+                                      Placement=types.SimpleNamespace(Base=Vetor(1000, 500), Rotation=None),
+                                      ViewObject=types.SimpleNamespace(FontSize=90.0))
+        self.doc.Objects.append(texto)
+        poligonos = self.s._obstaculos(self.doc)[""]
+        self.assertTrue(any(min(x for x, _ in p) == 1000 and max(y for _, y in p) == 590 for p in poligonos))
+        self.assertEqual(len(poligonos), 8)  # o quadro, as seis tomadas e o texto
+
+    def test_paredes_do_pavimento_sao_obstaculo(self):
+        def aresta(a, b):
+            return types.SimpleNamespace(Vertexes=[types.SimpleNamespace(Point=Vetor(*p)) for p in (a, b)])
+        terreo = types.SimpleNamespace(Label="Térreo")
+        paredes = types.SimpleNamespace(planta_das_paredes=lambda doc, pav: [
+            types.SimpleNamespace(Edges=[aresta((0, 0), (5000, 0)), aresta((0, 150), (5000, 150))])])
+        with mock.patch.dict(sys.modules, {"freecad.Circuits.services.ambientes_paredes": paredes}):
+            segmentos = self.s._paredes(self.doc, terreo)
+        self.assertEqual(segmentos, [[(0, 0), (5000, 0)], [(0, 150), (5000, 150)]])
 
     def test_rotas_pela_selecao(self):
         todas = self.s.rotas_dos_objetos(self.doc, [])

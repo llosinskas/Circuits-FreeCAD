@@ -222,6 +222,19 @@ class TestServico(unittest.TestCase):
             tubos.assert_not_called()
             verticais.desenhar_simbolos.assert_called_once_with(doc)
 
+    def test_atualizar_refaz_a_fiacao_desenhada_depois_dos_rotulos(self):
+        doc, teto, piso = self._teto_e_piso()
+        doc.getObject = lambda nome: None
+        doc.recompute = mock.Mock()
+        ordem = mock.Mock()
+        doc.Objects = [types.SimpleNamespace(Name="Text", rotulo_eletroduto="Ø3/4")]
+        with mock.patch.object(self.servico.rede, "listar_eletrodutos", return_value=[teto, piso]), \
+                mock.patch.object(self.servico, "anotar", ordem.anotar), \
+                mock.patch.dict(sys.modules, {"freecad.Circuits.services.verticais": mock.Mock(),
+                                              "freecad.Circuits.services.roteamento": ordem}):
+            self.servico.atualizar_depois_de_editar(doc)
+        self.assertEqual([c[0] for c in ordem.mock_calls], ["anotar", "atualizar_fios"])  # ela desvia dos rótulos
+
     def test_ponta_perto_da_eletrocalha_vai_para_a_borda_e_vira_saida(self):
         eletroduto = Linha("E", [(2000, 3000), (2000, 300)], Diametro="3/4", Altura3D=2650.0, Tipo="Rígido")
         calha = {"nome": "B", "pontos": [(0, 0), (6000, 0)], "largura": 300.0, "aba": 100.0, "altura": 2600.0}

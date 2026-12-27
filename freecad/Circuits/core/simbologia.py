@@ -86,12 +86,13 @@ def fiacao(condutores, altura):
     return {"linhas": linhas, "circulos": circulos}
 
 
-def itens_de_legenda_fiacao(usados, tamanho):
+def itens_de_legenda_fiacao(usados, tamanho, nos_eletrodutos=False):
     """Linhas da legenda para as marcas de fiação usadas: [(chave, primitivas, descrição)].
 
     Args:
         usados: letras presentes ('F', 'N', 'R', 'T'), em qualquer ordem.
         tamanho: tamanho do símbolo na legenda.
+        nos_eletrodutos: há fiação desenhada nos eletrodutos: explica o número e a seção de cada grupo.
     """
     descricoes = {"F": "condutor fase: traço simples", "N": "condutor neutro: traço em L invertido",
                   "R": "condutor retorno: traço com bandeirinha", "T": "condutor terra (PE): traço em T"}
@@ -102,4 +103,7 @@ def itens_de_legenda_fiacao(usados, tamanho):
         desenho = fiacao([letra], tamanho)
         primitivas = [("linha", *l) for l in desenho["linhas"]] + [("circulo", *c) for c in desenho["circulos"]]
         itens.append((f"fiacao_{letra}", primitivas, f"Fiação - {descricoes[letra]}"))
+    if nos_eletrodutos:
+        itens.append(("fiacao_eletroduto", [("linha", *l) for l in fiacao(["F", "N", "T"], 0.7 * tamanho)["linhas"]],
+                      "Fiação no eletroduto - um grupo por circuito, com o número (C1) e a seção em mm² (#2,5)"))
     return itens

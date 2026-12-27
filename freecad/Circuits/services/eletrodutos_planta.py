@@ -433,7 +433,8 @@ def mudar_altura(obj, altura_mm, arestas=(), vertices=(), sentido="fim"):
 
 
 def atualizar_depois_de_editar(doc, sempre=False):
-    """Refaz os tubos 3D (com as descidas) e os símbolos de subida e descida que já existiam.
+    """Refaz os tubos 3D (com as descidas), os símbolos de subida e descida, os rótulos e a fiação dos
+    eletrodutos que já existiam.
 
     Com ``sempre`` (eletrodutos acabados de ligar), os símbolos são desenhados e as
     descidas ganham o 3D mesmo que ainda não houvesse nada: só as descidas, se os
@@ -460,6 +461,7 @@ def atualizar_depois_de_editar(doc, sempre=False):
         tem_rotulos = any(hasattr(obj, "rotulo_eletroduto") for obj in doc.Objects)
         if tem_rotulos:
             anotar(doc)  # o rótulo leva a altura de cada lance
+        importlib.import_module("freecad.Circuits.services.roteamento").atualizar_fios(doc)  # as marcas na linha
         doc.recompute()
     finally:
         ATUALIZANDO = False

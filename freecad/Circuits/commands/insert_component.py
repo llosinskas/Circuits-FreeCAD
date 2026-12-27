@@ -253,7 +253,7 @@ class InsertOutlet(_CriarEPosicionar):
 
 
 class Wire:
-    """Fiação automática: eletrodutos do quadro a todos os pontos do pavimento e os fios de cada trecho."""
+    """Fiação automática: eletrodutos do quadro a todos os pontos do pavimento e a fiação desenhada em cada trecho."""
 
     def Activated(self):
         doc = documento_ou_aviso()
@@ -267,7 +267,7 @@ class Wire:
                  "entre o quadro, as luzes e as caixas de passagem, descendo para interruptores e tomadas; as "
                  "tomadas baixas se ligam entre si pelo piso; cada interruptor sai de uma luz que ele comanda. "
                  "Os eletrodutos desenhados à mão ficam e são usados. Depois o diâmetro é aumentado pela "
-                 "ocupação e os fios de cada trecho são escritos na planta.")
+                 "ocupação e a fiação de cada trecho é desenhada na planta, com o número dos circuitos.")
         if anteriores:
             texto += f"\n\nOs {anteriores} eletroduto(s) da fiação automática anterior serão refeitos."
         if not perguntar("Fiação automática", texto):
@@ -292,7 +292,7 @@ class Wire:
         if r["diametros"]:
             linhas.append(f"{len(r['diametros'])} eletroduto(s) aumentado(s) pela ocupação: "
                           + ", ".join(f"{de}\" → {para}\"" for _, de, para in r["diametros"][:6]) + ".")
-        linhas.append(f"{r['fios']} identificação(ões) de fios nos trechos (circuitos sem número não aparecem).")
+        linhas.append(f"{r['fios']} desenho(s) da fiação nos eletrodutos (circuitos sem número não aparecem).")
         if r["removidos"]:
             linhas.append(f"{r['removidos']} eletroduto(s) da fiação anterior refeito(s).")
         if r["avisos"]:
@@ -308,7 +308,7 @@ class Wire:
             "Traça os eletrodutos do quadro de distribuição a todos os pontos do pavimento (os dos símbolos "
             "selecionados, ou todos): árvore de menor comprimento pelo teto, tomadas baixas ligadas pelo piso, "
             "interruptor saindo da luz que comanda; usa os eletrodutos já desenhados, cria as caixas de "
-            "passagem, aumenta o diâmetro pela ocupação e escreve os fios de cada trecho. Refaz a fiação "
+            "passagem, aumenta o diâmetro pela ocupação e desenha a fiação de cada trecho, separada por circuito. Refaz a fiação "
             "automática anterior.",
         )
 

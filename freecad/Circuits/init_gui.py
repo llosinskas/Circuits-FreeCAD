@@ -202,7 +202,7 @@ GROUPS = {
         "Verticais", "Símbolos e detalhes de subida e descida, lista de verticais e prumadas do edifício",
         VERTICAL_TOOLS,
     ),
-    "Grupo_Fiacao": ("Fios e rotas", "Fiação automática (eletrodutos do quadro aos pontos), fiação nos pontos, fios por trecho, rota dos circuitos e ocupação dos eletrodutos", WIRING_TOOLS),
+    "Grupo_Fiacao": ("Fios e rotas", "Fiação automática (eletrodutos do quadro aos pontos), fiação nos pontos e nos eletrodutos, rota dos circuitos e ocupação dos eletrodutos", WIRING_TOOLS),
     "Grupo_Quadros": ("Quadros", "Quadro de distribuição, de comando, de medição, medição agrupada, gerador e QTA, na planta", BOARD_SYMBOL_TOOLS),
     "Grupo_Medicao": ("Medição", "Centro de medição Enel: planejar, gerar, colunas, mural e busway", METERING_TOOLS),
     "Grupo_DadosQuadro": ("Dados do quadro", "Planilha do quadro, planilha de circuitos, circuito por formulário, balanceamento das fases, quadro de cargas e componentes", BOARD_DATA_TOOLS),

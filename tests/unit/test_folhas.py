@@ -182,6 +182,20 @@ class TestSvg(unittest.TestCase):
         self.assertAlmostEqual(y, (2500 - 2500) * 0.04)
 
 
+class TestTipoDeLinhaNaFolha(unittest.TestCase):
+    """O ``Draft.get_svg`` escreve ``stroke-dasharray:none`` em toda linha: a pontilhada saía cheia na folha."""
+
+    CAMINHO = '<path d="M 0,0 L 1000,0" style="stroke-width:17.5;stroke-dasharray:none;stroke-linecap:square;"/>'
+
+    def test_tracejado_em_milimetros_do_papel(self):
+        svg = folhas.tipo_de_linha(self.CAMINHO, "Dotted", 1 / 50)
+        self.assertIn("stroke-dasharray:5,60;", svg)  # 0,1 e 1,2 mm no papel a 1:50, em mm do modelo
+        self.assertIn("stroke-dasharray:100,75;", folhas.tipo_de_linha(self.CAMINHO, "Dashed", 1 / 50))
+
+    def test_linha_cheia_nao_muda(self):
+        self.assertEqual(folhas.tipo_de_linha(self.CAMINHO, "Solid", 1 / 50), self.CAMINHO)
+
+
 class TestCorte(unittest.TestCase):
     def test_origem_no_modelo(self):
         plano = folhas.corte((-500, 2000), (8500, 2000), referencia=(4000, 2500))

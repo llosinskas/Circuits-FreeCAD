@@ -156,7 +156,7 @@ O botão **Subida vertical** (grupo **Verticais ▾**) abre uma janela: escolha 
 - **2D:** cada pavimento que ela toca ganha o símbolo (eletroduto com círculo duplo; eletrocalha e busway com a seção e as duas diagonais) e o texto: `Ø1" sobe ao 3º Pavimento 11,80 m` no de baixo, `passa (Térreo → 3º Pavimento)` nos do meio e `desce ao Térreo` no de cima, na pasta *Eletrodutos*, *Bandejas e leitos* ou *Busway e medição* do pavimento. A legenda explica os símbolos usados.
 - **3D:** os tubos, o perfil da eletrocalha ou o invólucro do busway com as junções a cada 3 m, e uma barreira corta-fogo (em vermelho) em cada laje atravessada.
 - **Paramétrica:** mova ou gire a subida, ou mude as propriedades (pavimentos, alturas, medidas), e os símbolos se refazem sozinhos; para editar pela janela, selecione a subida (ou um símbolo dela) e clique de novo no botão.
-- **Rota dos circuitos:** a subida de eletroduto ou de eletrocalha liga os pavimentos na rede: desenhe o eletroduto de cada pavimento até o ponto da subida, e o circuito do quadro do Térreo chega à tomada do 1º Pavimento por ela. A rota (**Rota do circuito**), o comprimento do **Montar circuitos** (com a queda), os fios, a ocupação (que pode aumentar o diâmetro da subida) e os fios por trecho passam a contar a subida; as pontas que chegam a ela não são pontas soltas nem viram prumada automática. O busway fica fora (é alimentador).
+- **Rota dos circuitos:** a subida de eletroduto ou de eletrocalha liga os pavimentos na rede: desenhe o eletroduto de cada pavimento até o ponto da subida, e o circuito do quadro do Térreo chega à tomada do 1º Pavimento por ela. A rota (**Rota do circuito**), o comprimento do **Montar circuitos** (com a queda), os fios, a ocupação (que pode aumentar o diâmetro da subida) e a fiação nos eletrodutos passam a contar a subida; as pontas que chegam a ela não são pontas soltas nem viram prumada automática. O busway fica fora (é alimentador).
 - **Quantitativos e IFC:** os metros verticais de eletroduto, luvas, abraçadeiras, a eletrocalha com as curvas verticais, emendas e suportes de parede, o busway com emendas e suportes, e a selagem (ou barreira) corta-fogo de cada laje, no pavimento de baixo; no IFC, conduíte, eletrocalha ou barramento.
 
 ### Centro de medição Enel SP: busway ou medição agrupada
@@ -352,14 +352,14 @@ O botão **Fiação** desenha na planta os traços de fase, neutro e terra ao la
 - cada interruptor sai de uma luz que ele comanda (mesma letra);
 - os eletrodutos que você desenhou ficam e são usados (as caixas que já estão neles não ganham outro).
 
-Depois ela cria as caixas de passagem nas derivações, aumenta o diâmetro pela taxa de ocupação, escreve o `Ø` e os fios de cada trecho (`C1 #1,5 F+R`). Cada caixa vai para o quadro dela (propriedade *Quadro*) ou para o mais perto. Repetir o botão refaz só os eletrodutos da fiação automática; para mudar um caminho, edite ou apague o eletroduto (ou desenhe o seu, que é mantido). Defina os circuitos antes, para os fios aparecerem.
+Depois ela cria as caixas de passagem nas derivações, aumenta o diâmetro pela taxa de ocupação, escreve o `Ø` e desenha a fiação de cada trecho, um grupo de traços por circuito com o número e a seção. Cada caixa vai para o quadro dela (propriedade *Quadro*) ou para o mais perto. Repetir o botão refaz só os eletrodutos da fiação automática; para mudar um caminho, edite ou apague o eletroduto (ou desenhe o seu, que é mantido). Defina os circuitos antes, para os fios aparecerem.
 
 ### Rota dos cabos e diâmetro dos eletrodutos
 
 - **Fios e rotas > Rota do circuito** segue o cabo de cada circuito do quadro até os pontos, pelos eletrodutos e pelas eletrocalhas (a ponta do eletroduto que chega na borda de uma eletrocalha entra nela), seleciona tudo por onde ele passa e mostra o caminho de cada ponto (`QD1 → Eletroduto 3 → calha Bandeja → Eletroduto 7 → T4`). Selecione pontos (o circuito deles), um quadro (todos os circuitos dele) ou um eletroduto (os circuitos que passam nele); sem seleção, escolha o circuito numa lista.
 - **Fios e rotas > Ocupação eletrodutos** conta os condutores de cada trecho (fases, neutro, terra e retornos de todos os circuitos que passam ali) e confere o diâmetro pela taxa de ocupação da NBR 5410 (6.2.11.1.6): no máximo 53 % da seção interna com um cabo, 31 % com dois e 40 % com três ou mais. Vale o trecho mais cheio de cada eletroduto. Grava a planilha *Ocupação dos eletrodutos* (desenhado, cabos, condutores, circuitos, área, ocupação, sugerido) e oferece aumentar os eletrodutos pequenos para o diâmetro sugerido, refazendo os rótulos `Ø`; se você recusar, eles ficam selecionados. O flexível corrugado tem seção livre menor que o rígido.
 - Nas eletrocalhas a norma não dá uma taxa: a planilha mostra a área ocupada sobre a seção útil (largura × aba) e a largura de uma camada única de cabos, com 40 % só como referência.
-- **Fios e rotas > Fios por trecho** escreve ao lado de cada eletroduto (do lado oposto ao `Ø`) os fios que passam nele, uma linha por circuito: `C1 #2,5 F+N+T`, `C3 #1,5 F+2R`; na eletrocalha, os circuitos e o total de cabos. Trechos do mesmo eletroduto com os mesmos fios levam um texto só. Os textos vão para a pasta *Fiação* do pavimento; repetir o comando apaga e escreve de novo.
+- **Fios e rotas > Fiação nos eletrodutos** desenha sobre cada eletroduto a simbologia da NBR 5444, um grupo de traços por circuito: fase (traço simples), neutro (L invertido), retorno (bandeirinha) e terra (T), com o número do circuito (`C1`) e a seção (`#2,5`) embaixo do grupo. No trecho curto, ou onde o texto cairia em cima de uma parede ou de um símbolo, os grupos vão para uma linha de chamada ao lado. Na eletrocalha ficam os circuitos e o total de cabos (`C1, C2 · 9 cabos`). Trechos do mesmo eletroduto com os mesmos fios levam um desenho só. Tudo fica na pasta *Fiação* do pavimento e se refaz sozinho quando o circuito, o comando ou o eletroduto muda; repetir o comando apaga e desenha de novo, e a legenda explica as marcas.
 
 ### Mudar a altura no meio do eletroduto (como no Revit)
 
@@ -618,7 +618,7 @@ Os botões com seta (▾) abrem uma lista; o botão mostra o último item usado.
 | Barra | Botões |
 |---|---|
 | Planta elétrica | Projeto ▾, Ambientes ▾, Tomadas ▾, Energia ▾, Iluminação ▾, Comandos ▾, Circuitos ▾, SPDA e aterramento ▾ |
-| Infraestrutura | Eletrodutos ▾, Eletrocalhas ▾, Verticais ▾ (subidas, descidas e prumadas), Fios e rotas ▾ (fiação automática, fiação, fios por trecho, rota, ocupação) |
+| Infraestrutura | Eletrodutos ▾, Eletrocalhas ▾, Verticais ▾ (subidas, descidas e prumadas), Fios e rotas ▾ (fiação automática, fiação, fiação nos eletrodutos, rota, ocupação) |
 | Quadros e documentos | Quadros ▾, Medição ▾, Dados do quadro ▾ (planilhas, fases, quadro de cargas, componentes), Montar circuitos, Diagramas ▾, Cálculos ▾, Documentos ▾, Folhas ▾ |
 | Modelo e biblioteca | Modelo 3D ▾, BIM e IFC ▾, Biblioteca ▾, Apoiar |
 

@@ -280,13 +280,13 @@ class OcupacaoEletrodutos:
 
 
 class IdentificarFios:
-    """Escreve ao lado de cada eletroduto e eletrocalha os fios que passam nele, por circuito."""
+    """Desenha em cada eletroduto as marcas dos fios que passam nele, separadas por circuito, com o número."""
 
     def Activated(self):
         doc = documento_ou_aviso()
         if not doc:
             return
-        doc.openTransaction("Identificar fios por trecho")
+        doc.openTransaction("Fiação nos eletrodutos")
         try:
             total = roteamento.identificar_fios(doc)
             doc.commitTransaction()
@@ -294,9 +294,10 @@ class IdentificarFios:
             doc.abortTransaction()
             raise
         if not total:
-            avisar("Fios por trecho", "Nenhum trecho com fios: defina os circuitos dos pontos e conecte os eletrodutos às caixas.")
+            avisar("Fiação nos eletrodutos",
+                   "Nenhum trecho com fios: defina os circuitos dos pontos e conecte os eletrodutos às caixas.")
             return
-        concluido("Fios por trecho", f"{total} texto(s) de fios por trecho na pasta Fiação de cada pavimento.")
+        concluido("Fiação nos eletrodutos", f"{total} trecho(s) com a fiação, na pasta Fiação de cada pavimento.")
 
     def IsActive(self):
         return True
@@ -304,9 +305,10 @@ class IdentificarFios:
     def GetResources(self):
         return recursos(
             "fios_trecho.svg",
-            "Fios por trecho",
-            "Escreve em cada eletroduto e eletrocalha os fios que passam nele (C1 #2,5 F+N+T), seguindo os "
-            "circuitos até o quadro. Repetir apaga e escreve de novo",
+            "Fiação nos eletrodutos",
+            "Desenha em cada eletroduto as marcas dos fios que passam nele (fase, neutro, retorno e terra), "
+            "separadas por circuito, com o número e a seção (C1, #2,5). Onde não cabem, numa linha de chamada. "
+            "Na eletrocalha, escreve os circuitos. Repetir refaz",
         )
 
 
