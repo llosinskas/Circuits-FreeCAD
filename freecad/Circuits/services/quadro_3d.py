@@ -15,6 +15,7 @@ import Part
 from freecad.Circuits.core import quadro_3d as regras
 from freecad.Circuits.core.simbolos import CATALOGO, QUADRO
 from freecad.Circuits.services import pavimentos, planilhas
+from freecad.Circuits.services.estilo import nova_peca_3d
 
 MARCA = "quadro_3d_de"
 CONFIG = "DetalheQuadro"  # na planilha do quadro: ``core.quadro_3d.configuracao`` em JSON
@@ -111,7 +112,7 @@ def gerar(doc, simbolo):
                  f"({modelo['modulos_ocupados']} ocupados, {modelo['reserva']} de reserva); barramento tipo "
                  f"{modelo['tipo_barramento'].lower()}; {largura:.0f} x {altura:.0f} x {profundidade:.0f} mm")
     for i, peca in enumerate(modelo["pecas"]):
-        objeto = doc.addObject("Part::Feature", f"{simbolo.Name}_peca")
+        objeto = nova_peca_3d(doc, f"{simbolo.Name}_peca")
         objeto.Label = f"{sigla} - {peca['rotulo']}"
         objeto.Shape = _forma(peca["blocos"])
         _propriedade(objeto, "App::PropertyString", "peca_quadro", "Quadro", "Tipo da peça do quadro", peca["tipo"])

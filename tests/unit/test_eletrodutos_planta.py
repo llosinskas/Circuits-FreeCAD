@@ -206,6 +206,22 @@ class TestServico(unittest.TestCase):
         self.assertGreater(self.servico.ULTIMA_ATUALIZACAO, antes)
         self.assertFalse(self.servico.ATUALIZANDO)
 
+    def test_em_lote_o_observador_so_volta_no_fim_do_bloco_de_fora(self):
+        antes = self.servico.ULTIMA_ATUALIZACAO
+        with self.servico.em_lote():
+            with self.servico.em_lote():
+                pass
+            self.assertTrue(self.servico.ATUALIZANDO)
+        self.assertFalse(self.servico.ATUALIZANDO)
+        self.assertGreater(self.servico.ULTIMA_ATUALIZACAO, antes)
+        antes = self.servico.ULTIMA_ATUALIZACAO
+        with self.servico.em_lote(atualizado=False):  # só o 3D: a mudança do usuário que esperava continua valendo
+            self.assertTrue(self.servico.ATUALIZANDO)
+        self.assertEqual(self.servico.ULTIMA_ATUALIZACAO, antes)
+        with self.assertRaises(ValueError), self.servico.em_lote():
+            raise ValueError
+        self.assertFalse(self.servico.ATUALIZANDO)
+
     def test_atualizar_refaz_so_o_que_existe_ou_tudo_ao_ligar(self):
         doc, teto, piso = self._teto_e_piso()
         doc.getObject = lambda nome: None  # sem tubos 3D

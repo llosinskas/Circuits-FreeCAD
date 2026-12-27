@@ -75,6 +75,11 @@ def tracar(doc, nomes_pavimentos=None, diametro="3/4", tipo="Flexível", materia
         {'eletrodutos': [nomes], 'resumo': ``core.tracado.resumo``, 'removidos', 'ja_ligadas',
          'caixas', 'textos', 'diametros': [(rótulo, de, para)], 'fios', 'pavimentos': [nomes], 'avisos'}.
     """
+    with eletrodutos_planta.em_lote():  # o que depende dos eletrodutos é refeito aqui, uma vez só
+        return _tracar(doc, nomes_pavimentos, diametro, tipo, material, ajustar_diametros, fios)
+
+
+def _tracar(doc, nomes_pavimentos, diametro, tipo, material, ajustar_diametros, fios):
     caixas = rede.listar_caixas(doc)
     nomes = set(nomes_pavimentos) if nomes_pavimentos else {c["pavimento"] for c in caixas}
     avisos = []
@@ -113,10 +118,10 @@ def tracar(doc, nomes_pavimentos=None, diametro="3/4", tipo="Flexível", materia
         nossos = set(saida["eletrodutos"])
         dados = dict(dados, eletrodutos=[e for e in dados["eletrodutos"] if e["objeto"] in nossos])
         saida["diametros"] = roteamento.aplicar_diametros(doc, dados)
+    descidas = bool(eletrodutos_planta.descidas(doc, nas_caixas=False))
+    if descidas or any(eletrodutos_planta.ja_desenhados(doc)):
+        eletrodutos_planta.atualizar_depois_de_editar(doc, sempre=descidas, planta=False)
     saida["textos"] = eletrodutos_planta.anotar(doc)
-    resultados = eletrodutos_planta.analisar(doc)
-    if eletrodutos_planta.descidas(doc, resultados, nas_caixas=False):
-        eletrodutos_planta.atualizar_depois_de_editar(doc, sempre=True)
     if fios:
         saida["fios"] = roteamento.identificar_fios(doc)
     doc.recompute()

@@ -21,6 +21,7 @@ import Spreadsheet  # noqa: F401  (registra o tipo Spreadsheet::Sheet)
 from freecad.Circuits.core import centro_medicao as regras
 from freecad.Circuits.objects.coluna_medicao import create_coluna_medicao
 from freecad.Circuits.services import pavimentos, planilhas
+from freecad.Circuits.services.estilo import nova_peca_3d
 
 COLUNA_PARAMETRO, COLUNA_PARAMETRO_VALOR = "N", "O"
 COR_P, COR_CDPM, COR_BUSWAY, COR_MEC = (0.85, 0.92, 1.0), (0.75, 0.75, 0.78), (0.95, 0.75, 0.3), (0.7, 0.8, 0.95)
@@ -559,7 +560,7 @@ def criar_prumada(doc, linha, dados_linha, andares_mec, base_pavimento, topo_mm)
             pavimentos.pasta(doc, pavimento, "busway").addObject(texto)
         textos.append(texto)
 
-    corpo = doc.addObject("Part::Feature", "Busway_3D")
+    corpo = nova_peca_3d(doc, "Busway_3D")
     corpo.Label = f"Busway {nominal} A 3D"
     corpo.Shape = Part.makeCompound(solidos)
     _propriedade(corpo, "App::PropertyString", "prumada_busway_de", "Trecho horizontal que alimenta a prumada",

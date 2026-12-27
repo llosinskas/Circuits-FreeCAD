@@ -289,9 +289,14 @@ def identificar_fios(doc, resultado=None, altura=ALTURA_TEXTO_FIOS):
     resultado = resultado or analisar(doc)
     trechos = [t for t in resultado["trechos"] if not t.get("vertical")]  # a subida não tem trecho em planta
 
+    achados = {}  # procurar o pavimento percorre o documento: uma vez por nome
+
     def pavimento_e_cota(item):
-        pav = pavimentos.por_nome(doc, item["pavimento"]) if item["pavimento"] else None
-        return pav, pavimentos.elevacao(pav) if pav is not None else 0.0
+        nome = item["pavimento"]
+        if nome not in achados:
+            pav = pavimentos.por_nome(doc, nome) if nome else None
+            achados[nome] = (pav, pavimentos.elevacao(pav) if pav is not None else 0.0)
+        return achados[nome]
 
     desenhos = fiacao_eletroduto.desenhar(trechos, altura, _obstaculos(doc))
     for item in desenhos:

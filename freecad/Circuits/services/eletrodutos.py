@@ -11,6 +11,7 @@ from freecad.Circuits.core import pecas_eletroduto
 from freecad.Circuits.core import tubos_eletroduto
 from freecad.Circuits.core.tables.eletrodutos import COR_PADRAO, CORES, DIAMETRO_PADRAO, DIAMETROS_EXTERNOS
 from freecad.Circuits.services import caixas_3d, pavimentos
+from freecad.Circuits.services.estilo import nova_peca_3d
 
 FATOR_RAIO_CURVA_FLEXIVEL = pecas_eletroduto.FATOR_RAIO_CURVA_FLEXIVEL
 FATOR_RAIO_CURVA_RIGIDO = pecas_eletroduto.FATOR_RAIO_CURVA_RIGIDO  # curva pré-fabricada: 3 diâmetros externos
@@ -141,7 +142,7 @@ def _guardar_tubo(doc, obj, solidos):
     nome = f"{obj.Name}_3D"
     if doc.getObject(nome):
         doc.removeObject(nome)
-    tubo = doc.addObject("Part::Feature", nome)
+    tubo = nova_peca_3d(doc, nome)
     tubo.Shape = Part.makeCompound(solidos) if len(solidos) > 1 else solidos[0]
     tubo.Label = f"Eletroduto 3D ({obj.Diametro})"
     tubo.ViewObject.ShapeColor = CORES.get(obj.Cor, COR_PADRAO)
@@ -203,7 +204,7 @@ def _gerar_ligacoes(doc, ligacoes):
     for pav_nome, ligacao in ligacoes:
         origem = doc.getObject(ligacao["nome"])
         cima, baixo = (getattr(doc.getObject(c), "Label", c) for c in ligacao["caixas"])
-        objeto = doc.addObject("Part::Feature", "Descida_3D")
+        objeto = nova_peca_3d(doc, "Descida_3D")
         objeto.Shape = _solido_do_tramo(ligacao)[0]
         objeto.Label = f"Descida 3D de {cima} até {baixo}"
         objeto.addProperty("App::PropertyString", "descida_3d", "Conduit", "Eletroduto entre as duas caixas")
@@ -252,6 +253,13 @@ def gerar_tubos(doc, caminhos):
     Eletrodutos do pavimento de inserção (nível ativo do BIM, selecionado ou
     ativo), para o tubo 3D ir para a subpasta 3D dela.
     """
+    from freecad.Circuits.services import eletrodutos_planta  # importa este módulo: só aqui, sem ciclo
+
+    with eletrodutos_planta.em_lote(atualizado=False):
+        return _gerar_tubos(doc, caminhos)
+
+
+def _gerar_tubos(doc, caminhos):
     destino = None
     for obj in caminhos:
         _preparar_caminho(obj)
@@ -358,7 +366,7 @@ def gerar_descidas(doc, descidas=None):
         except Exception as e:
             App.Console.PrintWarning(f"Falha ao gerar a descida em ({descida['x']:.0f}; {descida['y']:.0f}): {e}\n")
             continue
-        objeto = doc.addObject("Part::Feature", "Descida_3D")
+        objeto = nova_peca_3d(doc, "Descida_3D")
         objeto.Shape = forma
         objeto.Label = (f"Descida 3D Ø{descida['diametro']}\" até {descida['caixa']}" if descida.get("caixa")
                         else f"Descida 3D Ø{descida['diametro']}\"")
@@ -440,7 +448,7 @@ def gerar_saidas_3d(doc, resultados=None):
             except Exception as e:
                 App.Console.PrintWarning(f"Falha ao gerar a saída em ({saida['x']:.0f}; {saida['y']:.0f}): {e}\n")
                 continue
-            objeto = doc.addObject("Part::Feature", "Saida_3D")
+            objeto = nova_peca_3d(doc, "Saida_3D")
             objeto.Shape = forma
             objeto.Label = f"{saida['peca']} Ø{saida['diametro']}\""
             objeto.addProperty("App::PropertyString", "saida_3d", "Conduit", "Peça de saída da eletrocalha")

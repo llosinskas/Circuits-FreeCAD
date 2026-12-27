@@ -5,6 +5,7 @@ import FreeCAD as App
 
 from freecad.Circuits import ICON_PATH
 from freecad.Circuits.qt import QtWidgets
+from freecad.Circuits.services import andamento
 
 
 def recursos(icone, menu, dica):
@@ -71,7 +72,8 @@ def padronizar(comando, documento=True, transacao=True):
         if abriu:
             doc.openTransaction(titulo)
         try:
-            resultado = executar(*args)
+            with andamento.comando():  # as atualizações automáticas esperam o fim do comando
+                resultado = executar(*args)
         except Exception as erro:  # noqa: BLE001 - todo erro do comando vira aviso ao usuário
             import traceback
             if abriu and _documento_existe(doc) and doc.HasPendingTransaction:

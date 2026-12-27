@@ -7,6 +7,7 @@ import Part
 from freecad.Circuits.core import spda as regras
 from freecad.Circuits.objects.spda import create_spda, pontos_do_texto, pontos_em_texto
 from freecad.Circuits.services import pavimentos
+from freecad.Circuits.services.estilo import nova_peca_3d
 
 MARCA_DESENHO = "spda_planta_de"  # desenhos do SPDA em planta: nome do objeto
 DEFLEXAO_MM = 100.0  # discretização de arcos do contorno
@@ -334,7 +335,7 @@ def gerar_3d_condutor(doc, obj):
         solidos.append(Part.makeCylinder(raio, direcao.Length, a + App.Vector(0, 0, descer), direcao))
     if not solidos:
         return None
-    cabo = doc.addObject("Part::Feature", f"{obj.Name}_3D")
+    cabo = nova_peca_3d(doc, f"{obj.Name}_3D")
     cabo.Label = f"{obj.Label} 3D"
     cabo.Shape = Part.makeCompound(solidos)
     cabo.addProperty("App::PropertyString", MARCA_3D, "SPDA", "Linha do condutor do SPDA")

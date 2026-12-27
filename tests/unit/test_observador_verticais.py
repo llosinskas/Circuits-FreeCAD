@@ -64,6 +64,25 @@ class TestObservador(unittest.TestCase):
         self.obs.temporizador.funcao()
         self.planta.atualizar_depois_de_editar.assert_not_called()
 
+    def test_no_meio_de_um_comando_espera_ele_terminar(self):
+        # o temporizador pode disparar dentro do comando: criar objetos processa os eventos da interface
+        self.obs.slotChangedObject(self.eletroduto, "Altura3D")
+        self.planta.ATUALIZANDO = True
+        self.obs.temporizador.funcao()
+        self.planta.atualizar_depois_de_editar.assert_not_called()
+        self.assertEqual(self.obs.temporizador.iniciado, 2)
+        self.planta.ATUALIZANDO = False
+        self.obs.temporizador.funcao()
+        self.planta.atualizar_depois_de_editar.assert_called_once()  # a mudança do usuário não se perde
+
+    def test_com_um_comando_da_bancada_rodando_espera(self):
+        with self.m.andamento.comando():
+            self.obs.slotChangedObject(self.eletroduto, "Altura3D")  # a mudança conta
+            self.obs.temporizador.funcao()
+        self.planta.atualizar_depois_de_editar.assert_not_called()
+        self.obs.temporizador.funcao()
+        self.planta.atualizar_depois_de_editar.assert_called_once()
+
     def test_instalacao_trocada_a_mao_leva_a_altura_e_so_entao_refaz(self):
         self.eletroduto.Name = "Wire"
         alturas = {"Wire": [2800.0]}

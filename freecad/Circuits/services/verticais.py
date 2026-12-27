@@ -18,6 +18,7 @@ import Part
 
 from freecad.Circuits.core import verticais as regras
 from freecad.Circuits.services import bandejas, eletrodutos_planta, legenda, parametros, pavimentos, rede
+from freecad.Circuits.services.estilo import nova_peca_3d
 
 GRUPO_DETALHES = "Detalhes_verticais"
 TAMANHO_SIMBOLO = 300.0
@@ -114,7 +115,7 @@ def gerar_3d_prumadas(doc):
         else:
             blocos = regras.blocos_da_vertical(item["largura"], item["aba"], item["de"], item["ate"])
             forma = Part.makeCompound(bandejas._solido(blocos, item["x"], item["y"], piso, item["angulo"]))
-        objeto = doc.addObject("Part::Feature", f"Prumada_{feitas}")
+        objeto = nova_peca_3d(doc, f"Prumada_{feitas}")
         objeto.Shape = forma
         objeto.Label = f"Prumada {regras.texto(item)}"
         objeto.addProperty("App::PropertyString", "prumada_3d", "Verticais", "Prumada entre pavimentos")

@@ -17,7 +17,7 @@ import time
 import FreeCAD as App
 
 from freecad.Circuits.qt import QtCore
-from freecad.Circuits.services import eletrodutos_planta, rede
+from freecad.Circuits.services import andamento, eletrodutos_planta, rede
 
 PREFERENCIAS = "User parameter:BaseApp/Preferences/Mod/Circuits"
 PREFERENCIA = "AtualizarVerticais"
@@ -65,6 +65,9 @@ class ObservadorVerticais:
         self.temporizador.start(ESPERA_MS)
 
     def atualizar(self):
+        if eletrodutos_planta.ATUALIZANDO or andamento.rodando():  # disparou no meio de um comando: espera ele terminar
+            self.temporizador.start(ESPERA_MS)
+            return
         instalacao, outras = self.instalacao, self.outras
         self.instalacao, self.outras = set(), False
         if eletrodutos_planta.ULTIMA_ATUALIZACAO >= self.mudou_em:

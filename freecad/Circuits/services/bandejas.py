@@ -13,6 +13,7 @@ import Part
 
 from freecad.Circuits.core import bandejas as regras
 from freecad.Circuits.services import pavimentos
+from freecad.Circuits.services.estilo import nova_peca_3d
 
 COR_BANDEJA = (0.45, 0.45, 0.45)
 COR_SUPORTE = (0.75, 0.45, 0.10)
@@ -162,7 +163,7 @@ def _substituir(doc, nome, forma, cor):
     anterior = doc.getObject(nome)
     if anterior is not None:
         doc.removeObject(nome)
-    objeto = doc.addObject("Part::Feature", nome)
+    objeto = nova_peca_3d(doc, nome)
     objeto.Shape = forma
     try:
         objeto.ViewObject.ShapeColor = cor

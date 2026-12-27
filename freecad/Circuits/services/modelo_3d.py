@@ -16,10 +16,17 @@ def gerar_tudo(doc):
     Returns:
         {'caixas', 'eletrodutos', 'bandejas', 'suportes', 'prumadas', 'spda', 'passagens' (caixas criadas)}: quantidades geradas.
     """
+    with eletrodutos_planta.em_lote(atualizado=False):  # a atualização automática não refaz tudo no meio
+        return _gerar_tudo(doc)
+
+
+def _gerar_tudo(doc):
     feito = {"caixas": 0, "eletrodutos": 0, "bandejas": 0, "suportes": 0, "prumadas": 0, "passagens": 0}
     caminhos = rede.listar_eletrodutos(doc)
     if caminhos:
         feito["passagens"] = eletrodutos_planta.criar_caixas(doc)
+        if feito["passagens"]:
+            eletrodutos_planta.anotar_de_novo(doc)
     objetos, em_sketch = caixas_3d.listar_alvos(doc)
     if objetos or em_sketch:
         feito["caixas"] = caixas_3d.gerar_caixas(doc, objetos, em_sketch)

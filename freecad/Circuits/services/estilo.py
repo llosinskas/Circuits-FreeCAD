@@ -1,6 +1,24 @@
 """Aparência dos desenhos da bancada."""
 COR_SKETCH = (0.0, 0.0, 0.0)  # preto: o branco padrão do FreeCAD some sobre o fundo claro
 TIPO_SKETCH = "Sketcher::SketchObject"
+ANGULO_MALHA = 28.65  # graus: o padrão do FreeCAD 1.1; o 1.0 usa 6,4, com 5 vezes mais triângulos nos tubos
+
+
+def nova_peca_3d(doc, nome):
+    """Cria o objeto de um sólido da bancada com a malha da vista leve (``ANGULO_MALHA``).
+
+    O ângulo é gravado antes da forma, para o FreeCAD não calcular a malha fina à toa: no 1.0, é o
+    que mais pesava na geração do 3D e ao girar a vista.
+    """
+    peca = doc.addObject("Part::Feature", nome)
+    vista = getattr(peca, "ViewObject", None)
+    try:
+        angulo = vista.AngularDeflection
+        if float(getattr(angulo, "Value", angulo)) < ANGULO_MALHA:
+            vista.AngularDeflection = ANGULO_MALHA
+    except (AttributeError, TypeError, ValueError):  # sem janela, ou sem a propriedade
+        pass
+    return peca
 
 
 def pintar_sketch(sketch):

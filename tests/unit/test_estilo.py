@@ -40,5 +40,28 @@ class TestEstilo(unittest.TestCase):
         self.assertEqual(a.ViewObject.LineColor, (0.0, 0.0, 0.0))
 
 
+class TestPeca3D(unittest.TestCase):
+    """O 3D nasce com a malha do FreeCAD 1.1, antes da forma (a malha fina do 1.0 era 5 vezes maior)."""
+
+    def _nova(self, angulo):
+        self.vista = types.SimpleNamespace(AngularDeflection=angulo)
+        peca = types.SimpleNamespace(ViewObject=self.vista)
+        doc = types.SimpleNamespace(addObject=lambda tipo, nome: (setattr(peca, "criada", (tipo, nome)), peca)[1])
+        return estilo.nova_peca_3d(doc, "Tubo")
+
+    def test_malha_fina_fica_no_angulo_do_1_1(self):
+        for fino in (6.4, types.SimpleNamespace(Value=6.4)):  # número ou grandeza com unidade
+            self.assertEqual(self._nova(fino).criada, ("Part::Feature", "Tubo"))
+            self.assertEqual(self.vista.AngularDeflection, estilo.ANGULO_MALHA)
+
+    def test_malha_que_o_usuario_deixou_mais_grossa_fica(self):
+        self._nova(40.0)
+        self.assertEqual(self.vista.AngularDeflection, 40.0)
+
+    def test_sem_vista(self):
+        doc = types.SimpleNamespace(addObject=lambda tipo, nome: types.SimpleNamespace(ViewObject=None))
+        self.assertIsNone(estilo.nova_peca_3d(doc, "Tubo").ViewObject)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

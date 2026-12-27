@@ -24,12 +24,18 @@ class TestModelo3D(unittest.TestCase):
 
     def test_gera_tudo_e_conta(self):
         s = self.servico
-        conduite, tug = object(), object()
+        conduite, tug, em_lote = object(), object(), []
+
+        def tubos_(*args):
+            em_lote.append(s.eletrodutos_planta.ATUALIZANDO)
+            return 1
+
         with mock.patch.object(s.caixas_3d, "listar_alvos", return_value=(["p1", "p2"], [tug])), \
                 mock.patch.object(s.caixas_3d, "gerar_caixas", return_value=2) as caixas, \
                 mock.patch.object(s.rede, "listar_eletrodutos", return_value=[conduite]), \
-                mock.patch.object(s.eletrodutos, "gerar_tubos", return_value=1) as tubos, \
+                mock.patch.object(s.eletrodutos, "gerar_tubos", side_effect=tubos_) as tubos, \
                 mock.patch.object(s.eletrodutos_planta, "criar_caixas", return_value=2) as passagens, \
+                mock.patch.object(s.eletrodutos_planta, "anotar_de_novo") as rotulos, \
                 mock.patch.object(s.bandejas, "listar", return_value=["b"]), \
                 mock.patch.object(s.bandejas, "gerar_3d", return_value=1) as bandejas_3d, \
                 mock.patch.object(s.bandejas, "gerar_suportes", return_value={"Térreo": 4}) as suportes, \
@@ -38,6 +44,8 @@ class TestModelo3D(unittest.TestCase):
             feito = s.gerar_tudo("doc")
         self.assertEqual(feito, {"caixas": 2, "eletrodutos": 1, "bandejas": 1, "suportes": 4, "prumadas": 3,
                                  "spda": 2, "passagens": 2})
+        self.assertEqual(em_lote, [True])  # a atualização automática não refaz tudo no meio
+        rotulos.assert_called_once_with("doc")
         passagens.assert_called_once_with("doc")  # a derivação sem caixa ganha a de passagem
         prumadas.assert_called_once_with("doc")
         caixas.assert_called_once_with("doc", ["p1", "p2"], [tug])  # a TUG em Sketch já tem caixa aqui

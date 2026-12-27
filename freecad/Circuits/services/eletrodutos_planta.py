@@ -7,6 +7,7 @@ caixas), ``criar_caixas`` (caixa de passagem nas derivações embutidas sem
 caixa) e ``anotar`` (diâmetro de cada eletroduto e siglas das peças, textos com
 a propriedade ``rotulo_eletroduto`` na pasta Eletrodutos do pavimento).
 """
+import contextlib
 import importlib
 import time
 
@@ -272,25 +273,23 @@ def _remover_rotulos(doc):
         doc.removeObject(obj.Name)
 
 
-def _novo_texto(doc, pav_nome, x, y, z, conteudo, angulo=0.0):
+def _novo_texto(doc, pav, x, y, z, conteudo, angulo=0.0):
     texto = Draft.make_text([conteudo], placement=App.Placement(App.Vector(x, y, z),
                                                                  App.Rotation(App.Vector(0, 0, 1), angulo)),
                             height=ALTURA_TEXTO)
     texto.addProperty("App::PropertyString", "rotulo_eletroduto", "Conduit", "Texto do eletroduto na planta")
     texto.rotulo_eletroduto = conteudo
-    pav = pavimentos.por_nome(doc, pav_nome) if pav_nome else None
     if pav is not None:
         pavimentos.pasta(doc, pav, "eletrodutos").addObject(texto)
     return texto
 
 
-def _ponto_de_saida(doc, pav_nome, x, y, z):
+def _ponto_de_saida(doc, pav, x, y, z):
     """Ponto cheio na eletrocalha onde sai o eletroduto (removido com os rótulos)."""
     ponto = Draft.make_circle(radius=ALTURA_TEXTO * 0.35, placement=App.Placement(App.Vector(x, y, z), App.Rotation()),
                               face=True)
     ponto.addProperty("App::PropertyString", "rotulo_eletroduto", "Conduit", "Texto do eletroduto na planta")
     ponto.rotulo_eletroduto = "saída de eletrocalha"
-    pav = pavimentos.por_nome(doc, pav_nome) if pav_nome else None
     if pav is not None:
         pavimentos.pasta(doc, pav, "eletrodutos").addObject(ponto)
     return ponto
@@ -318,14 +317,14 @@ def anotar(doc, resultados=None):
         for x, y, angulo, conteudo in regras.rotulos(caminhos, evitar=[(sx, sy) for sx, sy, _ in siglas]):
             if 90.0 < abs(angulo) <= 180.0:  # texto sempre de baixo para cima ou da esquerda para a direita
                 angulo -= 180.0 if angulo > 0 else -180.0
-            _novo_texto(doc, pav_nome, x, y, z, conteudo, angulo)
+            _novo_texto(doc, pav, x, y, z, conteudo, angulo)
             total += 1
         for x, y, sigla in siglas:
-            _novo_texto(doc, pav_nome, x + ALTURA_TEXTO, y + ALTURA_TEXTO, z, sigla)
+            _novo_texto(doc, pav, x + ALTURA_TEXTO, y + ALTURA_TEXTO, z, sigla)
             total += 1
         for x, y, marca in regras.marcas_de_saida(resultados.get(pav_nome, {})):
-            _ponto_de_saida(doc, pav_nome, x, y, z)
-            _novo_texto(doc, pav_nome, x + ALTURA_TEXTO * 0.6, y + ALTURA_TEXTO * 0.6, z, marca)
+            _ponto_de_saida(doc, pav, x, y, z)
+            _novo_texto(doc, pav, x + ALTURA_TEXTO * 0.6, y + ALTURA_TEXTO * 0.6, z, marca)
             total += 1
     doc.recompute()
     return total
@@ -434,38 +433,62 @@ def mudar_altura(obj, altura_mm, arestas=(), vertices=(), sentido="fim"):
     return alturas
 
 
-def atualizar_depois_de_editar(doc, sempre=False):
+@contextlib.contextmanager
+def em_lote(atualizado=True):
+    """Enquanto um comando muda muitos eletrodutos, a atualização automática (``UI.observador_verticais``)
+    espera e não conta essas mudanças.
+
+    ``atualizado``: o bloco refaz tudo o que depende dos eletrodutos (3D, símbolos, rótulos e
+    fiação), e o que esperava antes dele também está feito.
+    """
+    global ATUALIZANDO, ULTIMA_ATUALIZACAO
+    antes, ATUALIZANDO = ATUALIZANDO, True
+    try:
+        yield
+    finally:
+        ATUALIZANDO = antes
+        if atualizado:
+            ULTIMA_ATUALIZACAO = time.monotonic()
+
+
+def anotar_de_novo(doc):
+    """Refaz os rótulos dos eletrodutos se eles já estão na planta."""
+    return anotar(doc) if any(hasattr(obj, "rotulo_eletroduto") for obj in doc.Objects) else 0
+
+
+def ja_desenhados(doc):
+    """(há tubos 3D, há símbolos de subida e descida) no documento."""
+    return (any(doc.getObject(f"{obj.Name}_3D") is not None for obj in rede.listar_eletrodutos(doc)),
+            any(hasattr(obj, "simbolo_vertical") for obj in doc.Objects))
+
+
+def atualizar_depois_de_editar(doc, sempre=False, planta=True):
     """Refaz os tubos 3D (com as descidas), os símbolos de subida e descida, os rótulos e a fiação dos
     eletrodutos que já existiam.
 
     Com ``sempre`` (eletrodutos acabados de ligar), os símbolos são desenhados e as
     descidas ganham o 3D mesmo que ainda não houvesse nada: só as descidas, se os
-    tubos ainda não foram gerados.
+    tubos ainda não foram gerados. Sem ``planta``, os rótulos e a fiação ficam por conta
+    de quem chamou.
 
     Returns:
         (refez o 3D, refez os símbolos).
     """
-    global ATUALIZANDO, ULTIMA_ATUALIZACAO
     verticais = importlib.import_module("freecad.Circuits.services.verticais")  # ela importa este módulo
 
-    ATUALIZANDO = True
-    try:
+    with em_lote():
         aplicar_estilos(doc)  # a altura mudou: o eletroduto pode ter ido do teto para o piso
-        tem_3d = any(doc.getObject(f"{obj.Name}_3D") is not None for obj in rede.listar_eletrodutos(doc))
+        tem_3d, tem_simbolos = ja_desenhados(doc)
         if tem_3d:
             eletrodutos.gerar_tubos(doc, rede.listar_eletrodutos(doc))
         elif sempre:
             tem_3d = eletrodutos.gerar_descidas(doc) > 0
             tem_3d = eletrodutos.gerar_saidas_3d(doc) > 0 or tem_3d
-        tem_simbolos = sempre or any(hasattr(obj, "simbolo_vertical") for obj in doc.Objects)
+        tem_simbolos = tem_simbolos or sempre
         if tem_simbolos:
             verticais.desenhar_simbolos(doc)
-        tem_rotulos = any(hasattr(obj, "rotulo_eletroduto") for obj in doc.Objects)
-        if tem_rotulos:
-            anotar(doc)  # o rótulo leva a altura de cada lance
-        importlib.import_module("freecad.Circuits.services.roteamento").atualizar_fios(doc)  # as marcas na linha
+        if planta:
+            anotar_de_novo(doc)  # o rótulo leva a altura de cada lance
+            importlib.import_module("freecad.Circuits.services.roteamento").atualizar_fios(doc)  # as marcas na linha
         doc.recompute()
-    finally:
-        ATUALIZANDO = False
-        ULTIMA_ATUALIZACAO = time.monotonic()
     return tem_3d, tem_simbolos
