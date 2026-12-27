@@ -26,7 +26,7 @@ Circuits/                        pasta dentro de Mod/, raiz do repositório
 ├── tests/gui/smoke_gui.py       regressão com o FreeCAD real
 ├── tools/                       gerar_icones_simbolos.py (ícones dos pontos) e gerar_previas_biblioteca.py (prévias da biblioteca, no FreeCAD)
 ├── docs/                        Guia_de_uso.md (passo a passo para o usuário), Roteiro_apresentacao.md (apresentação em partes), planos e guias antigos
-├── Planejamento.md              roadmap antigo; o atual é docs/Plano_proximas_etapas.md (e docs/Plano_industrial.md)
+├── Planejamento.md              roadmap antigo; o atual é docs/Plano_proximas_etapas.md (e docs/Plano_industrial.md); docs/Plano_core_freecad.md é o que melhorar no próprio FreeCAD
 └── freecad/Circuits/
     ├── __init__.py              caminhos e metadados (sem FreeCAD nem Qt)
     ├── init_gui.py              classe da bancada, toolbars e menus

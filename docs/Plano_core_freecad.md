@@ -1,0 +1,107 @@
+# Plano: melhorias no núcleo do FreeCAD
+
+Atualizado em 27/12/2026. O que dá para melhorar no próprio FreeCAD, a partir dos gargalos que a
+bancada encontrou. Código conferido no `main` do FreeCAD (commit `5fdeec4`, 27/12/2026); tempos
+medidos no 1.0.0 e no 1.1.3, sem placa de vídeo. Nada foi compilado nem alterado no FreeCAD ainda.
+
+## Antes de tudo: as regras deles
+
+O FreeCAD tem uma [política de IA](https://github.com/FreeCAD/FreeCAD/blob/main/AI_POLICY.md):
+
+- quem contribui precisa **entender, revisar e testar** o código e responder por ele;
+- título, descrição, mensagens de commit e respostas são **escritos por você**, não pela IA;
+- o uso de IA é **declarado** no PR e no commit (`Assisted-by:`);
+- PR com código claramente gerado por IA é recusado, e para novos contribuidores o uso é tolerado, mas desencorajado.
+
+A divisão do trabalho fica assim: a IA mede, acha a causa, explica o código e prepara testes e
+protótipos; você decide, escreve a versão final, testa no seu computador e conversa com eles. Cada PR
+resolve **um** problema, pequeno, com a issue antes.
+
+## Os pontos, por ordem
+
+| # | Onde | Problema confirmado | Medida | Linguagem | Tamanho |
+|---|---|---|---|---|---|
+| 1 | Draft | Cada objeto criado por script é selecionado | 300 textos: 1,1 s com seleção, 0,33 a 0,44 s sem | Python | pequeno |
+| 2 | App | Observador em Python não recebe o fim da abertura do arquivo | não é de tempo: falta o aviso | C++ | pequeno |
+| 3 | TechDraw | O corte processa todos os sólidos, até os que o plano não toca | 561 sólidos: 0,67 s; só os 30 cruzados: 0,13 s, mesmo volume | C++ | médio |
+| 4 | Part (vista 3D) | A malha é refeita a cada gravação da forma, no meio do comando | 200 tubos: 1,5 s visíveis, 0,02 s ocultos | C++ | grande |
+| 5 | Coin3D / Part | Cerca de 25 a 28 nós de cena por objeto, mesmo para três linhas | 1000 objetos: 25 mil nós; num só: cerca de 100 | C++ | diagnóstico |
+
+### 1. Draft: não selecionar cada objeto criado
+- **Onde:** `src/Mod/Draft/draftmake/*.py` (21 arquivos), com `gui_utils.select(obj)` no fim, por
+  exemplo `make_text.py` e `make_wire.py`.
+- **Ideia:** a seleção é útil no comando com o mouse, não num script que cria centenas de objetos.
+  Levar a seleção para os comandos (`draftguitools`), ou um modo de lote que a suspende.
+- **Cuidado:** macros e bancadas podem contar com o objeto selecionado. A forma de manter isso é
+  decisão deles: perguntar na issue antes de codificar.
+- **Teste:** criar por script não muda a seleção; o comando com o mouse continua selecionando.
+- **Por que primeiro:** é Python, não precisa compilar, e ajuda toda bancada que usa o Draft.
+
+### 2. App: avisar em Python que o arquivo terminou de abrir
+- **Onde:** `src/App/DocumentObserverPython.h` e `.cpp`. O sinal `signalFinishRestoreDocument` já
+  existe em C++; falta a ligação, no mesmo padrão das vizinhas (`FC_PY_ELEMENT_ARG1`).
+- **Ideia:** `slotFinishRestoreDocument(self, doc)` para os observadores.
+- **Ganho na bancada:** `UI/observador_biblioteca.py` deixa de adivinhar o fim da abertura por
+  temporizador.
+- **Teste:** gravar, fechar e abrir um documento com um observador, e conferir uma chamada só, com
+  os objetos já prontos.
+
+### 3. TechDraw: cortar só o que o plano atravessa
+- **Onde:** `DrawViewSection::makeSectionCut` (`src/Mod/TechDraw/App/DrawViewSection.cpp`): o laço
+  chama `FCBRepAlgoAPI_Cut` para cada sólido.
+- **Ideia:** comparar antes a caixa envolvente do sólido com a do volume de corte. Sem contato, o
+  sólido passa inteiro; inteiramente dentro, sai; só os que cruzam vão para a operação booleana.
+- **Expectativa honesta:** o ganho cresce com o número de sólidos. No teste da bancada, o corte
+  inteiro leva de 5 a 6 s, e esta parte é cerca de um décimo disso; o resto não foi separado, e inclui
+  o cálculo de linhas ocultas (há uma issue aberta sobre ele, a
+  [19442](https://github.com/FreeCAD/FreeCAD/issues/19442)).
+- **Cuidado:** corte alinhado e complexo (`DrawComplexSection`), sólidos encostados no plano, tolerância.
+- **Teste:** mesmo volume e mesmas arestas com e sem o filtro, com sólidos dos dois lados, cruzando e
+  encostando no plano.
+
+### 4. Part: malha uma vez só, no fim
+- **Onde:** `ViewProviderPartExt::updateData` e `onChanged` (`src/Mod/Part/Gui/ViewProviderExt.cpp`).
+  Com o objeto visível, cada `Shape`, `Deviation` ou `AngularDeflection` gravado chama `updateVisual`
+  na hora, que limpa e refaz a malha. Para objetos ocultos já existe o adiamento (`VisualTouched`).
+- **Ideia:** usar o mesmo adiamento durante comandos longos e fazer a malha uma vez, antes de desenhar.
+- **Cuidado:** muita coisa lê a cena logo depois de mudar a forma (seleção, enquadrar, exportar
+  imagem). É mudança de comportamento do núcleo: discutir o desenho antes. Só começar depois de dois
+  ou três PRs aceitos.
+- **Limite do ganho:** quando cada objeto é gravado uma vez só, a malha continua sendo necessária. O
+  ganho está nas gravações repetidas; os 1,5 s contra 0,02 s da tabela são o teto, não a previsão.
+
+### 5. Coin3D: vista lenta com muitos objetos
+- **Já é problema conhecido deles, sem causa achada:**
+  [27153](https://github.com/FreeCAD/FreeCAD/issues/27153) (muitos objetos do Draft, talvez os textos,
+  lentos no Windows e bem no Linux) e [17185](https://github.com/FreeCAD/FreeCAD/issues/17185)
+  (realce sob o cursor em arquivos grandes, prioridade alta). As duas estão com "falta diagnóstico".
+- **Onde você ajuda já, sem programar:** uma planta da bancada tem centenas de textos e linhas do Draft.
+  Medir no seu Windows, com o mesmo arquivo, a vista completa, sem os textos, sem a fiação e com o
+  realce desligado. O que falta a eles é justamente esse diagnóstico.
+- **Medida daqui (Linux, sem placa de vídeo):** com 1000 objetos de linha, o quadro levou de 49 a 64 ms,
+  contra 30 a 46 ms com tudo num objeto só. A variação foi grande (a cena vazia deu de 45 a 59 ms):
+  é indício, não prova.
+- Não trocar o Coin3D: seria outro projeto.
+
+## O que não entra
+- **Malha fina do 1.0** (6,4°): o `main` já usa 28,5°. A bancada já corrige no 1.0. Há quem ache a malha
+  atual grossa demais em curvas pequenas ([13433](https://github.com/FreeCAD/FreeCAD/issues/13433)).
+- **`get_svg` do Draft:** parecia pesado no perfil, mas custa cerca de 0,1 ms por objeto. A lentidão da
+  planta na folha é da bancada, que gera o desenho duas vezes: corrigir aqui.
+- **Travamento do corte fora do modelo:** suspeita levantada lendo o código, testada e não confirmada.
+- **Reescrever em Rust:** o núcleo é C++ sobre OCCT e Qt; nenhum ponto acima depende da linguagem.
+
+Busca no GitHub deles em 27/12/2026: não achei issue nem PR igual aos pontos 1, 2 e 3. Repita a busca
+antes de abrir uma issue.
+
+## Etapas
+1. **Preparar:** conta no GitHub, fork do FreeCAD, ler `CONTRIBUTING.md` e `contrib/guidelines/`, e
+   compilar com o `pixi` (o repositório já traz o `pixi.toml`).
+2. **Ponto 1:** procurar issue igual; se não houver, abrir com a medida e a pergunta da
+   compatibilidade. Depois teste, código e PR.
+3. **Ponto 2:** primeiro contato com C++, seguindo um padrão que já existe no arquivo.
+4. **Ponto 3:** teste com sólidos dos dois lados, filtro, e medida no projeto de 374 objetos com sólidos da bancada.
+5. **Ponto 5:** o diagnóstico no Windows pode ser feito a qualquer momento, em paralelo.
+6. **Ponto 4:** só depois, em conversa com os mantenedores.
+
+Enquanto um PR não sai numa versão, a bancada continua com as soluções próprias, porque atende o 1.1.
