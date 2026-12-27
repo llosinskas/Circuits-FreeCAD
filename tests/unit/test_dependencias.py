@@ -46,6 +46,20 @@ class TestDependencias(unittest.TestCase):
             self.assertIn(pasta, caminho)
         self.assertEqual(run.call_args.args[0], comando)
 
+    def test_pacotes_da_vista_gpu_nao_trazem_outro_numpy(self):
+        # o numpy do pip na pasta do Addon Manager poderia passar na frente do numpy do FreeCAD
+        with mock.patch.object(self.d.importlib.util, "find_spec", return_value=None):
+            pacotes = self.d.faltando(self.d.VISTA_GPU)
+        self.assertNotIn("numpy", " ".join(pacotes))
+        self.assertTrue(any(p.startswith("wgpu==") for p in pacotes))
+        concluido = subprocess.CompletedProcess([], 0, "ok", "")
+        with mock.patch.object(self.d.subprocess, "run", return_value=concluido) as run, \
+                mock.patch.object(self.d.os, "makedirs"), \
+                mock.patch.object(self.d.sys, "path", list(sys.path)), \
+                mock.patch.object(self.d.importlib.util, "find_spec", side_effect=lambda m: m != "reportlab" or None):
+            self.assertEqual(self.d.instalar(pacotes, self.d.VISTA_GPU), (True, "ok"))
+        self.assertIn("--no-deps", run.call_args.args[0])
+
     def test_erro_do_pip_volta_como_falha(self):
         falhou = subprocess.CompletedProcess([], 1, "", "sem rede")
         with mock.patch.object(self.d.subprocess, "run", return_value=falhou), \

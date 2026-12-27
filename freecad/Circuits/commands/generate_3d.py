@@ -2,8 +2,10 @@
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from freecad.Circuits.commands._base import avisar, concluido, documento_ou_aviso, padronizar, pedir_selecao, recursos
-from freecad.Circuits.services import caixas_3d, eletrodutos, modelo_3d, quadro_3d, rede
+from freecad.Circuits.commands._base import avisar, concluido, documento_ou_aviso, falhou, padronizar, pedir_selecao, \
+    recursos
+from freecad.Circuits.UI.dialogs.dependencias import perguntar_e_instalar
+from freecad.Circuits.services import caixas_3d, dependencias, eletrodutos, modelo_3d, quadro_3d, rede
 
 
 class Quadro3D:
@@ -138,6 +140,35 @@ class Generate3DSwitches:
         )
 
 
+class VistaGPU:
+    """Protótipo: o modelo numa janela desenhada pela placa de vídeo com o wgpu (Rust)."""
+
+    def Activated(self):
+        doc = documento_ou_aviso()
+        if not doc:
+            return
+        if not perguntar_e_instalar("Ele desenha a vista na placa de vídeo (DirectX 12, Vulkan ou Metal).", forcar=True,
+                                    conjunto=dependencias.VISTA_GPU):
+            return
+        try:
+            from freecad.Circuits.UI import vista_gpu  # só aqui: precisa do wgpu instalado
+            janela = vista_gpu.abrir(doc)
+        except Exception as erro:
+            falhou("Vista GPU (teste)", f"A vista não abriu nesta placa de vídeo: {erro}\n"
+                   "Atualize o driver da placa e tente de novo. A vista normal do FreeCAD não é afetada.")
+            return
+        concluido("Vista GPU (teste)", janela.resumo())
+
+    def GetResources(self):
+        return recursos(
+            "vista_gpu.svg",
+            "Vista GPU (teste)",
+            "Protótipo: mostra o modelo numa janela desenhada pela placa de vídeo (wgpu, em Rust), para navegar em "
+            "projetos pesados, e compara a velocidade com a vista normal. A edição continua na vista normal",
+        )
+
+
+Gui.addCommand("VistaGPU", padronizar(VistaGPU(), transacao=False))
 Gui.addCommand("Quadro3D", padronizar(Quadro3D(), transacao=False))
 Gui.addCommand("Gerar3DCompleto", padronizar(Modelo3DCompleto(), transacao=False))
 Gui.addCommand("Generate3DConduits", padronizar(Generate3DConduits()))

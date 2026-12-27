@@ -1,0 +1,149 @@
+"""Vista GPU (protótipo): montagem dos blocos e câmera (core/cena_gpu.py)."""
+import unittest
+
+import numpy as np
+
+from tests import ROOT  # noqa: F401  (configura o caminho do pacote)
+from freecad.Circuits.core import cena_gpu as c
+
+
+def quadrado(ident, dx=0.0, **extra):
+    pontos = np.array([[0, 0, 0], [10, 0, 0], [10, 10, 0], [0, 10, 0]], "f4") + np.array([dx, 0, 0], "f4")
+    dados = dict(ident=ident, pontos=pontos, normais=np.tile(np.array([0, 0, 1], "f4"), (4, 1)),
+                 triangulos=np.array([[0, 1, 2], [0, 2, 3]]), segmentos=np.array([[0, 1], [1, 2]]),
+                 cores=[(1, 0, 0, 1)], partes=[2], cor_linha=(0, 0, 0, 1), largura=2.0)
+    return dict(dados, **extra)
+
+
+class TestLeitura(unittest.TestCase):
+    def test_campo_do_coin(self):
+        self.assertEqual(c.ler_campo("[ 0 0 -2.5e-3,\n    1 2 3 ]", "f4", 3).shape, (2, 3))
+        self.assertEqual(c.ler_campo("0 0 0", "f4", 3).tolist(), [[0, 0, 0]])
+        self.assertEqual(c.ler_campo("[ 1, 0, 4, -1,\n 7 ]", "i4").tolist(), [1, 0, 4, -1, 7])
+        self.assertEqual(c.ler_campo("[  ]", "i4").tolist(), [])
+
+    def test_indices(self):
+        self.assertEqual(c.triangulos(np.array([1, 0, 4, -1, 2, 3, 5, -1])).tolist(), [[1, 0, 4], [2, 3, 5]])
+        self.assertEqual(c.triangulos(np.array([-1])).tolist(), [])
+        self.assertEqual(c.segmentos(np.array([0, 1, 2, -1, 5, 6, -1])).tolist(), [[0, 1], [1, 2], [5, 6]])
+        self.assertEqual(c.segmentos(np.array([], "i4")).tolist(), [])
+
+
+class TestMontar(unittest.TestCase):
+    def test_tudo_em_um_bloco_com_o_numero_de_cada_objeto(self):
+        cena = c.montar([quadrado(1), quadrado(2, dx=100)])
+        self.assertEqual(cena["indices"].tolist(), [0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7])
+        self.assertEqual(cena["vertices"]["ident"].tolist(), [1] * 4 + [2] * 4)
+        self.assertEqual(cena["linhas"]["ident"].tolist(), [1, 1, 2, 2])
+        self.assertEqual(cena["limites"], ((0, 0, 0), (110, 10, 0)))
+        # os pontos ficam em volta do centro: coordenada grande perde precisão na GPU
+        self.assertEqual(cena["centro"], (55, 5, 0))
+        self.assertEqual(cena["vertices"]["pos"][0].tolist(), [-55, -5, 0])
+        self.assertEqual((cena["vertices"].itemsize, cena["linhas"].itemsize, c.TEXTO.itemsize), (32, 40, 60))
+
+    def test_transparentes_depois_dos_opacos(self):
+        cena = c.montar([quadrado(1, cores=[(1, 1, 1, 0.3)]), quadrado(2)])
+        self.assertEqual(cena["opacos"], 6)
+        self.assertEqual(cena["indices"].tolist(), [4, 5, 6, 4, 6, 7, 0, 1, 2, 0, 2, 3])
+
+    def test_uma_cor_por_face(self):
+        pontos = np.zeros((6, 3), "f4")
+        peca = dict(quadrado(1), pontos=pontos, normais=pontos, triangulos=np.array([[0, 1, 2], [3, 4, 5]]),
+                    partes=[1, 1], cores=[(1, 0, 0, 1), (0, 0, 1, 1)])
+        self.assertEqual(c.montar([peca])["vertices"]["cor"].tolist(), [[255, 0, 0, 255]] * 3 + [[0, 0, 255, 255]] * 3)
+
+    def test_vazia(self):
+        cena = c.montar([])
+        self.assertEqual((len(cena["indices"]), len(cena["linhas"]), cena["centro"]), (0, 0, (0, 0, 0)))
+
+
+    def test_tracejado_da_linha(self):
+        cena = c.montar([quadrado(1), quadrado(2, tracejado="Dashed"), quadrado(3, tracejado="Dotted")])
+        self.assertEqual(cena["linhas"]["traco"].tolist(), [0, 0, 1, 1, 2, 2])
+
+
+class TestTextos(unittest.TestCase):
+    def test_atlas_em_fileiras_sem_encostar(self):
+        lugares, tamanho = c.arrumar_atlas([(100, 20), (120, 20), (60, 30)], 256)
+        self.assertEqual(lugares, [(8, 8), (116, 8), (8, 36)])
+        self.assertEqual(tamanho, (256, 80))  # múltiplo de 16, para os níveis menores
+
+    def test_texto_do_draft_vira_um_retangulo_por_linha(self):
+        texto = {"ident": 7, "linhas": ["C1", "", "#2,5"], "matriz": np.eye(4), "altura": 100.0, "passo": 100.0,
+                 "cor": (0, 0, 0), "alinhamento": "Left", "fonte": "Sans"}
+        medidas = {("Sans", "C1"): (24.0, 48.0, 36.0, (0, 0, 1, 1)), ("Sans", "#2,5"): (48.0, 48.0, 36.0, (0, 0, 1, 1))}
+        ret = c.retangulos_dos_textos([texto], medidas, 48)
+        self.assertEqual(ret["ident"].tolist(), [7, 7])
+        self.assertEqual(ret["lado"].tolist(), [[50, 0, 0], [100, 0, 0]])
+        self.assertEqual(ret["alto"].tolist(), [[0, 100, 0]] * 2)
+        self.assertEqual(ret["pos"].tolist(), [[0, -25, 0], [0, -225, 0]])  # a base das letras em y = 0 e -200
+        centro = c.retangulos_dos_textos([dict(texto, alinhamento="Center")], medidas, 48)
+        self.assertEqual(centro["pos"][0].tolist(), [-25, -25, 0])
+        direita = c.retangulos_dos_textos([dict(texto, alinhamento="Right")], medidas, 48)
+        self.assertEqual(direita["pos"][0].tolist(), [-50, -25, 0])
+
+    def test_texto_girado(self):
+        m = np.array([[0, -1, 0, 10], [1, 0, 0, 20], [0, 0, 1, 30], [0, 0, 0, 1]], float)
+        texto = {"ident": 1, "linhas": ["A"], "matriz": m, "altura": 48.0, "passo": 48.0, "cor": (1, 0, 0),
+                 "alinhamento": "Left", "fonte": ""}
+        ret = c.retangulos_dos_textos([texto], {("", "A"): (30.0, 48.0, 48.0, (0, 0, 1, 1))}, 48)
+        self.assertEqual((ret["pos"][0].tolist(), ret["lado"][0].tolist()), ([10, 20, 30], [0, 30, 0]))
+
+
+class TestCamera(unittest.TestCase):
+    def ndc(self, cam, p):
+        q = cam.matriz(2.0) @ np.array([*p, 1.0])
+        return np.round(q[:3], 3).tolist()
+
+    def test_de_cima_e_de_frente(self):
+        cam = c.Camera()
+        cam.enquadrar(((-10, -5, 0), (10, 5, 0)), 2.0)
+        cam.vista("topo")
+        x, y, z = self.ndc(cam, (0, 1, 0))
+        self.assertEqual(x, 0)
+        self.assertGreater(y, 0)
+        self.assertLess(self.ndc(cam, (0, 0, 3))[2], self.ndc(cam, (0, 0, 0))[2])  # o mais alto, mais perto
+        cam.vista("frente")
+        self.assertGreater(self.ndc(cam, (0, 0, 1))[1], 0)
+        self.assertLess(self.ndc(cam, (0, -3, 0))[2], self.ndc(cam, (0, 0, 0))[2])
+
+    def test_enquadrar_mostra_tudo(self):
+        cam = c.Camera()
+        for vista in ("topo", "iso", "frente"):
+            cam.vista(vista)
+            cam.enquadrar(((-100, -30, 0), (100, 30, 50)), 2.0)
+            for x in (-100, 100):
+                for y in (-30, 30):
+                    for z in (0, 50):
+                        px, py, pz = self.ndc(cam, (x, y, z))
+                        self.assertTrue(abs(px) <= 1 and abs(py) <= 1 and 0 <= pz <= 1, (vista, px, py, pz))
+
+    def test_aproximar_mantem_o_ponto_sob_o_cursor(self):
+        cam = c.Camera()
+        cam.vista("topo")
+        cam.enquadrar(((-10, -5, 0), (10, 5, 0)), 2.0)
+        antes = self.ndc(cam, (4, 2, 0))
+        cam.aproximar(0.5, antes[0], antes[1], 2.0)
+        self.assertEqual(self.ndc(cam, (4, 2, 0))[:2], antes[:2])
+
+    def test_mover_acompanha_o_mouse(self):
+        cam = c.Camera()
+        cam.vista("topo")
+        cam.enquadrar(((-10, -5, 0), (10, 5, 0)), 2.0)
+        antes = self.ndc(cam, (0, 0, 0))
+        cam.mover(100, 50, 400)  # janela de 800 x 400 px
+        depois = self.ndc(cam, (0, 0, 0))
+        self.assertAlmostEqual(depois[0] - antes[0], 0.25, 3)
+        self.assertAlmostEqual(depois[1] - antes[1], -0.25, 3)
+
+
+class TestAlvo(unittest.TestCase):
+    def test_o_mais_perto_do_cursor(self):
+        imagem = np.zeros((5, 5), "u4")
+        self.assertEqual(c.mais_perto_do_centro(imagem), 0)
+        imagem[0, 0], imagem[2, 3] = 7, 9
+        self.assertEqual(c.mais_perto_do_centro(imagem), 9)
+
+
+if __name__ == "__main__":
+    unittest.main()

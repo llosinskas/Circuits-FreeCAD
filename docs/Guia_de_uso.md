@@ -397,6 +397,19 @@ Para imprimir, use os botões de exportação do TechDraw com a folha aberta.
 
 **BIM e IFC:** todo objeto da bancada recebe a classe IFC e as propriedades para a exportação (veja no painel de propriedades, grupos *IFC* e *IFC Attributes*): a tomada é `IfcOutlet`, a luminária `IfcLightFixture`, o interruptor `IfcSwitchingDevice`, a caixa de passagem `IfcJunctionBox`, o quadro `IfcElectricDistributionBoard`, o eletroduto e a eletrocalha `IfcCableCarrierSegment`, o busway `IfcCableSegment`. As propriedades seguem os conjuntos do IFC4 (tensão, potência, fator de potência, polos, diâmetro, largura...) e o conjunto *Circuits_Eletrica* (circuito, quadro, comando, pavimento, altura de montagem); o `Tag` é o circuito (`QD1-C3`). Elas se atualizam sozinhas quando o objeto muda. **BIM e IFC ▾ > Propriedades BIM** grava tudo de uma vez (use em projetos antigos), e **BIM e IFC ▾ > Exportar IFC** grava o arquivo `.ifc`: gere antes o **Modelo 3D completo**, porque no IFC vão os sólidos (as caixas, os tubos, as eletrocalhas, os quadros); os símbolos 2D viram anotações. Para os pavimentos virarem andares no IFC, use níveis da bancada BIM.
 
+### Vista GPU (teste)
+
+**Modelo 3D ▾ > Vista GPU (teste)** abre uma janela que mostra o mesmo modelo, desenhado pela placa de vídeo com uma tecnologia mais nova (wgpu). É um protótipo para navegar em projetos pesados; desenhar e editar continuam na vista normal. No primeiro clique, a bancada pergunta se pode instalar as bibliotecas (cerca de 11 MB).
+
+| Ação | Efeito |
+|---|---|
+| Arrastar com o botão esquerdo | Gira |
+| Arrastar com o botão do meio ou o direito | Move |
+| Roda | Aproxima no ponto do cursor |
+| Clique (Ctrl soma) | Seleciona o objeto também no FreeCAD |
+
+A janela acompanha as mudanças do projeto. **Comparar** gira o modelo nas duas vistas e mostra o tempo de cada quadro: quanto menor, mais leve. Componentes da biblioteca inseridos como link, malhas e cotas ainda não aparecem nela.
+
 ## 12. Problemas comuns
 
 | Sintoma | O que fazer |

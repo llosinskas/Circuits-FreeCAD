@@ -14,13 +14,18 @@ import FreeCAD as App
 
 # módulo importado -> pacote do pip
 PACOTES = {"reportlab": "reportlab"}
+# Vista GPU (protótipo): só pedidos quando o usuário clica no botão. A versão do wgpu é fixa porque a API muda
+# a cada versão. O numpy, de que o rendercanvas também precisa, é o do FreeCAD (veja ``comando_de_instalacao``).
+VISTA_GPU = {"wgpu": "wgpu==0.33.0", "rendercanvas": "rendercanvas==3.1.2", "cffi": "cffi", "pycparser": "pycparser"}
+if sys.platform == "darwin":
+    VISTA_GPU["rubicon"] = "rubicon-objc"
 PREFERENCIAS = "User parameter:BaseApp/Preferences/Mod/Circuits"
 NAO_PERGUNTAR = "NaoPerguntarDependencias"
 
 
-def faltando():
-    """Pacotes do pip que ainda não estão instalados."""
-    return [pacote for modulo, pacote in PACOTES.items() if importlib.util.find_spec(modulo) is None]
+def faltando(conjunto=None):
+    """Pacotes do pip que ainda não estão instalados, dos ``PACOTES`` ou de outro conjunto."""
+    return [pacote for modulo, pacote in (PACOTES if conjunto is None else conjunto).items() if importlib.util.find_spec(modulo) is None]
 
 
 def perguntar():
@@ -53,13 +58,18 @@ def python_do_freecad():
     return "python3"
 
 
-def comando_de_instalacao(pacotes):
-    """Linha de comando do pip para instalar os pacotes na pasta de pacotes extras."""
+def comando_de_instalacao(pacotes, conjunto=None):
+    """Linha de comando do pip para instalar os pacotes na pasta de pacotes extras.
+
+    O conjunto ``VISTA_GPU`` já lista tudo o que precisa e vai com ``--no-deps``: sem isso o pip poria na
+    pasta outro numpy, que poderia ser usado no lugar do numpy do FreeCAD.
+    """
+    extras = ["--no-deps"] if conjunto is VISTA_GPU else []
     return [python_do_freecad(), "-m", "pip", "install", "--disable-pip-version-check", "--upgrade",
-            "--target", pasta_de_pacotes(), *pacotes]
+            "--target", pasta_de_pacotes(), *extras, *pacotes]
 
 
-def instalar(pacotes):
+def instalar(pacotes, conjunto=None):
     """Instala os pacotes com o pip e os deixa disponíveis nesta sessão.
 
     Returns:
@@ -67,10 +77,10 @@ def instalar(pacotes):
     """
     os.makedirs(pasta_de_pacotes(), exist_ok=True)
     try:
-        processo = subprocess.run(comando_de_instalacao(pacotes), capture_output=True, text=True, timeout=900)
+        processo = subprocess.run(comando_de_instalacao(pacotes, conjunto), capture_output=True, text=True, timeout=900)
     except (OSError, subprocess.SubprocessError) as erro:
         return False, str(erro)
     if pasta_de_pacotes() not in sys.path:
         sys.path.append(pasta_de_pacotes())
     importlib.invalidate_caches()
-    return processo.returncode == 0 and not faltando(), (processo.stdout or "") + (processo.stderr or "")
+    return processo.returncode == 0 and not faltando(conjunto), (processo.stdout or "") + (processo.stderr or "")

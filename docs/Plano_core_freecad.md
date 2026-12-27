@@ -26,6 +26,7 @@ resolve **um** problema, pequeno, com a issue antes.
 | 3 | TechDraw | O corte processa todos os sólidos, até os que o plano não toca | 561 sólidos: 0,67 s; só os 30 cruzados: 0,13 s, mesmo volume | C++ | médio |
 | 4 | Part (vista 3D) | A malha é refeita a cada gravação da forma, no meio do comando | 200 tubos: 1,5 s visíveis, 0,02 s ocultos | C++ | grande |
 | 5 | Coin3D / Part | Cerca de 25 a 28 nós de cena por objeto, mesmo para três linhas | 1000 objetos: 25 mil nós; num só: cerca de 100 | C++ | diagnóstico |
+| 6 | Gui | Um observador da interface em Python derruba o FreeCAD ao ler `.Object` de uma vista em construção | falha certa no 1.0.0 e no 1.1.3 | C++ | pequeno |
 
 ### 1. Draft: não selecionar cada objeto criado
 - **Onde:** `src/Mod/Draft/draftmake/*.py` (21 arquivos), com `gui_utils.select(obj)` no fim, por
@@ -82,6 +83,16 @@ resolve **um** problema, pequeno, com a issue antes.
   contra 30 a 46 ms com tudo num objeto só. A variação foi grande (a cena vazia deu de 45 a 59 ms):
   é indício, não prova.
 - Não trocar o Coin3D: seria outro projeto.
+
+### 6. Gui: observador recebe a vista ainda em construção
+- **O que acontece:** `Gui.addDocumentObserver` com um `slotChangedObject(vista, prop)` que lê `vista.Object`
+  derruba o programa assim que um objeto novo é criado. O construtor da vista grava as cores padrão, o aviso
+  sai, e `ViewProviderDocumentObjectPy::getObject` usa o objeto que ainda não foi ligado.
+- **Onde:** `src/Gui/ViewProviderDocumentObjectPyImp.cpp`, `getObject`: falta conferir se o ponteiro é nulo.
+  O código continua igual no `main` de 27/12/2026.
+- **Correção:** devolver `None` quando não há objeto. É a menor mudança de todas, e fácil de mostrar.
+- **Teste:** um observador que lê `.Object` e a criação de um `Part::Box`.
+- Falta procurar no GitHub deles se já existe uma issue.
 
 ## O que não entra
 - **Malha fina do 1.0** (6,4°): o `main` já usa 28,5°. A bancada já corrige no 1.0. Há quem ache a malha

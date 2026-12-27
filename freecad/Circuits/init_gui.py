@@ -159,7 +159,8 @@ DOCUMENT_TOOLS = [
 ]
 SHEET_TOOLS = ["FolhasDoProjeto", "Detalhamentos", "DetalheQuadro", "NovaFolha", "InserirNaFolha", "CorteNaFolha",
                "DetalheNaFolha", "OrganizarFolha", "AtualizarFolhas"]
-MODEL_3D_TOOLS = ["Gerar3DCompleto", "Quadro3D", "Generate3DSwitches", "Generate3DConduits", "Gerar3D"]
+MODEL_3D_TOOLS = ["Gerar3DCompleto", "Quadro3D", "Generate3DSwitches", "Generate3DConduits", "Gerar3D",
+                  "VistaGPU"]
 BIM_EXPORT_TOOLS = ["PropriedadesBIM", "ExportarIFC"]
 LIBRARY_TOOLS = ["InsertEquipaments", "InsertComponent", "CreateModel", "ListElements"]
 
@@ -213,7 +214,7 @@ GROUPS = {
         "Folhas", "Folhas de desenho com carimbo: planta, diagramas, cortes e detalhes arrumados na escala",
         SHEET_TOOLS,
     ),
-    "Grupo_3D": ("Modelo 3D", "Modelo 3D completo num clique, quadro com os componentes, ou só caixas e eletrodutos", MODEL_3D_TOOLS),
+    "Grupo_3D": ("Modelo 3D", "Modelo 3D completo num clique, quadro com os componentes, só caixas e eletrodutos, ou a vista GPU", MODEL_3D_TOOLS),
     "Grupo_BIM": ("BIM e IFC", "Propriedades BIM dos objetos e exportação IFC", BIM_EXPORT_TOOLS),
     "Grupo_Biblioteca": ("Biblioteca", "Equipamentos e componentes da biblioteca; criar e importar modelos", LIBRARY_TOOLS),
 }
