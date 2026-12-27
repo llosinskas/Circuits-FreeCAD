@@ -6,8 +6,9 @@ from freecad.Circuits.core import circuitos as calculo
 from freecad.Circuits.core import quadro as regras_quadro
 from freecad.Circuits.core import identificacao, simbolos
 from freecad.Circuits.core.simbologia import tamanho_efetivo
+from freecad.Circuits.objects.ponto import DICA_DR
 from freecad.Circuits.objects.switch import centro_do_simbolo, lado_do_ambiente, secoes_do
-from freecad.Circuits.services import pavimentos, planilhas
+from freecad.Circuits.services import parametros, pavimentos, planilhas
 from freecad.Circuits.services.alinhamento import listar_simbolos
 
 NOME_GRUPO = "Identificacao_pontos"
@@ -63,24 +64,90 @@ def _gravar_circuito(obj, circuito):
     return True
 
 
-def definir_circuito(doc, objetos, circuito, quadro=None):
+def _recebe_dr(obj):
+    """Pontos com carga: os quadros, comandos e interruptores não escolhem o DR do circuito."""
+    if not tem_circuito(obj) or _tipo(obj) == "Switch":
+        return False
+    return _categoria(obj) not in simbolos.SEM_CARGA
+
+
+def _escolha_do_dr(obj):
+    return str(getattr(obj, "DR", "") or calculo.DR_AUTO)
+
+
+def _gravar_escolha_do_dr(obj, escolha):
+    if not hasattr(obj, "DR"):  # pontos antigos
+        if escolha == calculo.DR_AUTO:
+            return
+        obj.addProperty("App::PropertyEnumeration", "DR", "Elétrica", DICA_DR)
+        obj.DR = list(calculo.OPCOES_DR)
+    if str(obj.DR) != escolha:
+        obj.DR = escolha
+
+
+def _mesmo_circuito(doc, obj):
+    """Pontos com carga do mesmo circuito e quadro do objeto, com ele."""
+    chave = (str(obj.Circuito).strip(), str(getattr(obj, "Quadro", "")).strip())
+    return [o for o in listar_simbolos(doc) if _recebe_dr(o)
+            and (str(o.Circuito).strip(), str(getattr(o, "Quadro", "")).strip()) == chave]
+
+
+def _acompanhar_dr(doc, movidos, dr):
+    """Grava a escolha do DR em todos os pontos dos circuitos dos objetos.
+
+    Sem escolha nova (``dr`` None), os pontos que mudaram de circuito seguem a do circuito
+    em que entraram, e não a do antigo.
+    """
+    nomes, feitos = {o.Name for o in movidos}, set()
+    for obj in movidos:
+        if obj.Name in feitos or not _recebe_dr(obj):
+            continue
+        membros = _mesmo_circuito(doc, obj)
+        feitos |= {o.Name for o in membros}
+        escolha = dr or calculo.escolha_do_dr(_escolha_do_dr(o) for o in membros if o.Name not in nomes)[0]
+        for membro in membros:
+            _gravar_escolha_do_dr(membro, escolha)
+        if dr in (calculo.DR_COM, calculo.DR_SEM):
+            _dr_na_planilha(doc, obj, dr == calculo.DR_COM)
+
+
+def _dr_na_planilha(doc, obj, com_dr):
+    """Leva a escolha à linha do circuito, se ele já foi montado (os diagramas leem a planilha)."""
+    quadros, referencia = planilhas.listar_quadros(doc), str(getattr(obj, "Quadro", "")).strip()
+    if referencia:
+        quadros = [q for q in quadros if referencia in (q.Label, q.Name)]
+    if len(quadros) == 1:  # sem quadro definido e com mais de um no projeto, só o Montar circuitos sabe
+        sensibilidade = f"{parametros.ler(doc)['sensibilidade_dr']:g}mA" if com_dr else ""
+        planilhas.gravar_dr(quadros[0], str(obj.Circuito).strip(), com_dr, sensibilidade)
+
+
+def definir_circuito(doc, objetos, circuito, quadro=None, dr=None):
     """Grava o circuito (e o quadro, quando o ponto tem essa propriedade) nos objetos.
 
     Args:
         quadro: None deixa o quadro como está; '' vale para qualquer quadro.
+        dr: opção de ``core.circuitos.OPCOES_DR`` para o circuito inteiro; None não altera (e o
+            ponto que muda de circuito segue a escolha do novo).
     Returns:
         Quantidade de objetos alterados.
     """
     circuito = str(circuito).strip()
     alterados = 0
+    movidos = []
     doc.openTransaction("Definir circuito")
     try:
         for obj in objetos:
-            if not tem_circuito(obj) or not _gravar_circuito(obj, circuito):
+            if not tem_circuito(obj):
+                continue
+            antes = (str(obj.Circuito), getattr(obj, "Quadro", ""))
+            if not _gravar_circuito(obj, circuito):
                 continue
             if quadro is not None and hasattr(obj, "Quadro"):
                 obj.Quadro = quadro
             alterados += 1
+            if dr or antes != (str(obj.Circuito), getattr(obj, "Quadro", "")):
+                movidos.append(obj)
+        _acompanhar_dr(doc, movidos, dr)
         doc.commitTransaction()
     except Exception:
         doc.abortTransaction()

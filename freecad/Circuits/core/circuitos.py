@@ -23,6 +23,9 @@ SECAO_MINIMA = {ILUM: nbr5410.SECAO_MINIMA["ILUM"], TUG: nbr5410.SECAO_MINIMA_PA
 DISJUNTORES = nbr5410.DISJUNTORES  # A
 DESTINO_PADRAO = {ILUM: "Iluminação", TUG: "Tomadas", TUE: "Uso específico"}
 CORRENTE_DR = "30mA"
+# Escolha do projetista para o DR do circuito (propriedade ``DR`` dos pontos).
+DR_AUTO, DR_COM, DR_SEM = "Automático", "Com DR", "Sem DR"
+OPCOES_DR = [DR_AUTO, DR_COM, DR_SEM]
 FASES = ("R", "S", "T")
 CRITERIOS = {
     "secao_minima": "Seção mínima",
@@ -74,17 +77,45 @@ def _chave_ordenacao(numero):
     return (0, int(achado.group()), str(numero)) if achado else (1, 0, str(numero))
 
 
+def escolha_do_dr(opcoes):
+    """Escolha do circuito pelas dos pontos: (opção, se há pontos com escolhas contrárias).
+
+    O ponto em ``DR_AUTO`` não desfaz a escolha dos outros; entre Com e Sem, vale Com DR.
+    """
+    escolhidas = {str(o) for o in opcoes} & {DR_COM, DR_SEM}
+    if not escolhidas:
+        return DR_AUTO, False
+    return (DR_COM if DR_COM in escolhidas else DR_SEM), len(escolhidas) > 1
+
+
+def tem_dr(tipo, esquema="", escolha=DR_AUTO):
+    """O circuito tem DR? A escolha do projetista ou, no automático, a regra de ``linha_planilha``."""
+    if escolha in (DR_COM, DR_SEM):
+        return escolha == DR_COM
+    return tipo in (TUG, TUE) or esquema == "TT"
+
+
+def aviso_sem_dr(tipo, esquema=""):
+    """Aviso do circuito deixado sem DR onde a regra o pediria; '' se ela não o pede."""
+    if not tem_dr(tipo, esquema):
+        return ""
+    if esquema == "TT":
+        return "sem DR por escolha do projetista: no esquema TT a NBR 5410 o exige na proteção contra contatos indiretos"
+    return ("sem DR por escolha do projetista: a NBR 5410 (5.1.3.2.2) exige DR de até 30 mA nas tomadas de áreas "
+            "molhadas e externas e nos pontos de banheiro com chuveiro; confira")
+
+
 def agrupar(pontos):
     """Junta os pontos da planta por número de circuito.
 
     Args:
         pontos: dicionários com ``circuito``, ``potencia_va``, ``fator_potencia``,
             ``tensao`` [V], ``ligacao`` ('F+N', 'F+F' ou '3F'), ``tipo_circuito``
-            e ``descricao``.
+            e ``descricao``; opcionalmente ``dr`` (de ``OPCOES_DR``).
     Returns:
         Lista de circuitos, ordenada pelo número, cada um com ``numero``,
         ``destino``, ``tipo``, ``potencia_va``, ``potencia_w``, ``tensao``,
-        ``n_fases``, ``pontos`` (quantidade) e ``avisos``.
+        ``n_fases``, ``pontos`` (quantidade), ``dr`` (``escolha_do_dr``) e ``avisos``.
     """
     grupos = {}
     for ponto in pontos:
@@ -106,6 +137,10 @@ def agrupar(pontos):
         if ILUM in tipos and TUG in tipos:
             avisos.append("iluminação e tomadas no mesmo circuito")
 
+        dr, contrarias = escolha_do_dr(p.get("dr", DR_AUTO) for p in membros)
+        if contrarias:
+            avisos.append("pontos com escolhas contrárias de DR; ficou com DR")
+
         # O tipo mais exigente define a seção mínima e o destino.
         tipo = TUE if TUE in tipos else TUG if TUG in tipos else ILUM
         if tipo == TUE and len(membros) == 1:
@@ -122,6 +157,7 @@ def agrupar(pontos):
             "tensao": max(tensoes),
             "n_fases": max(LIGACOES.get(p["ligacao"], 1) for p in membros),
             "pontos": len(membros),
+            "dr": dr,
             "avisos": avisos,
         })
     return circuitos
@@ -165,7 +201,8 @@ def linha_planilha(circuito, curva="C", parametros=None, comprimento=0.0, agrupa
 
     DR de 30 mA em tomadas e pontos de uso específico: é uma simplificação a
     favor da segurança do item 5.1.3.2.2 da NBR 5410, que o exige em áreas
-    molhadas e externas. No esquema TT, DR em todos os circuitos.
+    molhadas e externas. No esquema TT, DR em todos os circuitos. A escolha do
+    projetista (``circuito['dr']``) prevalece, com aviso se tira o DR que a regra pede.
     """
     p = parametros or {}
     tipo = circuito["tipo"]
@@ -181,11 +218,13 @@ def linha_planilha(circuito, curva="C", parametros=None, comprimento=0.0, agrupa
         fator_potencia=circuito["potencia_w"] / circuito["potencia_va"] if circuito["potencia_va"] else 1.0,
     )
     fases = circuito.get("fases") or list(FASES[:circuito["n_fases"]])
-    com_dr = tipo in (TUG, TUE) or p.get("esquema") == "TT"
+    com_dr = tem_dr(tipo, p.get("esquema", ""), circuito.get("dr", DR_AUTO))
     sensibilidade = f"{p['sensibilidade_dr']:g}mA" if parametros else CORRENTE_DR
 
     avisos = []
     esquema = p.get("esquema", "")
+    if not com_dr and aviso_sem_dr(tipo, esquema):
+        avisos.append(aviso_sem_dr(tipo, esquema))
     if esquema.startswith("TN") and comprimento > 0 and not nbr5410.seccionamento_ok(
             comprimento, p["tensao_fn"], calculo["secao"], calculo["protecao"], calculo["disjuntor"], curva, com_dr):
         maximo = nbr5410.comprimento_maximo_tn(p["tensao_fn"], calculo["secao"], calculo["protecao"],

@@ -31,7 +31,8 @@ class DefinirCircuito:
         if not dados["circuito"]:
             avisar("Definir circuito", "Informe o número do circuito.")
             return
-        alterados = identificacao.definir_circuito(doc, selecao, dados["circuito"], dados["quadro"])
+        alterados = identificacao.definir_circuito(doc, selecao, dados["circuito"], dados["quadro"],
+                                                   dados.get("dr"))
         if alterados < len(selecao):
             concluido("Definir circuito", f"{alterados} de {len(selecao)} ponto(s) alterado(s). As tomadas TUG só aceitam circuito numérico.")
 
@@ -42,7 +43,7 @@ class DefinirCircuito:
         dados = recursos(
             "definir_circuito.svg",
             "Definir circuito",
-            "Coloca os pontos selecionados no mesmo circuito e, se quiser, no mesmo quadro",
+            "Coloca os pontos selecionados no mesmo circuito e, se quiser, no mesmo quadro, com ou sem DR",
         )
         dados["Accel"] = "C, C"
         return dados

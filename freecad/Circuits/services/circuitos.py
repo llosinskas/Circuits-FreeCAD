@@ -66,6 +66,10 @@ def _de_tomada_sketch(obj):
     }
 
 
+def _com_dr(obj, dados):
+    return dict(dados, dr=str(getattr(obj, "DR", "") or calculo.DR_AUTO))
+
+
 def coletar_pontos(doc):
     """Dados elétricos de todos os pontos da planta, no formato de ``core.circuitos.agrupar``."""
     pontos = []
@@ -74,14 +78,14 @@ def coletar_pontos(doc):
         try:
             if tipo == "Ponto":
                 if simbolos.CATALOGO[obj.Simbolo]["categoria"] not in simbolos.SEM_CARGA:  # quadros, comandos etc.
-                    pontos.append(_de_ponto(obj))
+                    pontos.append(_com_dr(obj, _de_ponto(obj)))
             elif tipo in _LEGADOS:
-                pontos.append(_de_legado(obj, tipo))
+                pontos.append(_com_dr(obj, _de_legado(obj, tipo)))
         except Exception as erro:
             App.Console.PrintWarning(f"Ponto {obj.Label} ignorado: {erro}\n")
     for obj in listar_tomadas(doc):
         try:
-            pontos.append(_de_tomada_sketch(obj))
+            pontos.append(_com_dr(obj, _de_tomada_sketch(obj)))
         except Exception as erro:
             App.Console.PrintWarning(f"Tomada {obj.Label} ignorada: {erro}\n")
     return pontos

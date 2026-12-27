@@ -1,8 +1,11 @@
 """Diálogo para definir o circuito e o quadro dos pontos selecionados."""
+from freecad.Circuits.core.circuitos import DR_AUTO, OPCOES_DR
 from freecad.Circuits.qt import QtWidgets
 
 QUALQUER_QUADRO = "(qualquer quadro)"
 MANTER_QUADRO = "(não alterar)"
+MANTER_DR = "(não alterar)"
+AUTOMATICO = "Automático (pela norma)"
 
 
 class DefinirCircuitoDialog(QtWidgets.QDialog):
@@ -32,6 +35,13 @@ class DefinirCircuitoDialog(QtWidgets.QDialog):
         self.quadro.addItems([MANTER_QUADRO, QUALQUER_QUADRO] + list(quadros))
         layout.addRow("Quadro:", self.quadro)
 
+        self.dr = QtWidgets.QComboBox()
+        self.dr.addItems([MANTER_DR, AUTOMATICO] + [o for o in OPCOES_DR if o != DR_AUTO])
+        self.dr.setToolTip("Vale para todos os pontos do circuito.\nAutomático: DR nas tomadas e nos pontos de uso "
+                           "específico; no esquema TT, em todos.\nUm circuito num grupo de DR (coluna da planilha) "
+                           "continua protegido pelo DR do grupo.")
+        layout.addRow("DR do circuito:", self.dr)
+
         botoes = QtWidgets.QHBoxLayout()
         btn_ok = QtWidgets.QPushButton("Aplicar")
         btn_ok.setDefault(True)
@@ -44,7 +54,8 @@ class DefinirCircuitoDialog(QtWidgets.QDialog):
         self.setLayout(layout)
 
     def get_dados(self):
-        """``circuito`` (texto) e ``quadro``: None não altera, '' vale para qualquer quadro."""
+        """``circuito`` (texto), ``quadro`` (None não altera, '' vale para qualquer quadro) e ``dr`` (None não altera)."""
         escolhido = self.quadro.currentText()
         quadro = None if escolhido == MANTER_QUADRO else "" if escolhido == QUALQUER_QUADRO else escolhido
-        return {"circuito": self.circuito.currentText().strip(), "quadro": quadro}
+        return {"circuito": self.circuito.currentText().strip(), "quadro": quadro,
+                "dr": {MANTER_DR: None, AUTOMATICO: DR_AUTO}.get(self.dr.currentText(), self.dr.currentText())}

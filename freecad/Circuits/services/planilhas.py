@@ -266,6 +266,25 @@ def linha_do_circuito(quadro, numero):
     return None
 
 
+def gravar_dr(quadro, numero, com_dr, sensibilidade=""):
+    """Muda só o DR (S/N) e a sensibilidade do circuito que já está na planilha. Devolve se ele existe.
+
+    Com DR, a sensibilidade já escrita fica; sem DR, é apagada.
+    """
+    linha = linha_do_circuito(quadro, numero)
+    if linha is None:
+        return False
+    planilha = planilha_de_circuitos(quadro)
+    colunas = {chave: coluna for coluna, chave, _ in layout.PLANILHA_CIRCUITOS}
+    planilha.set(f"{colunas['DR']}{linha}", "'S" if com_dr else "'N")
+    celula = f"{colunas['Corrente_DR']}{linha}"
+    if not com_dr:
+        planilha.clear(celula)
+    elif not _texto(planilha, celula).strip():
+        planilha.set(celula, f"'{sensibilidade}")
+    return True
+
+
 def remover_circuito(quadro, numero):
     """Apaga da planilha de circuitos a linha do circuito ``numero``. Devolve se ele existia."""
     linha = linha_do_circuito(quadro, numero)

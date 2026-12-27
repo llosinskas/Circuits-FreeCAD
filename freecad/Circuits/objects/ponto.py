@@ -13,6 +13,7 @@ import FreeCAD as App
 import Part
 
 from freecad.Circuits.core import simbolos
+from freecad.Circuits.core.circuitos import OPCOES_DR
 from freecad.Circuits.core.pavimentos import cota_de_desenho
 from freecad.Circuits.core.simbologia import tamanho_efetivo
 
@@ -24,6 +25,8 @@ except ImportError:
 
 TAMANHO_PADRAO = 200.0  # mm: cerca de 4 mm impressos em 1:50
 TENSOES = ["127V", "220V", "380V"]
+DICA_DR = ("DR do circuito. Automático: tomadas e pontos de uso específico (todos, no TT). A escolha de um ponto vale "
+           "para o circuito inteiro; use Definir circuito e depois Montar circuitos")
 PREFERENCIAS = "User parameter:BaseApp/Preferences/Mod/Circuits"
 
 
@@ -221,6 +224,9 @@ class PontoEletrico:
             obj.Circuito = "" if dados["categoria"] == simbolos.QUADRO else "1"
         if nova("App::PropertyString", "Quadro", "Elétrica", "Quadro que alimenta o ponto (vazio: qualquer quadro)"):
             obj.Quadro = ""
+        if dados["categoria"] not in simbolos.SEM_CARGA and nova("App::PropertyEnumeration", "DR", "Elétrica", DICA_DR):
+            obj.DR = list(OPCOES_DR)
+            obj.DR = OPCOES_DR[0]
         if nova("App::PropertyString", "Ambiente", "Elétrica", "Retângulo do luminotécnico que criou o ponto"):
             obj.Ambiente = ""
         if nova("App::PropertyString", "Comando", "Elétrica", "Letra do interruptor que comanda o ponto (iluminação)"):
