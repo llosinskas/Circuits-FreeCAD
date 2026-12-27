@@ -7,8 +7,11 @@ Como a fiação é estimada:
 - os eletrodutos desenhados formam uma rede (grafo); vértices a menos de
   ``TOLERANCIA_CONEXAO_MM`` são o mesmo nó, e um eletroduto que termina sobre
   o trecho de outro faz uma derivação em T;
-- cada caixa (ponto, interruptor ou quadro) se liga ao nó mais próximo, e a
-  diferença entre a altura do eletroduto e a da caixa é a vertical dela;
+- cada caixa (ponto, interruptor ou quadro) se liga ao nó mais próximo. Ela é a
+  passagem: cada eletroduto que chega ou sai tem a própria vertical, da altura
+  dele à da caixa, e o fio que passa por ela desce e sobe de volta; das caixas na
+  mesma posição (a tomada embaixo do interruptor), o eletroduto entra na mais perto
+  e outro liga as seguintes;
 - cada circuito sai do quadro e percorre a união dos caminhos mais curtos até
   os seus pontos; fase vai até os pontos e interruptores, neutro e terra só
   até os pontos;
@@ -102,6 +105,7 @@ class Rede:
         self.vizinhos = []
         self.chegando = []  # (altura, diâmetro) de cada eletroduto com vértice no nó
         self.dono = {}  # {frozenset(nó, nó): (nome, tipo)} de cada trecho, quando o caminho tem ``nome``
+        self.diametro_aresta = {}  # {frozenset(nó, nó): diâmetro do caminho do trecho}
         self.altura_aresta = {}  # {frozenset(nó, nó): altura do caminho do trecho}
         self.ordem_aresta = {}  # {frozenset(nó, nó): (caminho, trecho)}: ordem em que foi desenhado
         self.pavimento = []  # pavimento de cada nó (None: sem pavimento, junta-se com qualquer um)
@@ -135,7 +139,8 @@ class Rede:
                 if caminho.get("nome") else None
             for trecho, (a, b) in enumerate(zip(sequencia, sequencia[1:])):
                 if a != b:
-                    rede._ligar_trecho(a, b, dono, float(caminho["altura"]), (ordem, trecho))
+                    rede._ligar_trecho(a, b, dono, float(caminho["altura"]), (ordem, trecho),
+                                       str(caminho.get("diametro", "")) if not caminho.get("largura") else "")
         for ponta, no, dono in saidas:
             if ponta != no and no not in rede.vizinhos[ponta]:
                 comprimento = distancia(rede.nos[ponta], rede.nos[no])
@@ -197,11 +202,19 @@ class Rede:
         self.pavimento.append(pavimento)
         return len(self.nos) - 1
 
-    def transicoes(self, distancias=None):
+    def eletrodutos_no_no(self, no):
+        """[(altura, diâmetro)] de cada eletroduto que chega ou sai do nó, com a dele; sem nenhum
+        (só uma subida entre pavimentos ou uma eletrocalha), a do próprio nó."""
+        arestas = [frozenset((no, vizinho)) for vizinho in self.vizinhos[no]]
+        chegam = [(self.altura_aresta[a], self.diametro_aresta[a]) for a in arestas if self.diametro_aresta.get(a)]
+        return chegam or [(self.altura[no], self.diametro[no])]
+
+    def transicoes(self, distancias=None, com_caixa=()):
         """Nós onde chegam eletrodutos de alturas diferentes (ex.: do teto para o piso).
 
         Args:
             distancias: {nó: distância pela rede até o quadro mais perto}, para o sentido.
+            com_caixa: nós com caixa: ficam de fora, porque cada eletroduto vai até a caixa.
         Returns:
             Lista de {'x', 'y', 'de', 'ate' [mm], 'comprimento' [m], 'diametro', 'sentido'}:
             a vertical entre a menor e a maior altura, no maior diâmetro que chega, e o
@@ -209,6 +222,8 @@ class Rede:
         """
         resultado = []
         for indice, ((x, y), chegando) in enumerate(zip(self.nos, self.chegando)):
+            if indice in com_caixa:
+                continue
             alturas = [altura for altura, _ in chegando]
             if max(alturas) - min(alturas) <= TOLERANCIA_ALTURA_MM:
                 continue
@@ -246,7 +261,7 @@ class Rede:
             return "sobe"
         return "sobe_desce"
 
-    def _ligar_trecho(self, a, b, dono=None, altura=None, ordem=None):
+    def _ligar_trecho(self, a, b, dono=None, altura=None, ordem=None, diametro=""):
         """Liga A a B passando pelos nós que caem sobre o trecho (derivações em T)."""
         meio = []
         for k, ponto in enumerate(self.nos):
@@ -265,6 +280,7 @@ class Rede:
             if altura is not None:
                 self.altura_aresta[frozenset((u, v))] = altura
                 self.ordem_aresta[frozenset((u, v))] = ordem
+                self.diametro_aresta[frozenset((u, v))] = diametro
 
     def no_mais_proximo(self, ponto, pavimento=None):
         """Nó a até a tolerância do ponto (no pavimento, se dado), ou None."""
@@ -363,27 +379,53 @@ def analisar(caminhos, caixas, info_circuito, folga=FOLGA_PONTA_MM, tolerancia=T
     rede = Rede.construir(caminhos, tolerancia, ligacoes)
     varios_pavimentos = bool(ligacoes)
     ligadas, verticais, avisos = {}, [], []
+    no_no = {}  # {nó: caixas nele}
     for caixa in caixas:
         no = rede.no_mais_proximo((caixa["x"], caixa["y"]), caixa.get("pavimento") if varios_pavimentos else None)
         if no is None:
             if caixa["tipo"] != "quadro" and (caixa.get("circuito") or caixa.get("comando")):
                 avisos.append(f"{caixa['nome']}: sem eletroduto chegando na caixa.")
             continue
-        vertical = abs(rede.altura[no] - caixa["altura"])
-        ligadas[caixa["id"]] = (no, vertical)
-        if vertical > 1:
+        no_no.setdefault(no, []).append(caixa)
+
+    def vertical_ate(caixa, altura, diametro):
+        if abs(altura - caixa["altura"]) > 1:
             verticais.append({
                 "pavimento": caixa.get("pavimento", ""),
                 "caixa": caixa["nome"],
                 "x": caixa["x"],
                 "y": caixa["y"],
                 "circuito": str(caixa.get("circuito", "")),
-                "altura_eletroduto": rede.altura[no],
+                "altura_eletroduto": float(altura),
                 "altura_caixa": float(caixa["altura"]),
-                "comprimento": vertical / 1000.0,
-                "sentido": "descida" if caixa["altura"] < rede.altura[no] else "subida",
-                "diametro": rede.diametro[no],
+                "comprimento": abs(altura - caixa["altura"]) / 1000.0,
+                "sentido": "descida" if caixa["altura"] < altura else "subida",
+                "diametro": diametro,
             })
+
+    alturas_no_no = {no: [float(c["altura"]) for c in do_no] for no, do_no in no_no.items()}
+    for no, do_no in no_no.items():
+        chegam = rede.eletrodutos_no_no(no)
+        for altura, diametro in chegam:
+            vertical_ate(min(do_no, key=lambda c: abs(c["altura"] - altura)), altura, diametro)
+        maior = max((d for _, d in chegam), key=lambda d: DIAMETROS_EXTERNOS.get(d, 0.0))
+        empilhadas = sorted(do_no, key=lambda c: -c["altura"])
+        for cima, baixo in zip(empilhadas, empilhadas[1:]):  # o tubo entre as caixas na mesma posição
+            vertical_ate(baixo, float(cima["altura"]), maior)
+        # a caixa por onde a fiação entra no nó; as outras ficam a mais esta distância
+        entrada = min(alturas_no_no[no], key=lambda h: abs(h - chegam[0][0]))
+        for caixa in do_no:
+            ligadas[caixa["id"]] = (no, abs(caixa["altura"] - entrada))
+
+    def nas_caixas(arestas):
+        """Descidas e subidas [mm] de um condutor nas caixas das pontas de cada trecho."""
+        total = 0.0
+        for aresta in arestas:
+            for no in aresta:
+                if no in alturas_no_no:
+                    altura = rede.altura_aresta.get(aresta, rede.altura[no])
+                    total += min(abs(altura - h) for h in alturas_no_no[no])
+        return total
 
     quadros = [c for c in caixas if c["tipo"] == "quadro" and c["id"] in ligadas]
     fios, circuitos, fios_por_pavimento = {}, [], {}
@@ -405,10 +447,17 @@ def analisar(caminhos, caixas, info_circuito, folga=FOLGA_PONTA_MM, tolerancia=T
         return next(q for q in quadros if q["id"] == min(alcancaveis)[1])
 
     def mais_longe(origem, membros):
-        """Do quadro ao ponto mais distante pela rede [m], com a descida no quadro e no ponto."""
+        """Do quadro ao ponto mais distante pela rede [m], com as descidas e subidas nas caixas do caminho."""
         no_origem, vertical_origem = ligadas[origem["id"]]
-        dist, _ = rede.distancias(no_origem)
-        trechos = [dist[ligadas[m["id"]][0]] + ligadas[m["id"]][1] for m in membros if ligadas[m["id"]][0] in dist]
+        dist, anterior = rede.distancias(no_origem)
+        trechos = []
+        for no, vertical in (ligadas[m["id"]] for m in membros):
+            if no in dist:
+                caminho, atual = [], no
+                while atual != no_origem:
+                    caminho.append(frozenset((atual, anterior[atual])))
+                    atual = anterior[atual]
+                trechos.append(dist[no] + vertical + nas_caixas(caminho))
         return (max(trechos) + vertical_origem) / 1000.0 if trechos else 0.0
 
     por_aresta = {}
@@ -428,7 +477,7 @@ def analisar(caminhos, caixas, info_circuito, folga=FOLGA_PONTA_MM, tolerancia=T
         no_origem, vertical_origem = ligadas[origem["id"]]
         horizontal, sem_caminho, arestas = rede.arvore_com_arestas(no_origem, [ligadas[m["id"]][0] for m in membros])
         alcancados = [m for m in membros if ligadas[m["id"]][0] not in sem_caminho]
-        total = horizontal + vertical_origem + sum(ligadas[m["id"]][1] for m in alcancados)
+        total = horizontal + nas_caixas(arestas) + vertical_origem + sum(ligadas[m["id"]][1] for m in alcancados)
         total += folga * (len(alcancados) + 1)
         return total / 1000.0, horizontal / 1000.0, [m for m in membros if m not in alcancados], arestas
 
@@ -542,7 +591,7 @@ def analisar(caminhos, caixas, info_circuito, folga=FOLGA_PONTA_MM, tolerancia=T
         for no, d in rede.distancias(ligadas[quadro["id"]][0])[0].items():
             distancias[no] = min(d, distancias.get(no, math.inf))
     resultado = {"fios": fios, "circuitos": circuitos, "verticais": verticais, "avisos": avisos,
-                 "transicoes": rede.transicoes(distancias), "trechos": trechos, "rotas": rotas}
+                 "transicoes": rede.transicoes(distancias, com_caixa=set(alturas_no_no)), "trechos": trechos, "rotas": rotas}
     if varios_pavimentos:
         resultado["fios_por_pavimento"] = fios_por_pavimento
     return resultado

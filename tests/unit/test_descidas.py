@@ -89,10 +89,16 @@ class TestDescidaNaCaixa(unittest.TestCase):
         r = p.analisar([caminho("A", [(0, 0), (3000, 0)], 420)], caixas=[tomada(3000, 0)])
         self.assertEqual(r["descidas"], [])
 
-    def test_eletroduto_que_passa_sobre_a_caixa_desce_sem_curva(self):
+    def test_caixa_no_caminho_e_passagem_um_eletroduto_chega_e_outro_sai(self):
         r = p.analisar([caminho("A", [(0, 0), (3000, 0), (6000, 0)], 2800)], caixas=[tomada(3000, 0)])
-        d = r["descidas"][0]
-        self.assertFalse(d["bracos"][0]["curva"] or d["bracos"][1]["curva"])
+        self.assertEqual([(len(d["bracos"]), d["bracos"][0]["curva"], d["de"], d["ate"]) for d in r["descidas"]],
+                         [(1, True, 450, 2800)] * 2)
+        self.assertEqual(sum(x["peca"] == p.CURVA_VERTICAL for x in r["pecas"]), 2)
+
+    def test_caixas_empilhadas_o_eletroduto_entra_na_mais_perto(self):
+        r = p.analisar([caminho("A", [(0, 0), (3000, 0)], 2800)],
+                       caixas=[tomada(3000, 0, nome="T"), tomada(3000, 0, altura=1100, nome="S")])
+        self.assertEqual([(d["caixa"], d["de"]) for d in r["descidas"]], [("S", 1150)])
 
     def test_luminaria_no_teto_e_tomada_de_piso(self):
         self.assertEqual(p.limites_da_caixa(2800, 50), (2775, 2825))

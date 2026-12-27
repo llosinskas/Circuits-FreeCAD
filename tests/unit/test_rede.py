@@ -92,13 +92,14 @@ class TestAnalisar(unittest.TestCase):
 
     def test_fios_por_secao_e_funcao(self):
         r = rede.analisar(self.caminhos, self.caixas, self.info)
-        # circuito 2: 4 m + verticais 1,3 (quadro) e 2,5 (tomada) + 2 folgas de 0,3 = 8,4 m por condutor
-        self.assertAlmostEqual(r["fios"][(2.5, "fase")], 8.4)
-        self.assertAlmostEqual(r["fios"][(2.5, "neutro")], 8.4)
-        # circuito 1, fase até a luz e o interruptor: 5 + 1,3 + 0 + 1,5 + 3 folgas = 8,7 m
-        self.assertAlmostEqual(r["fios"][(1.5, "fase")], 8.7)
-        # neutro e terra só até a luz: 5 + 1,3 + 0 + 2 folgas = 6,9 m
-        self.assertAlmostEqual(r["fios"][(1.5, "terra")], 6.9)
+        # circuito 2: 4 m + verticais 1,3 (quadro) e 2,5 (tomada) + 2 folgas de 0,3 = 8,4 m por condutor, mais
+        # 2 x 1,5 m: passa pela caixa do interruptor (desce até ela e sobe de volta ao teto)
+        self.assertAlmostEqual(r["fios"][(2.5, "fase")], 11.4)
+        self.assertAlmostEqual(r["fios"][(2.5, "neutro")], 11.4)
+        # circuito 1, fase até a luz e o interruptor: 5 + 1,3 + 0 + 2 x 1,5 + 3 folgas = 10,2 m
+        self.assertAlmostEqual(r["fios"][(1.5, "fase")], 10.2)
+        # neutro e terra só até a luz, também pela caixa do interruptor: 5 + 1,3 + 2 x 1,5 + 2 folgas = 9,9 m
+        self.assertAlmostEqual(r["fios"][(1.5, "terra")], 9.9)
         # retorno do interruptor até a luz: 3 + 1,5 + 0 + 2 folgas = 5,1 m
         self.assertAlmostEqual(r["fios"][(1.5, "retorno")], 5.1)
         self.assertEqual(r["avisos"], [])
@@ -106,13 +107,39 @@ class TestAnalisar(unittest.TestCase):
     def test_fiacao_por_circuito(self):
         r = rede.analisar(self.caminhos, self.caixas, self.info)
         self.assertEqual([(c["circuito"], c["condutores"], c["pontos"], c["trajeto"], c["fio"]) for c in r["circuitos"]],
-                         [("1", "F+N+T", 2, 5.0, 22.5), ("2", "F+N+T", 1, 4.0, 25.2)])
+                         [("1", "F+N+T", 2, 5.0, 30.0), ("2", "F+N+T", 1, 4.0, 34.2)])
 
     def test_verticais(self):
         r = rede.analisar(self.caminhos, self.caixas, self.info)
         verticais = {v["caixa"]: (v["comprimento"], v["sentido"], v["diametro"]) for v in r["verticais"]}
         self.assertEqual(verticais, {"QD1": (1.3, "descida", "3/4"), "T1": (2.5, "descida", "3/4"),
                                      "S1": (1.5, "descida", "3/4")})  # a luz no teto não tem vertical
+        # a caixa é a passagem: uma vertical por eletroduto que chega (três no interruptor)
+        self.assertEqual(sorted(v["caixa"] for v in r["verticais"]), ["QD1", "S1", "S1", "S1", "T1"])
+
+    def test_comprimento_ate_o_ponto_conta_as_caixas_do_caminho(self):
+        r = rede.analisar(self.caminhos, self.caixas, self.info)
+        c2 = next(c for c in r["circuitos"] if c["circuito"] == "2")
+        self.assertAlmostEqual(c2["comprimento"], 4 + 1.3 + 2 * 1.5 + 2.5)
+
+    def test_teto_e_piso_na_mesma_caixa_nao_contam_a_transicao_de_novo(self):
+        caminhos = [caminho((0, 0), (3000, 0)), caminho((3000, 0), (6000, 0), altura=-50.0)]
+        caixas = [caixa("QD1", 0, 0, 1500, tipo="quadro", refs={"QD1"}), caixa("T1", 3000, 0, 300, circuito="1"),
+                  caixa("T2", 6000, 0, 300, circuito="1")]
+        r = rede.analisar(caminhos, caixas, info_fixa())
+        self.assertEqual(r["transicoes"], [])
+        self.assertEqual(sorted((v["caixa"], v["sentido"], round(v["comprimento"], 2)) for v in r["verticais"]),
+                         [("QD1", "descida", 1.3), ("T1", "descida", 2.5), ("T1", "subida", 0.35), ("T2", "subida", 0.35)])
+
+    def test_caixas_empilhadas_ligadas_uma_na_outra(self):
+        # a tomada embaixo do interruptor: o eletroduto desce até o interruptor e outro segue até a tomada
+        caixas = [caixa("QD1", 0, 0, 1500, tipo="quadro", refs={"QD1"}),
+                  caixa("S1", 4000, 0, 1100, tipo="interruptor", circuito="1"), caixa("T1", 4000, 0, 300, circuito="1")]
+        r = rede.analisar([caminho((0, 0), (4000, 0))], caixas, info_fixa())
+        self.assertEqual(sorted((v["caixa"], round(v["comprimento"], 2)) for v in r["verticais"]),
+                         [("QD1", 1.3), ("S1", 1.7), ("T1", 0.8)])
+        secao = next(iter(r["fios"]))[0]
+        self.assertAlmostEqual(r["fios"][(secao, "terra")], 4 + 1.3 + 1.7 + 0.8 + 0.6)
 
     def test_eletroduto_no_piso_sobe_ate_a_caixa(self):
         r = rede.analisar([caminho((0, 0), (1000, 0), altura=0.0)],
@@ -122,7 +149,7 @@ class TestAnalisar(unittest.TestCase):
 
     def test_bifasico_sem_neutro(self):
         r = rede.analisar(self.caminhos, self.caixas[:2], info_fixa(secao=4, fases=2, neutro=False))
-        self.assertAlmostEqual(r["fios"][(4.0, "fase")], 16.8)
+        self.assertAlmostEqual(r["fios"][(4.0, "fase")], 16.8)  # sem a caixa do interruptor no meio
         self.assertNotIn((4.0, "neutro"), r["fios"])
         self.assertEqual(r["circuitos"][0]["condutores"], "F+F+T")
 
@@ -161,8 +188,8 @@ class TestAnalisar(unittest.TestCase):
     def test_juntar_pavimentos(self):
         a = rede.analisar(self.caminhos, self.caixas, self.info)
         total = rede.juntar([a, a])
-        self.assertAlmostEqual(total["fios"][(2.5, "fase")], 16.8)
-        self.assertEqual(len(total["verticais"]), 6)
+        self.assertAlmostEqual(total["fios"][(2.5, "fase")], 22.8)
+        self.assertEqual(len(total["verticais"]), 10)
 
 
 class Vetor:

@@ -1,4 +1,6 @@
-"""Tubos 3D de eletrodutos gerados a partir de linhas guia, e as descidas com curvas entre alturas."""
+"""Tubos 3D de eletrodutos gerados a partir de linhas guia, e as descidas com curvas entre alturas.
+
+A linha do Draft vira tubos de caixa a caixa (``core.tubos_eletroduto``): as caixas são a passagem."""
 import math
 
 import FreeCAD as App
@@ -6,8 +8,9 @@ import Part
 
 from freecad.Circuits.core import alturas as regras_alturas
 from freecad.Circuits.core import pecas_eletroduto
+from freecad.Circuits.core import tubos_eletroduto
 from freecad.Circuits.core.tables.eletrodutos import COR_PADRAO, CORES, DIAMETRO_PADRAO, DIAMETROS_EXTERNOS
-from freecad.Circuits.services import pavimentos
+from freecad.Circuits.services import caixas_3d, pavimentos
 
 FATOR_RAIO_CURVA_FLEXIVEL = pecas_eletroduto.FATOR_RAIO_CURVA_FLEXIVEL
 FATOR_RAIO_CURVA_RIGIDO = pecas_eletroduto.FATOR_RAIO_CURVA_RIGIDO  # curva pré-fabricada: 3 diâmetros externos
@@ -76,20 +79,6 @@ def _raio_da_curva(obj, raio_tubo):
     return raio_tubo * (FATOR_RAIO_CURVA_FLEXIVEL if getattr(obj, "Tipo", "") == "Flexível" else FATOR_RAIO_CURVA_RIGIDO)
 
 
-def _arredondar(fio, raio):
-    """Curvas nas quinas do lance: a varredura do tubo falha depois de uma quina viva."""
-    if len(fio.Edges) < 2 or raio <= 0:
-        return fio
-    try:
-        import DraftGeomUtils
-
-        arredondado = DraftGeomUtils.filletWire(fio, raio)
-        return arredondado if arredondado and not arredondado.isNull() else fio
-    except Exception as erro:
-        App.Console.PrintWarning(f"Curvas do eletroduto não arredondadas: {erro}\n")
-        return fio
-
-
 def _aparar(fio, cortes):
     """Encurta as pontas do fio que estão sobre uma descida, pelo raio da curva.
 
@@ -117,71 +106,139 @@ def _aparar(fio, cortes):
     return Part.Wire(arestas)
 
 
+def segue_as_caixas(obj):
+    """O tubo é traçado de caixa a caixa (``core.tubos_eletroduto``): linhas abertas do Draft."""
+    return (getattr(getattr(obj, "Proxy", None), "Type", "") == "Wire" and len(getattr(obj, "Points", ())) > 1
+            and not getattr(obj, "Closed", False))
+
+
+def _solido_do_tramo(tramo):
+    """Tubo ao longo de um tramo de ``core.tubos_eletroduto``; com quina viva, um sólido por elemento."""
+    raio, vetor = tramo["raio"], App.Vector
+    arestas = [Part.makeLine(vetor(*e[1]), vetor(*e[2])) if e[0] == "linha"
+               else Part.Arc(*(vetor(*p) for p in e[1:])).toShape() for e in tramo["elementos"]]
+
+    def varrer(lista):
+        if len(lista) == 1 and lista[0].Curve.__class__.__name__ != "Circle":
+            a, b = (v.Point for v in lista[0].Vertexes)
+            return Part.makeCylinder(raio, (b - a).Length, a, b - a)
+        inicio, direcao = lista[0].valueAt(lista[0].FirstParameter), lista[0].tangentAt(lista[0].FirstParameter)
+        perfil = Part.Wire([Part.makeCircle(raio, inicio, direcao)])
+        return Part.Wire(lista).makePipeShell([perfil], True, True)
+
+    if not tramo["viva"]:
+        try:
+            solido = varrer(arestas)
+            if solido.isValid():
+                return [solido]
+        except Exception:
+            pass  # a varredura inteira falhou: um sólido por elemento
+    juntas = [Part.makeSphere(raio, vetor(*e[1])) for e in tramo["elementos"][1:]]
+    return [varrer([aresta]) for aresta in arestas] + juntas
+
+
+def _guardar_tubo(doc, obj, solidos):
+    nome = f"{obj.Name}_3D"
+    if doc.getObject(nome):
+        doc.removeObject(nome)
+    tubo = doc.addObject("Part::Feature", nome)
+    tubo.Shape = Part.makeCompound(solidos) if len(solidos) > 1 else solidos[0]
+    tubo.Label = f"Eletroduto 3D ({obj.Diametro})"
+    tubo.ViewObject.ShapeColor = CORES.get(obj.Cor, COR_PADRAO)
+    pavimentos.guardar_3d(doc, obj, tubo)  # ex.: Térreo > Eletrodutos > Eletrodutos 3D
+
+
+def _gerar_de_caixa_a_caixa(doc, desenhar, cortes):
+    """Tubos dos eletrodutos ``desenhar`` pelo traçado de ``core.tubos_eletroduto``.
+
+    Todos os eletrodutos do pavimento entram no traçado, para cada um ter o seu lugar na
+    caixa, mas só os pedidos são desenhados.
+
+    Returns:
+        (quantidade de tubos, [(pavimento, ligação entre caixas uma em cima da outra)]).
+    """
+    from freecad.Circuits.services import rede  # importa este módulo: só aqui, sem ciclo
+
+    caixas, caminhos, objetos = {}, {}, {}
+    for caixa in rede.listar_caixas(doc):
+        try:
+            volume = caixas_3d.volume(doc, doc.getObject(caixa["id"]))
+        except Exception as e:
+            App.Console.PrintWarning(f"{caixa['nome']}: caixa fora do traçado dos eletrodutos: {e}\n")
+            continue
+        if volume is not None:
+            caixas.setdefault(caixa["pavimento"], []).append(volume)
+    pedidos = {obj.Name for obj in desenhar}
+    for obj in {o.Name: o for o in rede.listar_eletrodutos(doc) + list(desenhar)}.values():
+        if not segue_as_caixas(obj):
+            continue
+        pav = pavimentos.pavimento_do_objeto(doc, obj)
+        piso = pavimentos.elevacao(pav) if pav is not None else 0.0
+        raio = DIAMETROS_EXTERNOS.get(str(getattr(obj, "Diametro", "")), DIAMETRO_PADRAO) / 2.0
+        objetos[obj.Name] = obj
+        caminhos.setdefault(pav.Label if pav is not None else "", []).extend(
+            {"nome": obj.Name, "pontos": lance["pontos"], "altura": piso + lance["altura"], "raio": raio,
+             "raio_curva": _raio_da_curva(obj, raio)} for lance in _lances(obj))
+    criados, ligacoes = 0, []
+    for pav_nome, do_pavimento in caminhos.items():
+        if not any(c["nome"] in pedidos for c in do_pavimento):
+            continue
+        tramos, entre_caixas = tubos_eletroduto.tracar(do_pavimento, caixas.get(pav_nome, []), cortes)
+        ligacoes += [(pav_nome, ligacao) for ligacao in entre_caixas]
+        por_objeto = {}
+        for tramo in tramos:
+            if tramo["nome"] in pedidos:
+                por_objeto.setdefault(tramo["nome"], []).append(tramo)
+        for nome, do_objeto in por_objeto.items():
+            try:
+                _guardar_tubo(doc, objetos[nome], [s for tramo in do_objeto for s in _solido_do_tramo(tramo)])
+                criados += 1
+            except Exception as e:
+                App.Console.PrintError(f"Erro ao gerar tubo 3D para {nome}: {e}\n")
+    return criados, ligacoes
+
+
+def _gerar_ligacoes(doc, ligacoes):
+    """3D dos tubos entre caixas uma em cima da outra (também ``descida_3d``, refeitos com as descidas)."""
+    for pav_nome, ligacao in ligacoes:
+        origem = doc.getObject(ligacao["nome"])
+        cima, baixo = (getattr(doc.getObject(c), "Label", c) for c in ligacao["caixas"])
+        objeto = doc.addObject("Part::Feature", "Descida_3D")
+        objeto.Shape = _solido_do_tramo(ligacao)[0]
+        objeto.Label = f"Descida 3D de {cima} até {baixo}"
+        objeto.addProperty("App::PropertyString", "descida_3d", "Conduit", "Eletroduto entre as duas caixas")
+        objeto.descida_3d = f"{pav_nome}:{':'.join(ligacao['caixas'])}"
+        objeto.ViewObject.ShapeColor = CORES.get(getattr(origem, "Cor", ""), COR_PADRAO)
+        pavimentos.guardar_3d(doc, origem, objeto)
+
+
 def _gerar_tubo(doc, obj, cortes=()):
-    """Gera o tubo de um caminho. Devolve True se o objeto 3D foi criado.
+    """Gera o tubo de um caminho que não é uma linha aberta do Draft (ConduitPath, curva ou fio
+    fechado), pela forma dele. Devolve True se o objeto 3D foi criado.
 
     ``cortes``: pontas a encurtar para a curva da descida (``_aparar``). A interligação
     vertical com as caixas dos símbolos (tomadas, luminárias, interruptores) é uma
-    descida de ``gerar_descidas``, com a curva de 90° na ponta do eletroduto.
+    descida de ``gerar_descidas``, com a curva de 90° na ponta dele.
     """
     if not hasattr(obj, "Shape") or obj.Shape.isNull() or len(obj.Shape.Edges) == 0:
         return False
 
-    raio = DIAMETROS_EXTERNOS.get(obj.Diametro, DIAMETRO_PADRAO) / 2.0
-    cor = CORES.get(obj.Cor, COR_PADRAO)
-
     fio = _como_wire(obj)
     if fio is None:
         return False
-
+    raio = DIAMETROS_EXTERNOS.get(obj.Diametro, DIAMETRO_PADRAO) / 2.0
     # A altura do eletroduto é medida a partir do piso do pavimento dele.
-    piso = pavimentos.elevacao_do_objeto(doc, obj)
-    cota = obj.Altura3D.Value + piso
-    lances = _lances(obj)
-    if len(lances) > 1:
-        # muda de altura no meio: um tubo reto por lance; a subida entre eles (curvas e vertical) é
-        # uma descida de ``gerar_descidas``. As curvas horizontais do Draft (FilletRadius) ficam de fora.
-        fios = [_arredondar(Part.makePolygon([App.Vector(x, y, piso + lance["altura"]) for x, y in lance["pontos"]]),
-                            _raio_da_curva(obj, raio))
-                for lance in lances]
-    else:
-        deslocamento = cota - fio.Vertexes[0].Point.z
-        if abs(deslocamento) > 1e-4:
-            fio.translate(App.Vector(0, 0, deslocamento))
-        fios = [fio]
-    if cortes:
-        aparados = []
-        for um in fios:
-            try:
-                aparados.append(_aparar(um, cortes))
-            except Exception as e:
-                App.Console.PrintWarning(f"Não foi possível encurtar {obj.Name} para a curva da descida: {e}\n")
-                aparados.append(um)
-        fios = aparados
-
-    nome = f"{obj.Name}_3D"
-    if doc.getObject(nome):
-        doc.removeObject(nome)
-
+    cota = obj.Altura3D.Value + pavimentos.elevacao_do_objeto(doc, obj)
+    fio.translate(App.Vector(0, 0, cota - fio.Vertexes[0].Point.z))
     try:
-        tubos = []
-        for um in fios:
-            primeira_aresta = um.Edges[0]
-            if primeira_aresta.Length < 1e-5:
-                continue
-            inicio = primeira_aresta.valueAt(primeira_aresta.FirstParameter)
-            direcao = primeira_aresta.tangentAt(primeira_aresta.FirstParameter)
-            perfil = Part.Wire([Part.makeCircle(raio, inicio, direcao)])
-            tubos.append(Part.Wire(um).makePipeShell([perfil], True, True))
-        if not tubos:
-            return False
-        forma = Part.makeCompound(tubos) if len(tubos) > 1 else tubos[0]
-
-        tubo = doc.addObject("Part::Feature", nome)
-        tubo.Shape = forma
-        tubo.Label = f"Eletroduto 3D ({obj.Diametro})"
-        tubo.ViewObject.ShapeColor = cor
-        pavimentos.guardar_3d(doc, obj, tubo)  # ex.: Térreo > Eletrodutos > Eletrodutos 3D
+        fio = _aparar(fio, cortes) if cortes else fio
+    except Exception as e:
+        App.Console.PrintWarning(f"Não foi possível encurtar {obj.Name} para a curva da descida: {e}\n")
+    try:
+        aresta = fio.Edges[0]
+        inicio, direcao = aresta.valueAt(aresta.FirstParameter), aresta.tangentAt(aresta.FirstParameter)
+        perfil = Part.Wire([Part.makeCircle(raio, inicio, direcao)])
+        _guardar_tubo(doc, obj, [Part.Wire(fio).makePipeShell([perfil], True, True)])
         return True
     except Exception as e:
         App.Console.PrintError(f"Erro ao gerar tubo 3D para {obj.Name}: {e}\n")
@@ -203,28 +260,36 @@ def gerar_tubos(doc, caminhos):
             pavimentos.arquivar(doc, obj, destino)
     doc.recompute()  # as curvas dos Wires precisam estar atualizadas antes da varredura
 
-    descidas = _descidas_do_documento(doc)
+    resultados = _analise(doc)
+    descidas = _descidas(resultados)
     cortes = {}
     for _, descida in descidas:
         for braco in descida["bracos"]:
-            if braco["curva"]:
+            if braco["curva"] and not (descida.get("caixa") and segue_as_caixas(doc.getObject(braco["nome"]))):
                 cortes.setdefault(braco["nome"], []).append((descida["x"], descida["y"], descida["raio"]))
-    criados = sum(1 for obj in caminhos if _gerar_tubo(doc, obj, cortes.get(obj.Name, ())))
+    retos = [obj for obj in caminhos if segue_as_caixas(obj)]
+    criados, ligacoes = _gerar_de_caixa_a_caixa(doc, retos, cortes) if retos else (0, [])
+    criados += sum(1 for obj in caminhos if not segue_as_caixas(obj) and _gerar_tubo(doc, obj, cortes.get(obj.Name, ())))
     gerar_descidas(doc, descidas)
-    gerar_saidas_3d(doc)
+    _gerar_ligacoes(doc, ligacoes)
+    gerar_saidas_3d(doc, resultados)
     doc.recompute()
     return criados
 
 
-def _descidas_do_documento(doc):
-    """[(nome do pavimento, descida de ``core.pecas_eletroduto``)] de todos os pavimentos."""
+def _analise(doc):
+    """``core.pecas_eletroduto.analisar`` por pavimento, ou {} se não der para ler."""
     from freecad.Circuits.services import eletrodutos_planta  # importa este módulo: só aqui, sem ciclo
 
     try:
-        resultados = eletrodutos_planta.analisar(doc)
+        return eletrodutos_planta.analisar(doc)
     except Exception as e:
         App.Console.PrintWarning(f"Não foi possível analisar as descidas dos eletrodutos: {e}\n")
-        return []
+        return {}
+
+
+def _descidas(resultados):
+    """[(nome do pavimento, descida de ``core.pecas_eletroduto``)] de todos os pavimentos."""
     return [(pav, descida) for pav, resultado in resultados.items() for descida in resultado.get("descidas", [])]
 
 
@@ -277,13 +342,15 @@ def gerar_descidas(doc, descidas=None):
     Returns:
         Quantidade de descidas desenhadas.
     """
-    descidas = _descidas_do_documento(doc) if descidas is None else descidas
+    descidas = _descidas(_analise(doc)) if descidas is None else descidas
     for obj in [o for o in doc.Objects if hasattr(o, "descida_3d")]:
         doc.removeObject(obj.Name)
     feitas = 0
     for pav_nome, descida in descidas:
         if descida.get("caixa") and not any(doc.getObject(f"{b['nome']}_3D") for b in descida["bracos"]):
             continue  # a interligação com a caixa só aparece junto com o tubo 3D do eletroduto
+        if descida.get("caixa") and segue_as_caixas(doc.getObject(descida["bracos"][0]["nome"])):
+            continue  # o próprio tubo já vai até a caixa (``core.tubos_eletroduto``)
         pav = pavimentos.por_nome(doc, pav_nome) if pav_nome else None
         cota = pavimentos.elevacao(pav) if pav is not None else 0.0
         try:

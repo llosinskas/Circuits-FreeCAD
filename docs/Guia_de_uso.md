@@ -134,7 +134,7 @@ Coloque o quadro de distribuição com **Quadros ▾ > Quadro de distribuição*
 
 ## 4. Circuitos e comandos
 
-1. Selecione os pontos de um circuito e clique em **Circuitos ▾ > Definir circuito**. A bancada sugere o próximo número livre; informe também o quadro, se o projeto tiver mais de um.
+1. Selecione os pontos de um circuito e clique em **Circuitos ▾ > Definir circuito**. A bancada sugere o próximo número livre; informe também o quadro, se o projeto tiver mais de um. Em **DR do circuito**, deixe *Automático (pela norma)* ou escolha *Com DR* ou *Sem DR* (se contrariar a norma, o **Montar circuitos** avisa).
 2. Selecione um interruptor e as luminárias que ele acende e clique em **Circuitos ▾ > Ligar interruptor**. Eles recebem a mesma letra (a, b, c...). Para interruptores paralelos, selecione os dois junto com as luminárias.
    - **Mais de um interruptor na caixa:** use **Comandos ▾ > Interruptor 2 seções** ou **3 seções** (ou mude a propriedade *Secoes*, até 6). O círculo sai cortado em tantas partes quantos são os interruptores. Ligue uma seção por vez: selecione o interruptor com o primeiro grupo de luzes e clique em **Ligar interruptor**; repita com o segundo grupo. O interruptor fica com as letras `a,b`.
    - **Tipo:** a sigla ao lado do círculo é **S** (simples), **P** (paralelo) ou **FW** (four-way). Para trocar, mude a propriedade *Tipo*.
@@ -181,7 +181,9 @@ Desenhe o trajeto com linhas, selecione e clique em **Eletrocalhas ▾ > Bandeja
 Desenhe o eletroduto no teto (2,80 m, por exemplo) até o símbolo da tomada, mesmo que ela esteja a 0,30 m. A bancada liga os dois por uma descida:
 
 - no 3D (**Modelo 3D ▾ > Modelo 3D completo**), o tubo faz a curva de 90° na ponta e desce até o topo da caixa; o eletroduto do piso sobe até a base dela;
-- se o eletroduto só passa sobre a caixa e continua, a descida sai dele sem curva;
+- **a caixa é a passagem:** se o caminho continua, um eletroduto entra na caixa e outro sai dela, lado a lado, cada um com a sua curva. O eletroduto precisa ter um vértice na caixa (use **Conectar às caixas**);
+- uma derivação embutida sem caixa ganha uma caixa de passagem ao gerar o Modelo 3D completo;
+- a tomada embaixo do interruptor é ligada a ele por um tubo;
 - no rígido, cada curva entra nos quantitativos como *Curva 90° vertical*, e o comprimento vertical entra nos metros de eletroduto;
 - **Eletrodutos ▾ > Editar descidas** lista também essas descidas (*Até a caixa de …*), onde dá para mudar a altura do eletroduto.
 

@@ -260,6 +260,8 @@ def criar_caixas(doc, resultados=None):
             posicao.Base = App.Vector(nova["x"], nova["y"], 0.0)
             caixa.Placement = posicao
             caixa.Label = "Caixa de passagem"
+            if nova.get("altura") is not None:
+                caixa.Altura3D = nova["altura"]  # a do eletroduto: no teto ou no piso
             pavimentos.arquivar(doc, caixa, pav)  # leva à cota do piso do pavimento
             criadas += 1
     return criadas

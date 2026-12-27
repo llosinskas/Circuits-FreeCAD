@@ -213,7 +213,7 @@ Pavimentos
 
 As caixas e os eletrodutos 3D somam a cota do pavimento à altura de montagem e ficam numa subpasta 3D dentro da pasta do elemento, por exemplo *Térreo > Tomadas > Tomadas 3D*.
 
-**Modelo 3D > Modelo 3D completo** gera ou refaz todo o 3D num clique: as caixas de todos os símbolos, os tubos de todos os eletrodutos, as eletrocalhas com curvas, tês e reduções, e os suportes. Os botões separados (caixas, eletrodutos, tomadas TUG antigas) continuam no mesmo grupo.
+**Modelo 3D > Modelo 3D completo** gera ou refaz todo o 3D num clique: as caixas de todos os símbolos, os tubos de todos os eletrodutos, de caixa a caixa (com uma caixa de passagem criada em cada derivação embutida sem caixa), as eletrocalhas com curvas, tês e reduções, e os suportes. Os botões separados (caixas, eletrodutos, tomadas TUG antigas) continuam no mesmo grupo.
 
 A caixa 3D da **tomada de parede** fica atrás do ponto de inserção, dentro da parede: insira a tomada com o traço encostado na face da parede e o triângulo apontando para o ambiente (gire com **R**), e a caixa entra na parede com a largura ao longo dela. A **tomada de piso** tem a caixa embaixo do piso. Os outros símbolos continuam com a caixa centrada no ponto.
 
@@ -221,7 +221,7 @@ Tudo o que é gerado a partir dos símbolos fica no pavimento deles: a identific
 
 ### Circuitos e interruptores
 
-- **Definir circuito:** dá o mesmo circuito (e, se quiser, o quadro) aos pontos selecionados; sugere o próximo número livre.
+- **Definir circuito:** dá o mesmo circuito (e, se quiser, o quadro) aos pontos selecionados; sugere o próximo número livre. Em **DR do circuito**, escolha *Automático (pela norma)*, *Com DR* ou *Sem DR*: a escolha vale para todos os pontos do circuito e chega à planilha, ao unifilar e aos componentes; se contrariar a NBR 5410, o **Montar circuitos** avisa.
 - **Ligar interruptor:** dá a mesma letra de comando (a, b, c...) ao interruptor e às luminárias selecionadas. Para paralelos, selecione os dois interruptores junto. No interruptor de 2 ou 3 seções, repita com cada grupo de luzes: cada seção recebe a letra dela (`a,b`).
 - **Símbolo do interruptor:** o círculo é cortado pelo número de interruptores na caixa (propriedade *Secoes*, de 1 a 6), e a sigla ao lado diz o tipo: **S** simples, **P** paralelo, **FW** four-way (desligue em *MostrarTipo*). O símbolo é fixado pela ponta da linha: clique na parede e o círculo fica para dentro do ambiente (**R** gira). Interruptores de projetos antigos continuam fixados pelo centro; mude *Fixacao* para *Linha* se quiser.
 - **Cor pela tensão:** o símbolo de cada ponto de carga tem a cor da propriedade *Tensao*: 127 V azul, 220 V vermelho, 380 V roxo. A cor muda junto com a tensão, sai nas folhas, e a legenda ganha uma linha por tensão usada. A legenda mostra cada símbolo na cor em que ele está na planta; a mesma tomada em 127 V e em 220 V aparece em duas linhas, uma de cada cor. Clique de novo em **Legenda** depois de mudar tensões. As outras tensões do Novo projeto usam a cor da faixa: 115 V azul, 230 V e 254 V vermelho, 440 V roxo. Projetos antigos são pintados ao abrir. Para escolher outra cor num símbolo, desligue *CorPorTensao* nele.
@@ -381,7 +381,7 @@ Depois ela cria as caixas de passagem nas derivações, aumenta o diâmetro pela
 
 O encontro de dois eletrodutos em alturas diferentes entra nos quantitativos como eletroduto vertical.
 
-**Descida até a caixa:** o eletroduto que chega a um símbolo em outra altura (por exemplo, no teto a 2,80 m até uma tomada a 0,30 m) é ligado à caixa por uma vertical: no 3D, o tubo faz a curva de 90° na ponta e desce até o topo da caixa (o do piso sobe até a base dela). Quem só passa sobre a caixa desce sem curva, em derivação. Na tomada de piso, o eletroduto do piso entra direto. A curva do rígido entra nos quantitativos como *Curva 90° vertical*, e a descida aparece em **Editar descidas** como *Até a caixa de …*, onde dá para mudar a altura do eletroduto. Ela sai junto com o tubo 3D (**Modelo 3D**); mudar a altura do símbolo depois pede gerar o 3D de novo.
+**As caixas são a passagem:** no 3D, como na obra, cada eletroduto termina numa caixa e outro sai dela. O do teto desce e entra pelo topo, o do piso sobe e entra pela base, e o que está na altura da caixa (a luminária no teto) para na lateral. Vários eletrodutos na mesma caixa descem lado a lado, cada um com a sua curva de 90°. Uma tomada embaixo do interruptor é ligada a ele por um tubo. Para uma caixa ser passagem, o eletroduto precisa ter um vértice nela (é o que o **Conectar às caixas** faz); quem só cruza por cima segue direto. A curva do rígido entra nos quantitativos como *Curva 90° vertical*, e os metros de eletroduto e de fio contam a descida e a subida em cada caixa do caminho. Cada descida aparece em **Editar descidas** como *Até a caixa de …*, onde dá para mudar a altura do eletroduto. Mudar a altura do símbolo pede gerar o 3D de novo.
 
 ### Descidas entre eletrodutos de alturas diferentes
 

@@ -67,7 +67,9 @@ class Modelo3DCompleto:
             return
         concluido("Modelo 3D completo", f"{feito['caixas']} caixa(s), {feito['eletrodutos']} eletroduto(s), "
             f"{feito['bandejas']} eletrocalha(s) e {feito['suportes']} suporte(s)"
-            + (f"; {feito['spda']} condutor(es) do SPDA." if feito.get("spda") else "."))
+            + (f"; {feito['spda']} condutor(es) do SPDA" if feito.get("spda") else "")
+            + (f"; {feito['passagens']} caixa(s) de passagem criada(s) nas derivações" if feito.get("passagens") else "")
+            + ".")
 
     def IsActive(self):
         return True
@@ -76,7 +78,7 @@ class Modelo3DCompleto:
         return recursos(
             "modelo3d.svg",
             "Modelo 3D completo",
-            "Gera ou refaz todo o 3D de uma vez: caixas (tomadas dentro da parede), eletrodutos, eletrocalhas com "
+            "Gera ou refaz todo o 3D de uma vez: caixas (tomadas dentro da parede), eletrodutos de caixa a caixa, eletrocalhas com "
             "curvas, tês e reduções, e suportes",
         )
 

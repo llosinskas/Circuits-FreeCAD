@@ -34,7 +34,7 @@ class TestPecas(unittest.TestCase):
     def test_derivacao_embutida_sem_caixa_pede_caixa_de_passagem(self):
         r = regras.analisar([eletroduto([(0, 0), (6000, 0)]), eletroduto([(3000, 0), (3000, 2000)], nome="F")],
                             caixas=[(0, 0), (6000, 0), (3000, 2000)])
-        self.assertEqual(r["caixas_novas"], [{"x": 3000.0, "y": 0.0, "diametro": "3/4"}])
+        self.assertEqual(r["caixas_novas"], [{"x": 3000.0, "y": 0.0, "diametro": "3/4", "altura": 2800.0}])
         self.assertNotIn(regras.CONDULETE + " T", pecas(r))
 
     def test_derivacao_aparente_tem_condulete(self):

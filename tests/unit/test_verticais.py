@@ -182,6 +182,16 @@ class TestDetalhes(unittest.TestCase):
         self.assertTrue(any("CVI" in t[2] for t in g["textos"]))
 
 
+
+class TestVerticalCurta(unittest.TestCase):
+    def test_sem_linha_de_comprimento_zero(self):
+        # o Part.makeLine recusa a linha de um ponto só, e o Detalhar verticais parava
+        for diferenca in (30.0, 100.0, 170.0):
+            item = verticais.itens_de_eletroduto([dict(DESCIDA, altura_caixa=300.0, altura_eletroduto=300.0 + diferenca)], [])
+            linhas = verticais.geometria_detalhe(verticais.detalhes(item)[0])["linhas"]
+            self.assertTrue(all(abs(x1 - x2) + abs(y1 - y2) > 1e-6 for x1, y1, x2, y2 in linhas), diferenca)
+
+
 if __name__ == "__main__":
     unittest.main()
 

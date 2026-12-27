@@ -1,25 +1,28 @@
 """Modelo 3D completo num botão só: caixas, eletrodutos, eletrocalhas e suportes."""
-from freecad.Circuits.services import bandejas, caixas_3d, eletrodutos, rede, spda, verticais
+from freecad.Circuits.services import bandejas, caixas_3d, eletrodutos, eletrodutos_planta, rede, spda, verticais
 
 
 def gerar_tudo(doc):
     """Gera (ou refaz) todo o modelo 3D do projeto.
 
+    - uma caixa de passagem em cada derivação embutida sem caixa, como na obra;
     - caixas de todos os símbolos e das tomadas TUG antigas (``caixas_3d``):
       tomadas dentro da parede, atrás do ponto de inserção;
-    - tubos de todos os eletrodutos, inclusive as linhas do Draft marcadas;
+    - tubos de todos os eletrodutos, inclusive as linhas do Draft marcadas, de caixa a caixa;
     - eletrocalhas e leitos com as curvas, tês e reduções, e os suportes;
     - prumadas entre pavimentos, atravessando a laje;
     - cabos dos condutores do SPDA marcados (o anel enterrado).
 
     Returns:
-        {'caixas', 'eletrodutos', 'bandejas', 'suportes', 'prumadas'}: quantidades geradas.
+        {'caixas', 'eletrodutos', 'bandejas', 'suportes', 'prumadas', 'spda', 'passagens' (caixas criadas)}: quantidades geradas.
     """
-    feito = {"caixas": 0, "eletrodutos": 0, "bandejas": 0, "suportes": 0, "prumadas": 0}
+    feito = {"caixas": 0, "eletrodutos": 0, "bandejas": 0, "suportes": 0, "prumadas": 0, "passagens": 0}
+    caminhos = rede.listar_eletrodutos(doc)
+    if caminhos:
+        feito["passagens"] = eletrodutos_planta.criar_caixas(doc)
     objetos, em_sketch = caixas_3d.listar_alvos(doc)
     if objetos or em_sketch:
         feito["caixas"] = caixas_3d.gerar_caixas(doc, objetos, em_sketch)
-    caminhos = rede.listar_eletrodutos(doc)
     if caminhos:
         feito["eletrodutos"] = eletrodutos.gerar_tubos(doc, caminhos)
     if bandejas.listar(doc):

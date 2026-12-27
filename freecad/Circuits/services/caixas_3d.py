@@ -1,4 +1,6 @@
 """Caixas 3D de interruptores, tomadas e pontos de iluminação."""
+import math
+
 import FreeCAD as App
 import Part
 
@@ -34,6 +36,27 @@ def listar_alvos(doc):
     return objetos, tomadas
 
 
+def _posicao(obj):
+    return "parede" if fixado_pela_linha(obj) else posicao_da_caixa(getattr(obj, "Simbolo", ""))
+
+
+def volume(doc, obj):
+    """Volume da caixa 3D do símbolo para ``core.tubos_eletroduto``, com a altura em cota do projeto;
+    None se ela não tem medidas."""
+    if quadro_3d.eh_quadro_com_planilha(doc, obj):
+        medidas, posicao = quadro_3d.dimensoes(doc, obj), "centro"
+    else:
+        # os padrões são os da tomada TUG em Sketch, que não tem as propriedades da caixa
+        medidas = [_valor(getattr(obj, nome, padrao)) for nome, padrao in
+                   (("CaixaLargura", 60.0), ("CaixaProfundidade", 40.0), ("CaixaAltura", 100.0))]
+        posicao = _posicao(obj)
+    if min(medidas) <= 0:
+        return None
+    base, eixo = obj.Placement.Base, obj.Placement.Rotation.multVec(App.Vector(1, 0, 0))
+    return {"id": obj.Name, "x": base.x, "y": base.y, "altura": pavimentos.cota_3d(doc, obj),
+            "angulo": math.degrees(math.atan2(eixo.y, eixo.x)), "local": caixa_local(posicao, *medidas)}
+
+
 def _criar_caixa(doc, obj, largura, profundidade, altura, elevacao, label, cor):
     """Cria ou substitui a caixa do objeto. Devolve True se foi criada.
 
@@ -46,7 +69,7 @@ def _criar_caixa(doc, obj, largura, profundidade, altura, elevacao, label, cor):
         return False
 
     pos = obj.Placement.Base
-    posicao = "parede" if fixado_pela_linha(obj) else posicao_da_caixa(getattr(obj, "Simbolo", ""))
+    posicao = _posicao(obj)
     x, y, z, dx, dy, dz = caixa_local(posicao, largura, profundidade, altura)
 
     nome = f"{obj.Name}_3D"

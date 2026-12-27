@@ -131,7 +131,7 @@ class TestServico(unittest.TestCase):
 
     def test_cria_caixa_de_passagem_nas_derivacoes_embutidas(self):
         caixa = types.SimpleNamespace(Placement=types.SimpleNamespace(Base=None), Label="", Descricao="")
-        resultados = {"": {"caixas_novas": [{"x": 3000.0, "y": 0.0, "diametro": "3/4"}]}}
+        resultados = {"": {"caixas_novas": [{"x": 3000.0, "y": 0.0, "diametro": "3/4", "altura": -50.0}]}}
         with mock.patch.object(self.servico, "create_ponto", return_value=caixa) as criar:
             self.assertEqual(self.servico.criar_caixas(types.SimpleNamespace(), resultados), 1)
         criar.assert_called_once_with("caixa_passagem")

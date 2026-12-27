@@ -87,6 +87,12 @@ def _propriedade(obj, tipo, nome, grupo, dica, valor):
     setattr(obj, nome, valor)
 
 
+def dimensoes(doc, simbolo):
+    """(largura, profundidade, altura) [mm] da caixa do quadro, ou None sem planilha ligada."""
+    folha = planilha_do_simbolo(doc, simbolo)
+    return regras.montar(*dados_do_quadro(folha), ler_config(folha))["dimensoes"] if folha is not None else None
+
+
 def gerar(doc, simbolo):
     """Recria o quadro 3D do símbolo. Devolve o App::Part, ou None se não há planilha ligada."""
     folha = planilha_do_simbolo(doc, simbolo)

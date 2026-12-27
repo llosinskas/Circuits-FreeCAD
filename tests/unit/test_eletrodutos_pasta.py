@@ -50,6 +50,10 @@ class TestGerarTubos(unittest.TestCase):
             self.assertEqual(self.servico.gerar_descidas(doc, [("", descida)]), 0)
             doc.getObject.side_effect = lambda nome: object() if nome == "Wire_3D" else None
             self.assertEqual(self.servico.gerar_descidas(doc, [("", descida)]), 1)
+            # o tubo do Draft Wire já desce até a caixa (core.tubos_eletroduto): nada a acrescentar
+            fio = types.SimpleNamespace(Points=[1, 2], Closed=False, Proxy=types.SimpleNamespace(Type="Wire"))
+            doc.getObject.side_effect = lambda nome: fio
+            self.assertEqual(self.servico.gerar_descidas(doc, [("", descida)]), 0)
         criada = doc.addObject.return_value
         self.assertTrue(criada.descida_3d.endswith(":cima"))
 

@@ -257,33 +257,44 @@ def limites_da_caixa(altura, altura_caixa=100.0, posicao="centro"):
     return altura - altura_caixa / 2, altura + altura_caixa / 2
 
 
-def descidas_na_caixa(rede, indice, ligados, por_nome, caixa):
-    """Interligação vertical dos eletrodutos com a caixa do símbolo: [descida], uma por lado.
+def _caixa_mais_perto(caixas, altura):
+    """Das caixas na mesma posição em planta, a mais perto da altura do eletroduto: é nela que ele entra."""
+    def distancia(caixa):
+        base, topo = limites_da_caixa(caixa["altura"], caixa.get("altura_caixa") or 100.0, caixa.get("posicao") or "centro")
+        return max(base - altura, altura - topo, 0.0)
+    return min(caixas, key=distancia)
+
+
+def descidas_na_caixa(rede, indice, ligados, por_nome, caixas):
+    """Interligação vertical dos eletrodutos com a caixa do símbolo: [descida], uma por eletroduto.
 
     O eletroduto acima da caixa (ex.: no teto, a 2,80 m) desce até o topo dela (a tomada
-    a 0,40 m); o de baixo (no piso) sobe até a base. Quem termina no nó sozinho na altura
-    mais longe da caixa faz a curva de 90°; os outros chegam à vertical sem curva.
+    a 0,40 m); o de baixo (no piso) sobe até a base. A caixa é a passagem: cada eletroduto
+    que chega ou sai tem a própria vertical, com a curva de 90° (``core.tubos_eletroduto``).
 
     Args:
-        caixa: {'altura', 'altura_caixa', 'posicao', 'nome'} (``services.rede.listar_caixas``).
+        caixas: as que estão no nó: {'altura', 'altura_caixa', 'posicao', 'nome'}
+            (``services.rede.listar_caixas``). Com mais de uma (a tomada embaixo do
+            interruptor), o eletroduto entra na mais perto da altura dele.
     Returns:
         Descidas no formato de ``_descida``, com ``caixa`` = nome do símbolo.
     """
-    if caixa.get("altura") is None:
+    caixas = [c for c in caixas if c.get("altura") is not None]
+    if not caixas:
         return []
     x, y = rede.nos[indice]
-    base, topo = limites_da_caixa(caixa["altura"], caixa.get("altura_caixa", 100.0), caixa.get("posicao", "centro"))
     resultado = []
-    for acima in (True, False):
-        bracos = [b for b in _bracos(rede, indice, ligados, por_nome)
-                  if (b["altura"] > topo + TOLERANCIA_ALTURA_MM if acima else b["altura"] < base - TOLERANCIA_ALTURA_MM)]
-        if not bracos:
-            continue
-        alturas = [b["altura"] for b in bracos]
-        de, ate = (topo, max(alturas)) if acima else (min(alturas), base)
-        principal, raio = _curvas_e_raio(bracos, de, ate, (ate,) if acima else (de,))
-        resultado.append({"x": x, "y": y, "de": de, "ate": ate, "diametro": principal["diametro"],
-                          "tipo": principal["tipo"], "raio": raio, "bracos": bracos,
+    for braco in _bracos(rede, indice, ligados, por_nome):
+        altura = braco["altura"]
+        caixa = _caixa_mais_perto(caixas, altura)
+        base, topo = limites_da_caixa(caixa["altura"], caixa.get("altura_caixa") or 100.0, caixa.get("posicao") or "centro")
+        if base - TOLERANCIA_ALTURA_MM <= altura <= topo + TOLERANCIA_ALTURA_MM:
+            continue  # na altura da caixa: entra pela lateral
+        acima = altura > topo
+        de, ate = (topo, altura) if acima else (altura, base)
+        raio = min(raio_da_curva(braco["diametro"], braco["tipo"]), ate - de, 0.9 * braco["comprimento"])
+        resultado.append({"x": x, "y": y, "de": de, "ate": ate, "diametro": braco["diametro"], "tipo": braco["tipo"],
+                          "raio": round(raio, 1), "bracos": [dict(braco, curva=True)],
                           "caixa": str(caixa.get("nome", "")), "lado": "cima" if acima else "baixo"})
     return resultado
 
@@ -425,7 +436,7 @@ def analisar(caminhos, caixas=(), eletrocalhas=()):
     Returns:
         {'pecas': [{x, y, peca, diametro, tipo, material, instalacao}],
          'trechos': [{comprimento, diametro, tipo, material, instalacao, x1, y1, x2, y2, nome}],
-         'caixas_novas': [{x, y, diametro}], 'avisos': [textos],
+         'caixas_novas': [{x, y, diametro, altura}], 'avisos': [textos],
          'pontas_soltas': [{x, y, diametro, altura, nome}]} — pontas sem caixa, que podem
         ser prumadas para outro pavimento (``core.verticais.ligacoes_entre_pavimentos``),
          'descidas': [{x, y, de, ate, diametro, tipo, raio, bracos}]} — ver ``_descida``, mais
@@ -453,10 +464,10 @@ def analisar(caminhos, caixas=(), eletrocalhas=()):
             return {"x": x, "y": y, "peca": nome, "diametro": trecho["diametro"], "tipo": trecho["tipo"],
                     "material": trecho["material"], "instalacao": trecho["instalacao"]}
 
-        caixa = next((c for c in lista_caixas if math.hypot(c["x"] - x, c["y"] - y) <= TOLERANCIA_MM), None)
-        if caixa is not None:
+        no_no = [c for c in lista_caixas if math.hypot(c["x"] - x, c["y"] - y) <= TOLERANCIA_MM]
+        if no_no:
             pecas += [peca(BUCHA, t) for t in ligados if t["tipo"] == "Rígido"]
-            for descida in descidas_na_caixa(rede, indice, ligados, por_nome, caixa):
+            for descida in descidas_na_caixa(rede, indice, ligados, por_nome, no_no):
                 descidas.append(descida)
                 pecas += [peca(CURVA_VERTICAL, b) for b in descida["bracos"] if b["curva"] and b["tipo"] == "Rígido"]
             continue
@@ -481,7 +492,8 @@ def analisar(caminhos, caixas=(), eletrocalhas=()):
         elif principal["instalacao"] == APARENTE:
             pecas.append(peca(f"{CONDULETE} {({3: 'T', 4: 'X'}).get(len(ligados), 'múltiplo')}", principal))
         else:
-            caixas_novas.append({"x": x, "y": y, "diametro": principal["diametro"]})
+            caixas_novas.append({"x": x, "y": y, "diametro": principal["diametro"],
+                                 "altura": principal["altura"]})
 
     trechos = []
     for trecho in rede.trechos:

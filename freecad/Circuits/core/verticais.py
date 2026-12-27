@@ -395,7 +395,8 @@ def geometria_detalhe(detalhe, pe_direito=3000.0):
         arcos += [(cx, cy, raio + meia, 270.0, 90.0), (cx, cy, raio - meia, 270.0, 90.0)]
         linhas += [(cx, de, -meia - horizontal, de), (cx, de + espessura, -meia - horizontal, de + espessura)]
         base = cy
-    linhas += [(-meia, base, -meia, topo), (meia, base, meia, topo)]
+    if topo - base > 1e-3:  # na vertical curta a curva já chega à outra ponta
+        linhas += [(-meia, base, -meia, topo), (meia, base, meia, topo)]
     if caixa_embaixo or caixa_em_cima:
         y = de - CAIXA_DETALHE if caixa_embaixo else ate
         m = CAIXA_DETALHE / 2
