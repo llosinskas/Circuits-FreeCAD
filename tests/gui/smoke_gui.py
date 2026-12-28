@@ -399,7 +399,8 @@ def scenario(doc):
     subidas_servico = importlib.import_module("freecad.Circuits.services.subidas")
     # SPDA pelo contorno da cobertura (janela aceita com os padrões: classe III em malha)
     spda_dialogo = locate("freecad.Circuits.UI.dialogs.spda_dialog:SPDADialog")
-    spda_dialogo.exec_ = lambda self: 1
+    # em alumínio: barra chata, conexões e fixação da Termotécnica
+    spda_dialogo.exec_ = lambda self: self.material.setCurrentIndex(self.material.findData("Alumínio")) or 1
     contorno_spda = Draft.make_rectangle(15000, 10000, placement=App.Placement(App.Vector(20000, 0, 0), App.Rotation()))
     doc.recompute()
     Gui.Selection.clearSelection()
@@ -408,7 +409,7 @@ def scenario(doc):
     Gui.Selection.clearSelection()
     spda_servico = importlib.import_module("freecad.Circuits.services.spda")
     result["steps"]["spda"] = [
-        (o.Label, o.Descidas, o.Shape.isValid(), len([d for d in doc.Objects if getattr(d, "spda_planta_de", None) == o.Name]))
+        (o.Label, str(o.MaterialCondutor), str(o.BarraChata), str(o.FixacaoCondutor), o.Descidas, o.Shape.isValid(), len([d for d in doc.Objects if getattr(d, "spda_planta_de", None) == o.Name]))
         for o in spda_servico.listar(doc)]
     caixa_mensagem = locate("freecad.Circuits.qt:QtWidgets").QMessageBox
     pergunta_original = caixa_mensagem.question

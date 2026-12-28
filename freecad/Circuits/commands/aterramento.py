@@ -33,9 +33,7 @@ class ProjetoSPDA:
         if existente is not None:
             dialogo = SPDADialog(spda.pontos_do_texto(existente.Contorno),
                                  {nome: getattr(existente, nome) for nome in (
-                                     "Classe", "Metodo", "MaterialCondutor", "CotaCobertura", "CotaBase", "AlturaCaptor",
-                                     "Minicaptores", "EspacamentoMinicaptores", "Hastes", "ComprimentoHaste",
-                                     "AfastamentoAnel", "ProfundidadeAnel", "Resistividade", "Ng", "Localizacao")},
+                                     "CotaCobertura", "CotaBase", *regras_spda.PROPRIEDADES)},
                                  editando=True)
             if not dialogo.exec_():
                 return
@@ -137,13 +135,15 @@ class CondutorSPDA:
             return
         atual = next((o for o in selecao if spda.eh_condutor(o)), None)
         dialogo = CondutorSPDADialog(str(atual.FuncaoSPDA) if atual else regras_spda.CAPTACAO,
-                                     str(atual.MaterialSPDA) if atual else "Cobre")
+                                     str(atual.MaterialSPDA) if atual else "Cobre",
+                                     getattr(atual, "FixacaoSPDA", None))
         if not dialogo.exec_():
             return
         dados = dialogo.get_dados()
-        marcadas, avisos = spda.marcar_condutores(doc, selecao, dados["funcao"], dados["material"], dados["secao"])
+        marcadas, avisos = spda.marcar_condutores(doc, selecao, dados["funcao"], dados["material"], dados["secao"],
+                                                 fixacao=dados["fixacao"])
         texto = (f"{marcadas} linha(s) marcada(s) como {dados['funcao'].lower()} do SPDA, "
-                 f"{regras_spda.material_do_condutor(dados['funcao'], dados['material']).lower()} {dados['secao']} mm².")
+                 f"{regras_spda.descricao_do_condutor(dados['funcao'], dados['material'], dados['secao'])}.")
         if avisos:
             avisar("Condutor SPDA", texto + "\n\n" + "\n".join(avisos))
         else:
@@ -158,7 +158,7 @@ class CondutorSPDA:
             "Condutor SPDA",
             "Marca as linhas selecionadas como condutores do SPDA (captação, descida, anel de aterramento ou "
             "ligação ao BEP), com material e seção (a mínima da NBR 5419-3 sugerida), tipo de linha por função, "
-            "cabo 3D e materiais nos quantitativos",
+            "3D (o alumínio em barra chata) e materiais, conexões e fixação nos quantitativos",
         )
 
 

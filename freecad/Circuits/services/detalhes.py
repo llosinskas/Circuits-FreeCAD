@@ -13,7 +13,7 @@ from freecad.Circuits.core import folhas as regras_folhas
 from freecad.Circuits.core import quadro as regras_quadro
 from freecad.Circuits.core import quadro_3d as regras_quadro_3d
 from freecad.Circuits.core import simbolos
-from freecad.Circuits.services import folhas, pavimentos, planilhas, quadro_3d
+from freecad.Circuits.services import folhas, pavimentos, planilhas, quadro_3d, spda
 from freecad.Circuits.services.planilhas import limpar_planilha
 
 MARCA = "detalhe_tipico"  # App::Part do detalhe: chave dele (ex.: "quadro_frontal:Ponto003")
@@ -160,21 +160,28 @@ def levantar(doc):
     beps = por_simbolo.get("bep", []) + por_simbolo.get("bel", [])
     if beps:
         itens.append(_item("bep", "bep", len(beps), f"{len(beps)} barramento(s): {_nomes_dos_pavimentos(doc, beps)}"))
+    do_spda = spda.dados_do_detalhe(doc)
     captores = len(por_simbolo.get("captor_franklin", [])) + sum(len(r["captores"]) for r in resultados)
     if captores:
         altura = _mm(getattr(spdas[0], "AlturaCaptor", 3000.0)) if spdas else 3000.0
         itens.append(_item("spda_captor", "spda_captor", captores, f"{captores} captor(es) Franklin",
-                           {"altura_mastro": altura}))
+                           dict(do_spda or {}, altura_mastro=altura)))
     terminais = len(por_simbolo.get("terminal_aereo", [])) + sum(len(r["minicaptores"]) for r in resultados)
     if terminais:
-        itens.append(_item("spda_terminal", "spda_terminal", terminais, f"{terminais} terminal(is) aéreo(s)"))
+        itens.append(_item("spda_terminal", "spda_terminal", terminais, f"{terminais} terminal(is) aéreo(s)",
+                           do_spda))
     descidas = len(por_simbolo.get("descida_spda", [])) + sum(len(r["descidas"]) for r in resultados) + sum(
         1 for o in doc.Objects if str(getattr(o, "FuncaoSPDA", "")) == "Descida")
     if descidas:
-        dados = {}
+        dados = dict(do_spda or {})
         if spdas:
-            dados = {"profundidade": _mm(spdas[0].ProfundidadeAnel), "afastamento": _mm(spdas[0].AfastamentoAnel)}
+            dados.update(profundidade=_mm(spdas[0].ProfundidadeAnel), afastamento=_mm(spdas[0].AfastamentoAnel))
+            if resultados:
+                dados["conector"] = resultados[0]["transicao"]
         itens.append(_item("spda_descida", "spda_descida", descidas, f"{descidas} descida(s)", dados))
+    if do_spda:
+        for chave in regras.detalhes_do_spda(do_spda["material"]):
+            itens.append(_item(chave, chave, 1, f"SPDA em {do_spda['material'].lower()}", do_spda))
     # os que outros botões já desenharam
     for obj in doc.Objects:
         if obj.Name.startswith("Detalhes_verticais") or obj.Label.startswith("Detalhes_verticais"):

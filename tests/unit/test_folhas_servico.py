@@ -395,6 +395,25 @@ class TestFolhasServico(unittest.TestCase):
         self.s.organizar(self.doc, folha)  # a escala não muda: mede e desenha com a mesma conversão
         self.assertEqual(sorted(self.convertidos), ["E1", "T1"])
 
+    def test_em_lote_desliga_o_alinhamento_automatico_do_techdraw_e_o_devolve(self):
+        class Preferencias:
+            valores = {"SnapViews": True}
+
+            def GetBool(self, nome, padrao):
+                return self.valores.get(nome, padrao)
+
+            def SetBool(self, nome, valor):
+                self.valores[nome] = valor
+
+        prefs, vistos = Preferencias(), []
+        with mock.patch.object(self.s, "_preferencias_do_techdraw", lambda: prefs):
+            with self.assertRaises(ValueError), self.s.em_lote(self.doc):
+                with self.s.em_lote(self.doc):
+                    pass
+                vistos.append(prefs.valores["SnapViews"])
+                raise ValueError
+        self.assertEqual((vistos, prefs.valores["SnapViews"]), ([False], True))
+
     def test_lote_guarda_as_conversoes_e_recomputa_uma_vez(self):
         folha = self.s.nova_folha(self.doc, "A1")
         self.s.inserir(self.doc, folha, [self.pav])

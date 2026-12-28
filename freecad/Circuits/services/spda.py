@@ -5,7 +5,8 @@ import FreeCAD as App
 import Part
 
 from freecad.Circuits.core import spda as regras
-from freecad.Circuits.objects.spda import create_spda, pontos_do_texto, pontos_em_texto
+from freecad.Circuits.core import termotecnica
+from freecad.Circuits.objects.spda import _solido, create_spda, pontos_do_texto, pontos_em_texto
 from freecad.Circuits.services import pavimentos
 from freecad.Circuits.services.estilo import nova_peca_3d
 
@@ -143,7 +144,7 @@ def _marcar(o, dono):
     setattr(o, MARCA_DESENHO, dono)
 
 
-def _desenho(doc, rotulo, desenho, cota, dono):
+def _desenho(doc, rotulo, desenho, cota, dono, cor=COR_DESENHO):
     """Part::Feature das linhas e círculos, outro tracejado (anel, raios protegidos) e os textos."""
     objetos = []
     arestas = [Part.makeLine(App.Vector(x1, y1, cota), App.Vector(x2, y2, cota))
@@ -177,7 +178,7 @@ def _desenho(doc, rotulo, desenho, cota, dono):
         _marcar(o, dono)
         if o.TypeId == "Part::Feature":
             try:
-                o.ViewObject.LineColor = COR_DESENHO
+                o.ViewObject.LineColor = cor
                 o.ViewObject.LineWidth = 2.0
             except Exception:
                 pass
@@ -200,7 +201,9 @@ def desenhar_2d(doc, obj):
     for chave, cota, rotulo in (("cobertura", r["cota_cobertura"], "SPDA - captação"),
                                 ("terreno", r["cota_base"], "SPDA - descidas e aterramento")):
         pav = _pavimento_na_cota(doc, cota)
-        objetos = _desenho(doc, rotulo, desenho[chave], cota, obj.Name)
+        objetos = _desenho(doc, rotulo, desenho[chave], cota, obj.Name,
+                           regras.COR_ALUMINIO_PLANTA if chave == "cobertura" and regras.eh_barra(
+                               regras.CAPTACAO, str(obj.MaterialCondutor)) else COR_DESENHO)
         if pav is not None:
             pasta = pavimentos.pasta(doc, pav, "spda")
             for o in objetos:
@@ -260,11 +263,12 @@ def _enumeracao(obj, nome, grupo, dica, opcoes, valor):
 
 
 def aplicar_estilo(obj):
-    """Cobre, tipo de linha pela função (``core.spda.ESTILOS_CONDUTOR``) e espessura."""
+    """Cor do material (cobre ou alumínio), tipo de linha pela função (``core.spda.ESTILOS_CONDUTOR``) e espessura."""
     vista = getattr(obj, "ViewObject", None)
     if vista is None:
         return False
-    for nome, valor in (("LineColor", regras.COR_CONDUTOR), ("PointColor", regras.COR_CONDUTOR),
+    cor = regras.cor_do_condutor(str(obj.FuncaoSPDA), str(obj.MaterialSPDA), planta=True)
+    for nome, valor in (("LineColor", cor), ("PointColor", cor),
                         ("DrawStyle", regras.ESTILOS_CONDUTOR.get(str(obj.FuncaoSPDA), "Solid")),
                         ("LineWidth", regras.LARGURA_CONDUTOR)):
         if hasattr(vista, nome):
@@ -275,14 +279,15 @@ def aplicar_estilo(obj):
     return True
 
 
-def marcar_condutores(doc, objetos, funcao=regras.CAPTACAO, material="Cobre", secao=None, pavimento=None):
+def marcar_condutores(doc, objetos, funcao=regras.CAPTACAO, material="Cobre", secao=None, pavimento=None,
+                      fixacao=termotecnica.PARAFUSO):
     """Marca as linhas como condutores do SPDA, como o Eletroduto marca as linhas desenhadas.
 
     Grava ``FuncaoSPDA`` (captação, descida, anel de aterramento ou equipotencialização),
     ``MaterialSPDA`` e ``SecaoSPDA`` (sem ``secao``, a mínima da NBR 5419-3 para a função e o material),
     guarda as linhas na pasta *SPDA* do ``pavimento`` (sem ele, o de inserção; só as que ainda não estão
     num pavimento),
-    pinta de cobre com o tipo de linha da função e cria o sólido 3D de cada uma.
+    pinta na cor do material com o tipo de linha da função e cria o sólido 3D de cada uma.
 
     Returns:
         (quantidade de linhas marcadas, avisos).
@@ -297,6 +302,8 @@ def marcar_condutores(doc, objetos, funcao=regras.CAPTACAO, material="Cobre", se
         _enumeracao(obj, "MaterialSPDA", "SPDA", "Material do condutor de captação e de descida",
                     list(regras.MATERIAIS), material)
         _enumeracao(obj, "SecaoSPDA", "SPDA", "Seção do condutor [mm²]", regras.SECOES_CONDUTOR, str(int(secao)))
+        _enumeracao(obj, "FixacaoSPDA", "SPDA", "Fixação do condutor (captação e descida), para o quantitativo",
+                    termotecnica.FIXACOES, fixacao)
         if getattr(obj, "MakeFace", False):
             obj.MakeFace = False  # o condutor é a linha: o anel ou a captação fechados não viram face
         if pavimentos.pavimento_do_objeto(doc, obj) is None:
@@ -318,7 +325,7 @@ def _raio(obj):
 
 
 def gerar_3d_condutor(doc, obj):
-    """Recria o cabo 3D da linha marcada (o anel desce ``PROFUNDIDADE_ANEL_MM``), na subpasta 3D da pasta dela."""
+    """Recria o cabo (ou a barra chata de alumínio) 3D da linha marcada (o anel desce ``PROFUNDIDADE_ANEL_MM``), na subpasta 3D da pasta dela."""
     for antigo in [o for o in doc.Objects if getattr(o, MARCA_3D, None) == obj.Name]:
         doc.removeObject(antigo.Name)
     try:
@@ -327,10 +334,20 @@ def gerar_3d_condutor(doc, obj):
         return None
     descer = regras.cota_do_condutor(str(obj.FuncaoSPDA), 0.0)
     raio, solidos = _raio(obj), []
+    chata = regras.eh_barra(str(obj.FuncaoSPDA), str(obj.MaterialSPDA))
+    largura, espessura = termotecnica.medidas_da_barra(float(str(obj.SecaoSPDA)))
     for aresta in arestas:
         a, b = aresta.Vertexes[0].Point, aresta.Vertexes[-1].Point
         direcao = b - a
         if direcao.Length < 1e-6:
+            continue
+        if chata:
+            eixo = direcao / direcao.Length
+            normal = App.Vector(0, 0, 1) if abs(eixo.z) < 0.99 else App.Vector(1, 0, 0)
+            normal = normal - eixo * eixo.dot(normal)
+            normal.normalize()
+            solidos.append(_solido({"forma": "barra", "origem": tuple(a), "eixo": tuple(eixo), "normal": tuple(normal),
+                                    "comprimento": direcao.Length, "largura": largura, "espessura": espessura}))
             continue
         solidos.append(Part.makeCylinder(raio, direcao.Length, a + App.Vector(0, 0, descer), direcao))
     if not solidos:
@@ -342,7 +359,7 @@ def gerar_3d_condutor(doc, obj):
     setattr(cabo, MARCA_3D, obj.Name)
     vista = getattr(cabo, "ViewObject", None)
     if vista is not None and hasattr(vista, "ShapeColor"):
-        vista.ShapeColor = regras.COR_CONDUTOR
+        vista.ShapeColor = regras.cor_do_condutor(str(obj.FuncaoSPDA), str(obj.MaterialSPDA))
     pavimentos.guardar_3d(doc, obj, cabo)
     return cabo
 
@@ -362,10 +379,29 @@ def _cota_do_terreno(doc):
     return min((float(pavimentos.elevacao(p)) for p in lista), default=0.0)
 
 
+def material_das_descidas(doc):
+    """Material das descidas desenhadas como símbolo: o da primeira captação (ou descida) marcada, senão cobre."""
+    return next((str(o.MaterialSPDA) for o in listar_condutores(doc)
+                 if str(o.FuncaoSPDA) in (regras.CAPTACAO, regras.DESCIDA)), "Cobre")
+
+
+def _extras(obj):
+    """Trechos retos, curvas, pontas ligadas a outro condutor e fixação da linha (``core.spda``)."""
+    fechado = bool(getattr(obj, "Closed", False))
+    trechos, curvas = regras.trechos_e_curvas([(v.x, v.y, v.z) for v in obj.Points], fechado)
+    pontas = 2 if str(obj.FuncaoSPDA) == regras.CAPTACAO and not fechado else 0
+    return {"trechos": trechos, "curvas": curvas, "pontas": pontas,
+            "fixacao": str(getattr(obj, "FixacaoSPDA", termotecnica.PARAFUSO))}
+
+
+SIMBOLOS_COM_PECAS = ("captor_franklin", "terminal_aereo", "conector_medicao", "protecao_descida", "suporte_cabo")
+
+
 def materiais_desenhados(doc):
-    """[(pavimento, itens)] dos condutores marcados e das descidas desenhadas como símbolo (o cabo da
-    cobertura ao anel); os símbolos (captores, conectores...) são contados com os pontos da planta."""
-    condutores, descidas, suportes = {}, {}, set()
+    """[(pavimento, itens)] dos condutores marcados, das descidas desenhadas como símbolo (o condutor da
+    cobertura ao anel) e das peças que acompanham os símbolos (mastro, estais, parafusos, buchas...); os próprios
+    símbolos (captores, conectores...) são contados com os pontos da planta."""
+    condutores, descidas, simbolos = {}, {}, {}
     for obj in listar_condutores(doc):
         try:
             comprimento = float(obj.Shape.Length) / 1000.0
@@ -373,24 +409,46 @@ def materiais_desenhados(doc):
             continue
         pav = pavimentos.pavimento_do_objeto(doc, obj)
         condutores.setdefault(pav.Label if pav is not None else "", []).append(
-            (str(obj.FuncaoSPDA), str(obj.MaterialSPDA), float(str(obj.SecaoSPDA)), comprimento))
+            (str(obj.FuncaoSPDA), str(obj.MaterialSPDA), float(str(obj.SecaoSPDA)), comprimento, _extras(obj)))
     terreno = _cota_do_terreno(doc)
     for obj in doc.Objects:
-        if _tipo(obj) == "Ponto" and getattr(obj, "Simbolo", "") == "suporte_cabo":
-            pav = pavimentos.pavimento_do_objeto(doc, obj)
-            suportes.add(pav.Label if pav is not None else "")
-        if _tipo(obj) == "Ponto" and getattr(obj, "Simbolo", "") == "descida_spda":
-            pav = pavimentos.pavimento_do_objeto(doc, obj)
+        simbolo = getattr(obj, "Simbolo", "") if _tipo(obj) == "Ponto" else ""
+        if simbolo not in SIMBOLOS_COM_PECAS + ("descida_spda",):
+            continue
+        pav = pavimentos.pavimento_do_objeto(doc, obj)
+        nome = pav.Label if pav is not None else ""
+        if simbolo == "descida_spda":
             cota = float(pavimentos.elevacao(pav)) if pav is not None else float(obj.Placement.Base.z)
-            descidas.setdefault(pav.Label if pav is not None else "", []).append(
-                regras.comprimento_da_descida(cota, terreno))
-    resultado = []
-    for nome in sorted(set(condutores) | set(descidas)):
-        itens = regras.materiais_desenhados(condutores.get(nome, []), {}, descidas.get(nome, []),
-                                            suportes_desenhados=nome in suportes)
+            descidas.setdefault(nome, []).append(regras.comprimento_da_descida(cota, terreno))
+        else:
+            contagem = simbolos.setdefault(nome, {})
+            contagem[simbolo] = contagem.get(simbolo, 0) + 1
+    material, resultado = material_das_descidas(doc), []
+    for nome in sorted(set(condutores) | set(descidas) | set(simbolos)):
+        usados = simbolos.get(nome, {})
+        itens = regras.materiais_desenhados(condutores.get(nome, []), usados, descidas.get(nome, []),
+                                            suportes_desenhados="suporte_cabo" in usados, material_descida=material,
+                                            so_acessorios=True)
         if itens:
             resultado.append((nome, itens))
     return resultado
+
+
+def dados_do_detalhe(doc):
+    """Material, seção [mm²], fixação e altura do conector do SPDA do projeto (o gerado ou os condutores marcados),
+    para os detalhes típicos; None sem captação nem descida."""
+    for obj in listar(doc):
+        try:
+            r = obj.Proxy.resultado(obj)
+        except ValueError:
+            continue
+        return {"material": r["dados"]["material"], "secao": r["secoes"]["captacao"], "fixacao": r["dados"]["fixacao"],
+                "transicao": r["transicao"]}
+    for obj in listar_condutores(doc):
+        if str(obj.FuncaoSPDA) in (regras.CAPTACAO, regras.DESCIDA):
+            return {"material": str(obj.MaterialSPDA), "secao": float(str(obj.SecaoSPDA)),
+                    "fixacao": str(getattr(obj, "FixacaoSPDA", termotecnica.PARAFUSO))}
+    return None
 
 
 def explodir(doc, obj):
@@ -419,7 +477,8 @@ def explodir(doc, obj):
         fio = Draft.make_wire([App.Vector(x, y, cotas[onde]) for x, y in pontos], closed=fechado)
         fio.Label = f"SPDA {funcao.lower()}"
         doc.recompute()
-        marcar_condutores(doc, [fio], funcao, soltos["material"], secao, pavimento=pavs[onde])
+        marcar_condutores(doc, [fio], funcao, soltos["material"], secao, pavimento=pavs[onde],
+                          fixacao=r["dados"]["fixacao"])
         linhas += 1
     doc.recompute()
     return {"simbolos": simbolos, "condutores": linhas}

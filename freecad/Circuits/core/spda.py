@@ -11,11 +11,16 @@ classe do SPDA (I a IV), ``dimensionar`` monta tudo o que o projeto precisa:
   profundidade, com uma haste e uma caixa de inspeção em cada descida, e a verificação do raio
   equivalente do anel contra o comprimento mínimo l1 (``comprimento_minimo_eletrodo``);
 - **frequência de descargas** Nd = Ng · Ad · Cd · 10⁻⁶ (área de exposição equivalente Ad);
+- **alumínio em barra chata**: o SPDA de alumínio usa barra chata na captação e na descida até a
+  ``ALTURA_TRANSICAO_MM``, onde um conector bimetálico passa para o cabo de cobre que desce ao anel (o
+  alumínio não pode ser enterrado); conexões, fixação e códigos vêm de ``core.termotecnica``;
 - os sólidos do 3D (``pecas_3d``), o desenho em planta (``desenho_2d``) e os materiais (``materiais``).
 
 Comprimentos em mm nas posições; m nos textos, nas áreas (m²) e nos materiais.
 """
 import math
+
+from freecad.Circuits.core import termotecnica
 
 CLASSES = ("I", "II", "III", "IV")
 RAIO_ESFERA = {"I": 20.0, "II": 30.0, "III": 45.0, "IV": 60.0}  # m (Tabela 2)
@@ -23,6 +28,10 @@ MALHA = {"I": 5.0, "II": 10.0, "III": 15.0, "IV": 20.0}  # lado da malha de capt
 ESPACAMENTO_DESCIDAS = {"I": 10.0, "II": 10.0, "III": 15.0, "IV": 20.0}  # m (Tabela 4)
 MALHA_CAPTACAO, CAPTORES = "Malha de captação", "Captores (esfera rolante)"
 METODOS = (MALHA_CAPTACAO, CAPTORES)
+CAPTACAO, DESCIDA, ANEL, EQUIPOTENCIALIZACAO = "Captação", "Descida", "Anel de aterramento", "Equipotencialização"
+FUNCOES_CONDUTOR = (CAPTACAO, DESCIDA, ANEL, EQUIPOTENCIALIZACAO)
+_CHAVE_DA_FUNCAO = {CAPTACAO: "captacao", DESCIDA: "descida", ANEL: "aterramento"}
+SECOES_CONDUTOR = ["16", "25", "35", "50", "70", "80", "95", "120"]  # mm²
 # Seções mínimas [mm²]: captação e descidas (Tabela 6) e aterramento (Tabela 7), cabo encordoado
 MATERIAIS = {
     "Cobre": {"captacao": 35, "descida": 35, "aterramento": 50, "aterramento_material": "Cobre nu"},
@@ -44,7 +53,9 @@ ESPACAMENTO_MINICAPTORES_MM = 5000.0  # terminais aéreos ao longo da borda (reg
 ALTURA_MINICAPTOR_MM = 300.0
 ALTURA_CAPTOR_MM = 3000.0  # mastro do captor acima da cobertura
 ANGULO_CANTO = 30.0  # graus: vértices com desvio maior são cantos (recebem descida e terminal aéreo)
-FIXADOR_A_CADA_MM = 1000.0
+FIXADOR_A_CADA_MM = 1000.0  # na horizontal
+FIXADOR_VERTICAL_MM = 1500.0  # na vertical ou inclinado (5.5.2)
+ALTURA_TRANSICAO_MM = 2500.0  # conector de medição: o eletroduto de 3 m vai dele até 0,5 m no solo
 PROTECAO_DESCIDA_MM = 2500.0  # proteção mecânica da descida até esta altura do terreno
 PERDA_CABO = 0.10
 CAIXA_INSPECAO_MM = 300.0
@@ -53,6 +64,7 @@ PADROES = {
     "minicaptores": True, "espacamento_minicaptores": ESPACAMENTO_MINICAPTORES_MM, "hastes": True,
     "comprimento_haste": COMPRIMENTO_HASTE_MM, "afastamento_anel": AFASTAMENTO_ANEL_MM,
     "profundidade_anel": PROFUNDIDADE_ANEL_MM, "resistividade": 500.0, "ng": 5.0, "local": LOCAL_PADRAO,
+    "fixacao": termotecnica.PARAFUSO, "barra": termotecnica.NOMES_DAS_BARRAS[0],
 }
 GRUPO = "SPDA"
 # propriedade do objeto ``SPDA`` -> chave de ``PADROES``
@@ -60,10 +72,14 @@ PROPRIEDADES = {"Classe": "classe", "Metodo": "metodo", "MaterialCondutor": "mat
                 "Minicaptores": "minicaptores", "EspacamentoMinicaptores": "espacamento_minicaptores",
                 "Hastes": "hastes", "ComprimentoHaste": "comprimento_haste", "AfastamentoAnel": "afastamento_anel",
                 "ProfundidadeAnel": "profundidade_anel", "Resistividade": "resistividade", "Ng": "ng",
-                "Localizacao": "local"}
+                "Localizacao": "local", "FixacaoCondutor": "fixacao", "BarraChata": "barra"}
 CORES = {"captacao": (0.75, 0.45, 0.2), "descida": (0.75, 0.45, 0.2), "anel": (0.55, 0.35, 0.15),
          "captor": (0.6, 0.6, 0.65), "minicaptor": (0.6, 0.6, 0.65), "haste": (0.45, 0.3, 0.15),
-         "caixa": (0.45, 0.45, 0.45)}
+         "caixa": (0.45, 0.45, 0.45), "captacao_aluminio": (0.78, 0.8, 0.83), "descida_aluminio": (0.78, 0.8, 0.83),
+         "conexao": (0.62, 0.64, 0.68), "inspecao": (0.35, 0.36, 0.38), "protecao": (0.2, 0.2, 0.2)}
+CONEXAO_MM = 60.0  # lado do grampo de conexão no 3D
+CAIXA_SUSPENSA_MM = (150.0, 100.0, 200.0)  # caixa de inspeção do conector de medição
+RAIO_ELETRODUTO_MM = 16.0
 RAIO_VISIVEL_MM = 4.0  # o cabo no 3D tem pelo menos este raio, para aparecer
 
 
@@ -264,8 +280,60 @@ def comprimento_minimo_eletrodo(classe, resistividade):
     return 5.0
 
 
-def secoes(material):
-    return MATERIAIS.get(material, MATERIAIS["Cobre"])
+def secoes(material, barra=None):
+    """Seções do material; no alumínio, a da ``barra`` chata (``termotecnica.NOMES_DAS_BARRAS``)."""
+    s = dict(MATERIAIS.get(material, MATERIAIS["Cobre"]))
+    if barra and termotecnica.eh_aluminio(material):
+        s["captacao"] = s["descida"] = termotecnica.secao_da_barra(barra)
+    return s
+
+
+def altura_da_transicao(altura_mm):
+    """Altura do conector de medição (e da passagem do alumínio para o cobre) acima do terreno [mm]."""
+    return min(ALTURA_TRANSICAO_MM, float(altura_mm) / 2.0)
+
+
+def trechos_e_curvas(pontos, fechado=False):
+    """([trechos retos ou de desvio suave, m], curvas de 90°) de uma linha [(x, y) ou (x, y, z)].
+
+    O trecho vai de um canto a outro (desvio acima de ``ANGULO_CANTO``); só o canto de 80° a 100° leva a curva
+    pronta, os outros são dobrados na obra.
+    """
+    pontos = [tuple(float(c) for c in p) for p in pontos]
+    if fechado and len(pontos) > 1 and math.dist(pontos[0], pontos[-1]) > 1e-6:
+        pontos = pontos + pontos[:1]
+    vetores = [tuple(b - a for a, b in zip(p, q)) for p, q in zip(pontos, pontos[1:]) if math.dist(p, q) > 1e-6]
+    trechos, curvas = [], 0
+
+    def desvio(u, v):
+        cosseno = sum(a * b for a, b in zip(u, v)) / (math.hypot(*u) * math.hypot(*v))
+        return math.degrees(math.acos(max(-1.0, min(1.0, cosseno))))
+
+    for i, v in enumerate(vetores):
+        angulo = desvio(vetores[i - 1], v) if i else None
+        if angulo is None or angulo > ANGULO_CANTO:
+            trechos.append(0.0)
+        if angulo is not None and 80.0 <= angulo <= 100.0:
+            curvas += 1
+        trechos[-1] += math.hypot(*v) / 1000.0
+    if fechado and len(vetores) > 2:
+        angulo = desvio(vetores[-1], vetores[0])
+        if angulo <= ANGULO_CANTO and len(trechos) > 1:
+            trechos[0] += trechos.pop()
+        elif 80.0 <= angulo <= 100.0:
+            curvas += 1
+    return trechos, curvas
+
+
+def normal_da_borda(ponto, poligono):
+    """Normal (x, y, 0) para fora da fachada (lado do contorno anti-horário) mais perto do ponto."""
+    melhor, normal = None, (0.0, -1.0, 0.0)
+    for a, b in zip(poligono, poligono[1:] + poligono[:1]):
+        distancia = math.dist(ponto, mais_perto_na_borda(ponto, [a, b]))
+        if melhor is None or distancia < melhor - 1e-6:
+            comprimento = math.dist(a, b)
+            melhor, normal = distancia, ((b[1] - a[1]) / comprimento, -(b[0] - a[0]) / comprimento, 0.0)
+    return normal
 
 
 # --- dimensionamento ----------------------------------------------------------------------------------
@@ -342,7 +410,15 @@ def dimensionar(poligono, cota_cobertura, cota_base, dados=None, bep=None):
                       "proteja também as fachadas contra descargas laterais (5.2.3).")
 
     captacao_m = sum(math.dist((x1, y1), (x2, y2)) for x1, y1, x2, y2 in captacao) / 1000.0
-    descida_m = len(descidas) * (altura_mm + float(d["profundidade_anel"])) / 1000.0
+    transicao = altura_da_transicao(altura_mm)
+    descida_mm, cobre_mm = altura_mm + float(d["profundidade_anel"]), 0.0
+    if eh_barra(DESCIDA, d["material"]):  # o alumínio para no conector; dali ao anel, cabo de cobre
+        descida_mm, cobre_mm = altura_mm - transicao, transicao + float(d["profundidade_anel"])
+    descida_m, descida_cobre_m = len(descidas) * descida_mm / 1000.0, len(descidas) * cobre_mm / 1000.0
+    n = len(contorno)
+    tes = [p for x1, y1, x2, y2 in captacao[n:] for p in ((x1, y1), (x2, y2))
+           if math.dist(p, mais_perto_na_borda(p, contorno)) <= 1.0]
+    conexoes = pontos_de_cruzamento(captacao) + tes
     anel_m = perimetro(anel) / 1000.0 + len(descidas) * float(d["afastamento_anel"]) / 1000.0
     bep_m = sum(math.dist((x1, y1), (x2, y2)) for x1, y1, x2, y2 in ligacao_bep) / 1000.0
     return {
@@ -353,13 +429,15 @@ def dimensionar(poligono, cota_cobertura, cota_base, dados=None, bep=None):
         "raio_captor": raio, "minicaptores": mini, "anel": anel, "hastes": hastes, "ligacao_bep": ligacao_bep,
         "area_anel": area_anel, "re": re, "l1": l1, "comprimento_haste_minimo": haste_minima,
         "captacao_m": captacao_m, "descida_m": descida_m, "anel_m": anel_m, "bep_m": bep_m,
-        "secoes": secoes(d["material"]), "avisos": avisos,
+        "secoes": secoes(d["material"], d["barra"]), "transicao": transicao, "descida_cobre_m": descida_cobre_m,
+        "conexoes": conexoes, "avisos": avisos,
     }
 
 
 def resumo(r):
     """Linhas do resultado, para a prévia da janela e a propriedade ``Resumo``."""
     d, s = r["dados"], r["secoes"]
+    condutor = "barra chata" if eh_barra(CAPTACAO, d["material"]) else "cabo"
     linhas = [
         f"Classe {d['classe']}: esfera rolante de {RAIO_ESFERA[d['classe']]:g} m, malha de "
         f"{MALHA[d['classe']]:g} × {MALHA[d['classe']]:g} m, descidas a cada {ESPACAMENTO_DESCIDAS[d['classe']]:g} m",
@@ -369,13 +447,18 @@ def resumo(r):
     ]
     if d["metodo"] == CAPTORES:
         linhas.append(f"Captação: {len(r['captores'])} captor(es) de {_br(d['altura_captor'] / 1000.0)} m, raio "
-                      f"protegido {_br(r['raio_captor'] / 1000.0)} m, {_br(r['captacao_m'], 1)} m de cabo")
+                      f"protegido {_br(r['raio_captor'] / 1000.0)} m, {_br(r['captacao_m'], 1)} m de {condutor}")
     else:
-        linhas.append(f"Captação em malha: {_br(r['captacao_m'], 1)} m de cabo, {r['cruzamentos']} cruzamento(s)")
+        linhas.append(f"Captação em malha: {_br(r['captacao_m'], 1)} m de {condutor}, {r['cruzamentos']} cruzamento(s)")
     if r["minicaptores"]:
         linhas.append(f"Terminais aéreos: {len(r['minicaptores'])}")
     linhas += [
-        f"Descidas: {len(r['descidas'])} ({_br(r['descida_m'], 1)} m) em {d['material'].lower()} {s['descida']} mm²",
+        f"Descidas: {len(r['descidas'])} ({_br(r['descida_m'], 1)} m) em "
+        f"{descricao_do_condutor(DESCIDA, d['material'], s['descida'])}" + (
+            f" e {_br(r['descida_cobre_m'], 1)} m de cabo de cobre do conector (a {_br(r['transicao'] / 1000.0)} m do "
+            "piso) ao anel" if r["descida_cobre_m"] else ""),
+        f"Fixação: {d['fixacao']}, a cada {FIXADOR_A_CADA_MM / 1000.0:g} m na cobertura e "
+        f"{_br(FIXADOR_VERTICAL_MM / 1000.0, 1)} m na fachada",
         f"Anel de aterramento: {_br(r['anel_m'], 1)} m em {s['aterramento_material'].lower()} {s['aterramento']} mm², "
         f"re = {_br(r['re'])} m ≥ l1 = {_br(r['l1'])} m" if r["re"] >= r["l1"] else
         f"Anel de aterramento: {_br(r['anel_m'], 1)} m, re = {_br(r['re'])} m < l1 = {_br(r['l1'])} m",
@@ -396,6 +479,16 @@ def _cabo(x1, y1, z1, x2, y2, z2, raio, cor):
             "cor_tipo": cor}
 
 
+def _barra(x1, y1, z1, x2, y2, z2, secao, normal, cor):
+    """Barra chata: ``largura`` × ``espessura``, apoiada na reta e com a espessura para o lado da ``normal``."""
+    peca = _cabo(x1, y1, z1, x2, y2, z2, 0.0, cor)
+    if peca is None:
+        return None
+    largura, espessura = termotecnica.medidas_da_barra(secao)
+    del peca["raio"]
+    return dict(peca, forma="barra", largura=largura, espessura=espessura, normal=normal)
+
+
 def raio_do_cabo(secao_mm2):
     return max(math.sqrt(float(secao_mm2) / math.pi), RAIO_VISIVEL_MM)
 
@@ -406,13 +499,31 @@ def pecas_3d(r):
     zc, zb = r["cota_cobertura"], r["cota_base"]
     zt = zb - float(d["profundidade_anel"])
     rc, rd, ra = raio_do_cabo(s["captacao"]), raio_do_cabo(s["descida"]), raio_do_cabo(s["aterramento"])
-    pecas = [_cabo(x1, y1, zc, x2, y2, zc, rc, "captacao") for x1, y1, x2, y2 in r["captacao"]]
+    chata = eh_barra(CAPTACAO, d["material"])
+    zm = zb + r["transicao"]
+    if chata:
+        pecas = [_barra(x1, y1, zc, x2, y2, zc, s["captacao"], (0.0, 0.0, 1.0), "captacao_aluminio")
+                 for x1, y1, x2, y2 in r["captacao"]]
+    else:
+        pecas = [_cabo(x1, y1, zc, x2, y2, zc, rc, "captacao") for x1, y1, x2, y2 in r["captacao"]]
+    lado = CONEXAO_MM
+    pecas += [{"forma": "caixa", "origem": (x - lado / 2, y - lado / 2, zc - 4.0), "dims": (lado, lado, 14.0),
+               "cor_tipo": "conexao"} for x, y in r["conexoes"]]
     for x, y in r["captores"]:
         pecas.append(_cabo(x, y, zc, x, y, zc + float(d["altura_captor"]), 20.0, "captor"))
     for x, y in r["minicaptores"]:
         pecas.append(_cabo(x, y, zc, x, y, zc + ALTURA_MINICAPTOR_MM, 6.0, "minicaptor"))
     for (x, y), h in zip(r["descidas"], r["hastes"] or [None] * len(r["descidas"])):
-        pecas.append(_cabo(x, y, zc, x, y, zt, rd, "descida"))
+        if chata:
+            normal = normal_da_borda((x, y), r["contorno"])
+            pecas.append(_barra(x, y, zc, x, y, zm, s["descida"], normal, "descida_aluminio"))
+            pecas.append(_cabo(x, y, zm, x, y, zt, ra, "descida"))
+        else:
+            pecas.append(_cabo(x, y, zc, x, y, zt, rd, "descida"))
+        lx, ly, lz = CAIXA_SUSPENSA_MM
+        pecas.append({"forma": "caixa", "origem": (x - lx / 2, y - ly / 2, zm - lz / 2), "dims": (lx, ly, lz),
+                      "cor_tipo": "inspecao"})
+        pecas.append(_cabo(x, y, zm - lz / 2, x, y, zb - 10.0, RAIO_ELETRODUTO_MM, "protecao"))
         alvo = h or mais_perto_na_borda((x, y), r["anel"])
         pecas.append(_cabo(x, y, zt, alvo[0], alvo[1], zt, ra, "anel"))
         lado = CAIXA_INSPECAO_MM
@@ -445,6 +556,10 @@ def desenho_2d(r, altura_texto=150.0):
         lado = CAIXA_INSPECAO_MM / 2
         terreno["linhas"] += [(x - lado, y - lado, x + lado, y - lado), (x + lado, y - lado, x + lado, y + lado),
                               (x + lado, y + lado, x - lado, y + lado), (x - lado, y + lado, x - lado, y - lado)]
+    lado = CONEXAO_MM
+    for x, y in r["conexoes"]:
+        cobertura["linhas"] += [(x - lado, y - lado, x + lado, y - lado), (x + lado, y - lado, x + lado, y + lado),
+                                (x + lado, y + lado, x - lado, y + lado), (x - lado, y + lado, x - lado, y - lado)]
     for x, y in r["minicaptores"]:
         cobertura["circulos"].append((x, y, 50.0))
     for x, y in r["captores"]:
@@ -458,7 +573,8 @@ def desenho_2d(r, altura_texto=150.0):
         terreno["linhas"] += [(x - 110, y - 110, x + 110, y + 110), (x - 110, y + 110, x + 110, y - 110)]
     d, s = r["dados"], r["secoes"]
     xs, ys = [p[0] for p in r["contorno"]], [p[1] for p in r["contorno"]]
-    nota = (f"SPDA classe {d['classe']} - {d['metodo'].lower()} - {d['material'].lower()} {s['captacao']} mm²; "
+    nota = (f"SPDA classe {d['classe']} - {d['metodo'].lower()} - "
+            f"{descricao_do_condutor(CAPTACAO, d['material'], s['captacao'])}; "
             f"{len(r['descidas'])} descidas")
     cobertura["textos"].append((min(xs), max(ys) + 3 * altura_texto, nota, altura_texto * 1.2, 0.0))
     terreno["textos"].append((min(xs), max(ys) + float(d["afastamento_anel"]) + 3 * altura_texto,
@@ -472,61 +588,91 @@ def _item(item, especificacao, quantidade, unidade="un"):
     return {"item": item, "especificacao": especificacao, "quantidade": quantidade, "unidade": unidade, "grupo": GRUPO}
 
 
+def _cabo_em_metros(item, material, secao, metros):
+    """Linha do cabo em metros, com as perdas e o código, se a família tem a seção."""
+    codigo = termotecnica.codigo_do_cabo(material, secao)
+    return _item(f"{item} ({material.lower()})", f"{_br(float(secao), 0)} mm², " + (
+        f"{termotecnica.tel(codigo)}, " if codigo else "") + f"inclui {PERDA_CABO:.0%} de perdas",
+        round(metros * (1 + PERDA_CABO), 1), "m")
+
+
+def _fixacoes(metros, funcao):
+    passo = FIXADOR_VERTICAL_MM if funcao == DESCIDA else FIXADOR_A_CADA_MM
+    return math.ceil(metros * 1000.0 / passo - 1e-9)
+
+
+def _pasta(pecas):
+    """Pasta antióxido para as conexões entre alumínio e alumínio ou cobre."""
+    conexoes = sum(n for codigo, n in pecas if codigo in ("722", "723")) + sum(
+        n for codigo, n in pecas if codigo == "5321") / 2.0
+    return [("5906", math.ceil(conexoes / termotecnica.CONEXOES_POR_PASTA))] if conexoes else []
+
+
+def _itens_tel(pecas):
+    nota = f"inclui {PERDA_CABO:.0%} de perdas"
+    return termotecnica.itens(pecas, GRUPO, {c: nota for c in ("770", "771", "776")})
+
+
 def materiais(r):
-    """Materiais do SPDA no formato de ``core.quadro.componentes`` (grupo "SPDA")."""
+    """Materiais do SPDA no formato de ``core.quadro.componentes`` (grupo "SPDA"), com os códigos da
+    Termotécnica: condutores, curvas, emendas, conexões, fixação, captores, medição, proteção e aterramento."""
     d, s = r["dados"], r["secoes"]
-    material = d["material"]
-    n = len(r["descidas"])
-    perda = f"inclui {PERDA_CABO:.0%} de perdas"
-    itens = [
-        _item(f"Cabo de captação ({material.lower()})", f"{s['captacao']} mm², {perda}",
-              round(r["captacao_m"] * (1 + PERDA_CABO), 1), "m"),
-        _item(f"Cabo de descida ({material.lower()})", f"{s['descida']} mm², {perda}",
-              round(r["descida_m"] * (1 + PERDA_CABO), 1), "m"),
-        _item(f"Cabo do anel de aterramento ({s['aterramento_material'].lower()})", f"{s['aterramento']} mm², {perda}",
-              round((r["anel_m"] + r["bep_m"]) * (1 + PERDA_CABO), 1), "m"),
-        _item("Captor tipo Franklin com mastro", f"mastro de {_br(float(d['altura_captor']) / 1000.0)} m",
-              len(r["captores"])),
-        _item("Terminal aéreo (minicaptor)", f"{ALTURA_MINICAPTOR_MM:g} mm", len(r["minicaptores"])),
-        _item("Suporte (fixador) do cabo de captação", f"a cada {FIXADOR_A_CADA_MM / 1000.0:g} m",
-              math.ceil(r["captacao_m"] * 1000.0 / FIXADOR_A_CADA_MM - 1e-9)),
-        _item("Conector de cruzamento da malha", f"{s['captacao']} mm²", r["cruzamentos"]),
-        _item("Fixador do cabo de descida", f"a cada {FIXADOR_A_CADA_MM / 1000.0:g} m",
-              math.ceil(r["descida_m"] * 1000.0 / FIXADOR_A_CADA_MM - 1e-9)),
-        _item("Conector de medição (desconectável) da descida", f"{s['descida']} mm²", n),
-        _item("Eletroduto de proteção da descida", f"PVC rígido, até {_br(PROTECAO_DESCIDA_MM / 1000.0, 1)} m do piso",
-              n),
-        _item("Caixa de inspeção do aterramento", f"{CAIXA_INSPECAO_MM:g} × {CAIXA_INSPECAO_MM:g} mm, com tampa", n),
-        _item("Haste de aterramento", f"aço cobreado, {_br(float(d['comprimento_haste']) / 1000.0, 1)} m",
-              len(r["hastes"])),
-        _item("Conexão do aterramento (solda exotérmica ou conector)", "descida, haste e anel",
-              n + len(r["hastes"]) + len(r["ligacao_bep"])),
-    ]
+    material, modo, n = d["material"], d["fixacao"], len(r["descidas"])
+    itens, pecas = [], []
+    if eh_barra(CAPTACAO, material):
+        trechos, curvas = trechos_e_curvas(r["contorno"], True)
+        trechos += [math.dist((x1, y1), (x2, y2)) / 1000.0 for x1, y1, x2, y2 in r["captacao"][len(r["contorno"]):]]
+        trechos += [r["descida_m"] / n] * n
+        pecas += termotecnica.kit_da_barra(s["captacao"], modo, trechos, PERDA_CABO, curvas, n)
+        itens.append(_cabo_em_metros("Cabo da transição ao anel", s["aterramento_material"], s["aterramento"],
+                                     r["descida_cobre_m"]))
+    else:
+        itens += [_cabo_em_metros("Cabo de captação", material, s["captacao"], r["captacao_m"]),
+                  _cabo_em_metros("Cabo de descida", material, s["descida"], r["descida_m"])]
+    itens.append(_cabo_em_metros("Cabo do anel de aterramento", s["aterramento_material"], s["aterramento"],
+                                 r["anel_m"] + r["bep_m"]))
+    # cruzamentos, tês e a derivação de cada descida
+    pecas.append((termotecnica.codigo_da_conexao(material), len(r["conexoes"]) + n))
+    # abaixo da medição, o cabo desce dentro do eletroduto, preso pelas abraçadeiras dele
+    fachada_m = n * (r["altura"] - r["transicao"] / 1000.0)
+    pecas += termotecnica.fixacao(_fixacoes(r["captacao_m"], CAPTACAO), CAPTACAO, material, modo, s["captacao"])
+    pecas += termotecnica.fixacao(_fixacoes(fachada_m, DESCIDA), DESCIDA, material, modo, s["descida"])
+    if r["captores"]:
+        pecas += termotecnica.kit_do_captor(d["altura_captor"], len(r["captores"]), material)
+    pecas += termotecnica.kit_do_terminal(len(r["minicaptores"]), material, s["captacao"], modo)
+    pecas += [(termotecnica.codigo_da_medicao(material), n), ("541", n)] + termotecnica.kit_da_protecao(n)
+    pecas += [("552", n), ("551", n)]
+    haste = termotecnica.codigo_da_haste(d["comprimento_haste"])
+    if haste:
+        pecas.append((haste, len(r["hastes"])))
+    itens += _itens_tel(pecas + _pasta(pecas))
+    if not haste:
+        itens.append(_item("Haste de aterramento", f"aço cobreado, {_br(float(d['comprimento_haste']) / 1000.0, 1)} m",
+                           len(r["hastes"])))
+    itens.append(_item("Conexão do aterramento (solda exotérmica ou conector)", "descida, haste e anel",
+                       n + len(r["hastes"]) + len(r["ligacao_bep"])))
     return [i for i in itens if i["quantidade"]]
 
 
 # --- componentes desenhados à mão: condutores marcados e símbolos da planta ----------------------------
 
-CAPTACAO, DESCIDA, ANEL, EQUIPOTENCIALIZACAO = "Captação", "Descida", "Anel de aterramento", "Equipotencialização"
-FUNCOES_CONDUTOR = (CAPTACAO, DESCIDA, ANEL, EQUIPOTENCIALIZACAO)
-_CHAVE_DA_FUNCAO = {CAPTACAO: "captacao", DESCIDA: "descida", ANEL: "aterramento"}
-SECOES_CONDUTOR = ["16", "25", "35", "50", "70", "80", "95"]  # mm²
 SECAO_EQUIPOTENCIALIZACAO = 16  # cobre, ligação ao BEP (NBR 5419-3, Tabela 8)
 # Tipo de linha na planta, como nos eletrodutos: na cobertura cheia, na fachada traço e ponto, enterrado tracejada
 ESTILOS_CONDUTOR = {CAPTACAO: "Solid", DESCIDA: "Dashdot", ANEL: "Dashed", EQUIPOTENCIALIZACAO: "Dotted"}
 PADROES_LEGENDA_CONDUTOR = {CAPTACAO: None, DESCIDA: ((0.16, 0.06), (0.02, 0.06)), ANEL: ((0.1, 0.06),),
                             EQUIPOTENCIALIZACAO: ((0.02, 0.06),)}
 COR_CONDUTOR = (0.75, 0.45, 0.2)  # cobre
+COR_ALUMINIO_PLANTA = (0.42, 0.45, 0.5)
 LARGURA_CONDUTOR = 2.5
 # Abaixo da linha: o anel fica enterrado (``PROFUNDIDADE_ANEL_MM``); os outros, na cota da própria linha.
 ESPECIFICACAO_DO_SIMBOLO = {
-    "captor_franklin": f"mastro de {_br(ALTURA_CAPTOR_MM / 1000.0)} m",
-    "terminal_aereo": f"{ALTURA_MINICAPTOR_MM:g} mm",
-    "descida_spda": "cabo da cobertura ao anel",
-    "conector_cruzamento": "cruzamento ou emenda da malha",
-    "suporte_cabo": "fixador do cabo",
-    "protecao_descida": f"PVC rígido, até {_br(PROTECAO_DESCIDA_MM / 1000.0, 1)} m do piso",
-    "conector_medicao": "desconectável, na descida",
+    "captor_franklin": f"mastro de {_br(ALTURA_CAPTOR_MM / 1000.0)} m, captor Tel 010",
+    "terminal_aereo": f"{ALTURA_MINICAPTOR_MM:g} mm, Tel 942 (barra chata) ou Tel 5124 (cabo)",
+    "descida_spda": "condutor da cobertura ao anel",
+    "conector_cruzamento": "cruzamento ou emenda da malha, Tel 723 (barra chata) ou Tel 725 (cabo)",
+    "suporte_cabo": "presilha, isolador FIXATEL Tel 726 ou ADERIBASE Tel 757",
+    "protecao_descida": f"PVC rígido, até {_br(PROTECAO_DESCIDA_MM / 1000.0, 1)} m do piso, Tel 5501",
+    "conector_medicao": "desconectável, Tel 722 (barra chata de alumínio) ou Tel 560 (cabo de cobre)",
 }
 
 
@@ -546,11 +692,33 @@ def material_do_condutor(funcao, material="Cobre"):
     return material
 
 
+def eh_barra(funcao, material):
+    """O condutor de alumínio é em barra chata; o anel e a equipotencialização são sempre em cabo."""
+    return funcao in (CAPTACAO, DESCIDA) and termotecnica.eh_aluminio(material)
+
+
+def descricao_do_condutor(funcao, material, secao):
+    """'barra chata de alumínio 7/8" x 1/8" (70 mm²)' ou 'cobre 35 mm²'."""
+    if eh_barra(funcao, material):
+        return f"barra chata de alumínio {termotecnica.barra(secao)['nome']}"
+    return f"{material_do_condutor(funcao, material).lower()} {_br(float(secao), 0)} mm²"
+
+
+def cor_do_condutor(funcao, material, planta=False):
+    """Cor de cobre ou de alumínio (na ``planta``, um cinza mais escuro, que aparece no papel branco)."""
+    if eh_barra(funcao, material):
+        return COR_ALUMINIO_PLANTA if planta else CORES["captacao_aluminio"]
+    return COR_CONDUTOR
+
+
 def avisos_do_condutor(funcao, material, secao):
     """Aviso se a seção está abaixo da mínima da norma para a função e o material."""
     minima = secao_padrao(funcao, material)
     if float(secao) + 1e-9 < minima:
         return [f"{funcao} em {material.lower()} de {secao} mm²: abaixo dos {minima} mm² mínimos da NBR 5419-3"]
+    if eh_barra(funcao, material) and float(secao) not in [float(b) for b in termotecnica.BARRAS]:
+        return [f"Não há barra chata de alumínio de {secao} mm²: use " + " ou ".join(termotecnica.NOMES_DAS_BARRAS)
+                + "; o quantitativo e o 3D usam a que atende"]
     return []
 
 
@@ -564,53 +732,103 @@ def comprimento_da_descida(cota_cobertura, cota_terreno):
     return max(0.0, (cota_cobertura - cota_terreno + PROFUNDIDADE_ANEL_MM) / 1000.0)
 
 
-def materiais_desenhados(condutores, simbolos, descidas_m=(), suportes_desenhados=False):
+def materiais_desenhados(condutores, simbolos, descidas_m=(), suportes_desenhados=False, material_descida="Cobre",
+                         so_acessorios=False):
     """Materiais dos condutores marcados e dos símbolos de SPDA da planta (grupo ``GRUPO``).
 
     Args:
-        condutores: [(função, material, seção [mm²], comprimento [m])] das linhas marcadas.
+        condutores: [(função, material, seção [mm²], comprimento [m])] das linhas marcadas, com um quinto valor
+            opcional {'trechos': [m], 'curvas': curvas de 90°, 'pontas': pontas ligadas a outro condutor,
+            'fixacao': de ``termotecnica.FIXACOES``}.
         simbolos: {símbolo: quantidade} dos pontos de SPDA (``core.simbolos``, categoria SPDA).
-        descidas_m: comprimento [m] de cada descida desenhada como símbolo (``comprimento_da_descida``),
-            somado ao cabo de descida de cobre 35 mm² (o padrão).
-        suportes_desenhados: há símbolos de suporte do cabo no pavimento; eles substituem os suportes e
-            fixadores contados a cada ``FIXADOR_A_CADA_MM``.
+        descidas_m: comprimento [m] de cada descida desenhada como símbolo (``comprimento_da_descida``), na
+            seção mínima do ``material_descida``; no alumínio, barra chata até o conector e cobre dali ao anel.
+        suportes_desenhados: há símbolos de suporte do cabo no pavimento; eles substituem os contados por metro.
+        so_acessorios: dos símbolos, só as peças que os acompanham (o próprio símbolo já é contado com os pontos
+            da planta).
     """
-    perda = f"inclui {PERDA_CABO:.0%} de perdas"
-    metros, fixadores = {}, {}
-    for funcao, material, secao, comprimento in condutores:
-        nome = {CAPTACAO: "Cabo de captação", DESCIDA: "Cabo de descida", ANEL: "Cabo do anel de aterramento",
-                EQUIPOTENCIALIZACAO: "Cabo de equipotencialização"}.get(funcao, "Cabo do SPDA")
-        chave = (f"{nome} ({material_do_condutor(funcao, material).lower()})", f"{_br(float(secao), 0)} mm²")
+    metros, pecas, fixados = {}, [], {}
+    modo_padrao = next((c[4].get("fixacao") for c in condutores if len(c) > 4 and c[4].get("fixacao")),
+                       termotecnica.PARAFUSO)
+    nomes = {CAPTACAO: "Cabo de captação", DESCIDA: "Cabo de descida", ANEL: "Cabo do anel de aterramento",
+             EQUIPOTENCIALIZACAO: "Cabo de equipotencialização"}
+
+    def cabo(nome, material, secao, comprimento):
+        chave = (nome, material, float(secao))
         metros[chave] = metros.get(chave, 0.0) + float(comprimento)
+
+    def fixar(funcao, material, modo, secao, comprimento):
+        chave = (funcao, material, modo, float(secao))
+        fixados[chave] = fixados.get(chave, 0.0) + float(comprimento)
+
+    barras = {}
+    for funcao, material, secao, comprimento, *resto in condutores:
+        extra = resto[0] if resto else {}
+        modo = extra.get("fixacao") or termotecnica.PARAFUSO
+        if eh_barra(funcao, material):
+            b = barras.setdefault((float(secao), modo), [[], 0, 0])
+            b[0] += extra.get("trechos") or [float(comprimento)]
+            b[1] += extra.get("curvas", 0)
+        else:
+            cabo(nomes.get(funcao, "Cabo do SPDA"), material_do_condutor(funcao, material), secao, comprimento)
         if funcao in (CAPTACAO, DESCIDA):
-            fixador = "Suporte (fixador) do cabo de captação" if funcao == CAPTACAO else "Fixador do cabo de descida"
-            fixadores[fixador] = fixadores.get(fixador, 0.0) + float(comprimento)
+            fixar(funcao, material, modo, secao, comprimento)
+            pecas.append((termotecnica.codigo_da_conexao(material), extra.get("pontas", 0)))
+    secao = secao_padrao(DESCIDA, material_descida)
+    if condutores and termotecnica.eh_aluminio(material_descida):
+        secao = next((c[2] for c in condutores if eh_barra(c[0], c[1])), secao)
     for comprimento in descidas_m:
-        chave = ("Cabo de descida (cobre)", f"{secao_padrao(DESCIDA)} mm²")
-        metros[chave] = metros.get(chave, 0.0) + float(comprimento)
-        fixadores["Fixador do cabo de descida"] = fixadores.get("Fixador do cabo de descida", 0.0) + float(comprimento)
-    itens = [_item(nome, f"{secao}, {perda}", round(m * (1 + PERDA_CABO), 1), "m")
-             for (nome, secao), m in sorted(metros.items()) if m > 0]
-    itens += [_item(nome, f"a cada {FIXADOR_A_CADA_MM / 1000.0:g} m", math.ceil(m * 1000.0 / FIXADOR_A_CADA_MM - 1e-9))
-              for nome, m in sorted(fixadores.items()) if m > 0 and not suportes_desenhados]
-    nomes = {"captor_franklin": "Captor tipo Franklin com mastro", "terminal_aereo": "Terminal aéreo (minicaptor)",
-             "descida_spda": "Descida do SPDA (proteção mecânica até 2,5 m)",
-             "conector_medicao": "Conector de medição (desconectável) da descida"}
-    for simbolo, quantidade in simbolos.items():
-        if quantidade and simbolo in nomes:
-            especificacao = ESPECIFICACAO_DO_SIMBOLO.get(simbolo, "")
-            if simbolo == "descida_spda":
-                especificacao = f"eletroduto de PVC rígido até {_br(PROTECAO_DESCIDA_MM / 1000.0, 1)} m do piso"
-            itens.append(_item(nomes[simbolo], especificacao, quantidade))
+        eletroduto = min(ALTURA_TRANSICAO_MM + PROFUNDIDADE_ANEL_MM, comprimento * 500.0) / 1000.0
+        if eh_barra(DESCIDA, material_descida):
+            b = barras.setdefault((float(secao), modo_padrao), [[], 0, 0])
+            b[0].append(comprimento - eletroduto)
+            b[2] += 1
+            cabo("Cabo da transição ao anel", "Cobre nu", secao_padrao(ANEL), eletroduto)
+        else:
+            cabo("Cabo de descida", material_descida, secao, comprimento)
+        fixar(DESCIDA, material_descida, modo_padrao, secao, comprimento - eletroduto)
+        pecas.append((termotecnica.codigo_da_conexao(material_descida), 1))
+    for (secao_barra, modo), (trechos, planas, fachada) in barras.items():
+        pecas += termotecnica.kit_da_barra(secao_barra, modo, trechos, PERDA_CABO, planas, fachada)
+    if not suportes_desenhados:
+        for (funcao, material, modo, secao_fixada), m in fixados.items():
+            pecas += termotecnica.fixacao(_fixacoes(m, funcao), funcao, material, modo, secao_fixada)
+    pecas += _pecas_dos_simbolos(simbolos, material_descida, modo_padrao, so_acessorios)
+    itens = [_cabo_em_metros(nome, material, secao, m) for (nome, material, secao), m in sorted(metros.items()) if m > 0]
+    itens += _itens_tel(pecas + _pasta(pecas))
+    if simbolos.get("descida_spda") and not so_acessorios:
+        itens.append(_item("Descida do SPDA", ESPECIFICACAO_DO_SIMBOLO["descida_spda"], simbolos["descida_spda"]))
     return [i for i in itens if i["quantidade"]]
 
 
-def itens_de_legenda(funcoes, tamanho):
+def _pecas_dos_simbolos(simbolos, material, modo, so_acessorios):
+    """Peças de cada símbolo de SPDA da planta; com ``so_acessorios``, sem a peça que o símbolo representa."""
+    kits = {
+        "captor_franklin": (lambda n: termotecnica.kit_do_captor(ALTURA_CAPTOR_MM, n, material), ("010",)),
+        "terminal_aereo": (lambda n: termotecnica.kit_do_terminal(n, material, secao_padrao(CAPTACAO, material), modo),
+                           ("942", "922", "5124")),
+        "conector_medicao": (lambda n: [(termotecnica.codigo_da_medicao(material), n), ("541", n)],
+                             ("722", "560", "565")),
+        "protecao_descida": (termotecnica.kit_da_protecao, ("5501",)),
+        "suporte_cabo": (lambda n: termotecnica.fixacao(n, CAPTACAO, material, modo, so_ferragem=so_acessorios), ()),
+    }
+    pecas = []
+    for simbolo, (kit, proprias) in kits.items():
+        n = simbolos.get(simbolo, 0)
+        if n:
+            pecas += [p for p in kit(n) if not (so_acessorios and p[0] in proprias)]
+    return pecas
+
+
+def itens_de_legenda(funcoes, tamanho, barra=False):
     """Linhas da legenda para os condutores do SPDA usados: [(chave, primitivas, descrição)]."""
     descricoes = {CAPTACAO: "Condutor de captação do SPDA: linha cheia",
                   DESCIDA: "Condutor de descida do SPDA: traço e ponto",
                   ANEL: "Anel de aterramento do SPDA (enterrado): tracejada",
                   EQUIPOTENCIALIZACAO: "Ligação equipotencial ao BEP: pontilhada"}
+    if barra:
+        for funcao in (CAPTACAO, DESCIDA):
+            descricoes[funcao] = descricoes[funcao].replace("do SPDA:", "do SPDA em barra chata de alumínio:")
     itens = []
     for funcao in FUNCOES_CONDUTOR:
         if funcao not in funcoes:

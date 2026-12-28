@@ -116,9 +116,11 @@ def _itens_de_spda(doc, tamanho):
     from freecad.Circuits.services import spda
     itens = []
     for funcao in regras_spda.FUNCOES_CONDUTOR:
-        condutores = [o for o in spda.listar_condutores(doc) if str(o.FuncaoSPDA) == funcao]
-        if condutores:
-            itens += _com_cor(regras_spda.itens_de_legenda({funcao}, tamanho), _cor_do_primeiro(condutores))
+        for chata in (True, False):  # a barra chata de alumínio e o cabo, cada um na sua cor
+            condutores = [o for o in spda.listar_condutores(doc) if str(o.FuncaoSPDA) == funcao
+                          and regras_spda.eh_barra(funcao, str(o.MaterialSPDA)) == chata]
+            if condutores:
+                itens += _com_cor(regras_spda.itens_de_legenda({funcao}, tamanho, chata), _cor_do_primeiro(condutores))
     return itens
 
 

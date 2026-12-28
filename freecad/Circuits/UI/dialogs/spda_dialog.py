@@ -1,6 +1,7 @@
 """Janela do projeto do SPDA (NBR 5419): classe, método de captação, material, cotas, aterramento e
 risco, com a prévia de tudo o que será gerado (``core.spda.dimensionar``)."""
 from freecad.Circuits.core import spda as regras
+from freecad.Circuits.core import termotecnica
 from freecad.Circuits.qt import QtWidgets
 
 DESCRICAO_CLASSE = {
@@ -55,6 +56,11 @@ class SPDADialog(QtWidgets.QDialog):
         self.classe = _combo(regras.CLASSES, atual.get("Classe", p["classe"]), DESCRICAO_CLASSE)
         self.metodo = _combo(regras.METODOS, atual.get("Metodo", p["metodo"]))
         self.material = _combo(list(regras.MATERIAIS), atual.get("MaterialCondutor", p["material"]))
+        self.barra = _combo(termotecnica.NOMES_DAS_BARRAS, atual.get("BarraChata", p["barra"]))
+        self.barra.setToolTip("No alumínio, a captação e as descidas são em barra chata até o conector de medição; "
+                              "dali ao anel, cabo de cobre (o alumínio não pode ser enterrado).")
+        self.fixacao = _combo(termotecnica.FIXACOES, atual.get("FixacaoCondutor", p["fixacao"]))
+        self.fixacao.setToolTip("Define os parafusos, buchas, isoladores e adesivos do quantitativo e dos detalhes.")
         self.cobertura = _numero(atual.get("CotaCobertura", 3000.0) / 1000.0, -100.0, 500.0, sufixo=" m")
         self.cobertura.setToolTip("Cota absoluta da cobertura, onde fica a captação.")
         self.base = _numero(atual.get("CotaBase", 0.0) / 1000.0, -100.0, 500.0, sufixo=" m")
@@ -62,6 +68,8 @@ class SPDADialog(QtWidgets.QDialog):
         f.addRow("Classe do SPDA", self.classe)
         f.addRow("Método de captação", self.metodo)
         f.addRow("Material (captação e descidas)", self.material)
+        f.addRow("Barra chata (alumínio)", self.barra)
+        f.addRow("Fixação dos condutores", self.fixacao)
         f.addRow("Cota da cobertura", self.cobertura)
         f.addRow("Cota do terreno", self.base)
         abas.addTab(pagina, "Projeto")
@@ -112,7 +120,7 @@ class SPDADialog(QtWidgets.QDialog):
         botoes.rejected.connect(self.reject)
         self.ok = botoes.button(QtWidgets.QDialogButtonBox.Ok)
         raiz.addWidget(botoes)
-        for combo in (self.classe, self.metodo, self.material, self.local):
+        for combo in (self.classe, self.metodo, self.material, self.barra, self.fixacao, self.local):
             combo.currentIndexChanged.connect(self.atualizar_previa)
         for campo in (self.cobertura, self.base, self.altura_captor, self.espacamento, self.haste, self.afastamento,
                       self.profundidade, self.resistividade, self.ng):
@@ -124,7 +132,8 @@ class SPDADialog(QtWidgets.QDialog):
     def get_dados(self):
         return {
             "Classe": self.classe.currentData(), "Metodo": self.metodo.currentData(),
-            "MaterialCondutor": self.material.currentData(), "CotaCobertura": self.cobertura.value() * 1000.0,
+            "MaterialCondutor": self.material.currentData(), "BarraChata": self.barra.currentData(),
+            "FixacaoCondutor": self.fixacao.currentData(), "CotaCobertura": self.cobertura.value() * 1000.0,
             "CotaBase": self.base.value() * 1000.0, "AlturaCaptor": self.altura_captor.value() * 1000.0,
             "Minicaptores": self.minicaptores.isChecked(), "EspacamentoMinicaptores": self.espacamento.value() * 1000.0,
             "Hastes": self.hastes.isChecked(), "ComprimentoHaste": self.haste.value() * 1000.0,
@@ -134,6 +143,7 @@ class SPDADialog(QtWidgets.QDialog):
 
     def atualizar_previa(self, *_):
         valores = self.get_dados()
+        self.barra.setEnabled(regras.eh_barra(regras.CAPTACAO, valores["MaterialCondutor"]))
         self.altura_captor.setEnabled(valores["Metodo"] == regras.CAPTORES)
         self.espacamento.setEnabled(valores["Minicaptores"])
         self.haste.setEnabled(valores["Hastes"])
@@ -151,7 +161,7 @@ class SPDADialog(QtWidgets.QDialog):
 class CondutorSPDADialog(QtWidgets.QDialog):
     """Função, material e seção dos condutores do SPDA desenhados à mão (como o Eletroduto)."""
 
-    def __init__(self, funcao=regras.CAPTACAO, material="Cobre", parent=None):
+    def __init__(self, funcao=regras.CAPTACAO, material="Cobre", fixacao=None, parent=None):
         super().__init__(parent)
         self.setWindowTitle("Condutor SPDA")
         layout = QtWidgets.QVBoxLayout(self)
@@ -163,6 +173,8 @@ class CondutorSPDADialog(QtWidgets.QDialog):
         form.addRow("Função:", self.funcao)
         form.addRow("Material:", self.material)
         form.addRow("Seção [mm²]:", self.secao)
+        self.fixacao = _combo(termotecnica.FIXACOES, str(fixacao or termotecnica.PARAFUSO))
+        form.addRow("Fixação:", self.fixacao)
         layout.addLayout(form)
         self.dica = QtWidgets.QLabel()
         self.dica.setWordWrap(True)
@@ -186,14 +198,16 @@ class CondutorSPDADialog(QtWidgets.QDialog):
     def _avisar(self, *_):
         dados = self.get_dados()
         avisos = regras.avisos_do_condutor(dados["funcao"], dados["material"], dados["secao"])
-        estilo = {regras.CAPTACAO: "linha cheia, na cobertura", regras.DESCIDA: "traço e ponto, na fachada",
+        estilo = {regras.CAPTACAO: "cheia, na cobertura", regras.DESCIDA: "traço e ponto, na fachada",
                   regras.ANEL: f"tracejada; o 3D fica {regras.PROFUNDIDADE_ANEL_MM:g} mm abaixo da linha (enterrado)",
                   regras.EQUIPOTENCIALIZACAO: "pontilhada, até o BEP"}[dados["funcao"]]
-        texto = f"Material do cabo: {regras.material_do_condutor(dados['funcao'], dados['material'])}. Linha {estilo}."
+        self.fixacao.setEnabled(dados["funcao"] in (regras.CAPTACAO, regras.DESCIDA))
+        condutor = regras.descricao_do_condutor(dados["funcao"], dados["material"], dados["secao"])
+        texto = f"Condutor: {condutor}. Linha {estilo}."
         if avisos:
             texto += "\n" + "\n".join(avisos)
         self.dica.setText(texto)
 
     def get_dados(self):
         return {"funcao": self.funcao.currentData(), "material": self.material.currentData(),
-                "secao": int(self.secao.currentText())}
+                "secao": int(self.secao.currentText()), "fixacao": self.fixacao.currentData()}

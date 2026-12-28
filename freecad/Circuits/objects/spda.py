@@ -9,6 +9,7 @@ import FreeCAD as App
 import Part
 
 from freecad.Circuits.core import spda as regras
+from freecad.Circuits.core import termotecnica
 from freecad.Circuits.objects.coluna_medicao import quarto_e_opacidade
 
 SEPARADOR = "|"
@@ -40,6 +41,14 @@ def _solido(peca):
         (x, y, z), (dx, dy, dz) = peca["origem"], peca["dims"]
         return Part.makeBox(dx, dy, dz, App.Vector(x, y, z))
     x, y, z = peca["origem"]
+    if peca["forma"] == "barra":  # barra chata: a seção (largura x espessura) ao longo do eixo
+        eixo, normal = App.Vector(*peca["eixo"]), App.Vector(*peca["normal"])
+        lado = eixo.cross(normal)
+        lado.normalize()
+        meio, alto = lado * (peca["largura"] / 2.0), normal * peca["espessura"]
+        canto = App.Vector(x, y, z) - meio
+        fio = Part.makePolygon([canto, canto + meio * 2, canto + meio * 2 + alto, canto + alto, canto])
+        return Part.Face(fio).extrude(eixo * peca["comprimento"])
     return Part.makeCylinder(peca["raio"], peca["comprimento"], App.Vector(x, y, z), App.Vector(*peca["eixo"]))
 
 
@@ -75,6 +84,10 @@ class SPDA:
         lista("Classe", g, "Classe do SPDA (nível de proteção)", regras.CLASSES, p["classe"])
         lista("Metodo", g, "Método de captação", regras.METODOS, p["metodo"])
         lista("MaterialCondutor", g, "Material da captação e das descidas (o nome não é Material, que o nível do BIM lê como material dele)", list(regras.MATERIAIS), p["material"])
+        lista("BarraChata", g, "Barra chata da captação e das descidas, no SPDA de alumínio",
+              termotecnica.NOMES_DAS_BARRAS, p["barra"])
+        lista("FixacaoCondutor", g, "Fixação dos condutores: parafuso e bucha, isolador ou suporte colado",
+              termotecnica.FIXACOES, p["fixacao"])
         propriedade("App::PropertyStringList", "Contorno", g, "Contorno da cobertura (x|y [mm])")
         propriedade("App::PropertyFloat", "CotaCobertura", g, "Cota absoluta da cobertura, onde fica a captação [mm]", 0.0)
         propriedade("App::PropertyFloat", "CotaBase", g, "Cota absoluta do terreno [mm]", 0.0)
@@ -166,7 +179,7 @@ def pintar(fp):
 
 
 class ViewProviderSPDA:
-    """Pinta os cabos de cobre, os captores, as hastes e as caixas de inspeção."""
+    """Pinta os cabos de cobre, as barras de alumínio, os captores, as hastes e as caixas de inspeção."""
 
     def __init__(self, vobj):
         vobj.Proxy = self

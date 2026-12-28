@@ -363,6 +363,7 @@ Tudo fica no botão **SPDA e aterramento ▾** da barra *Planta elétrica*:
 
 1. Desenhe o contorno da cobertura (retângulo ou linha fechada) ou selecione o edifício. Se o projeto tiver um BEP, ponha o símbolo dele no Térreo: o anel é ligado a ele.
 2. **Projeto SPDA:** escolha a classe (I a IV, pela análise de risco), o método de captação (malha ou captores pela esfera rolante), o material e, nas outras abas, os terminais aéreos, as hastes, o anel, a resistividade do solo e a densidade de descargas do local. A prévia mostra as descidas, os comprimentos, Nd e a verificação do anel.
+   Em **alumínio**, escolha a barra chata (70 ou 120 mm²) e a **fixação** (parafuso e bucha, isolador ou suporte colado): elas definem os parafusos, buchas e isoladores do quantitativo, com os códigos da Termotécnica (TEL), e os detalhes. Para os desenhos de fixação, emenda, conexões, curvas e conector de medição, use **Folhas ▾ > Detalhamentos**.
 3. Confirme: a captação vai para a cobertura, e as descidas, as caixas de inspeção, as hastes e o anel para o Térreo, cada um na pasta *SPDA* do pavimento, com o 3D.
 4. Para mudar, selecione o SPDA (ou um desenho dele) e clique de novo no botão. Os materiais entram nos quantitativos (grupo *SPDA*) e o memorial ganha a seção do SPDA.
 
@@ -370,7 +371,7 @@ Para desenhar o SPDA à mão (ou completar o gerado), o grupo tem também os com
 
 - **Explodir SPDA:** selecione o SPDA gerado e clique para transformá-lo em elementos soltos (símbolos e condutores marcados). Depois mova, apague ou acrescente o que quiser; os quantitativos acompanham. Desfazer volta o SPDA.
 - **Captor Franklin**, **Terminal aéreo**, **Conector de cruzamento**, **Suporte do cabo**, **Descida do SPDA**, **Proteção da descida** e **Conector de medição:** clique no botão e depois na planta, como numa tomada (R gira, ESC encerra). Ponha os captores, terminais, conectores de cruzamento e descidas na Cobertura, e o conector de medição e a proteção no Térreo. Os suportes são contados sozinhos a cada metro de cabo; se desenhar suportes num pavimento, valem os desenhados.
-- **Condutor SPDA:** desenhe as linhas (captação na cobertura, anel em volta do edifício no Térreo), selecione-as e clique. Escolha a função, o material e a seção (a mínima da norma vem sugerida). A linha fica cor de cobre, com o tipo de linha da função, e ganha o cabo 3D; o anel fica 0,5 m abaixo, enterrado.
+- **Condutor SPDA:** desenhe as linhas (captação na cobertura, anel em volta do edifício no Térreo), selecione-as e clique. Escolha a função, o material e a seção (a mínima da norma vem sugerida). A linha fica cor de cobre, com o tipo de linha da função, e ganha o cabo 3D; o anel fica 0,5 m abaixo, enterrado. Em alumínio, a captação e a descida são em barra chata, em cinza.
 
 Os metros de cabo, os suportes e os componentes entram nos quantitativos (grupo *SPDA*), e a legenda mostra os símbolos e os tipos de linha usados.
 

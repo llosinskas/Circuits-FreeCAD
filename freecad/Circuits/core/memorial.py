@@ -478,8 +478,12 @@ def _secao_spda(dados):
         blocos.append(("paragrafo",
                        f"SPDA externo classe {classe} (NBR 5419-3), com captação por "
                        f"{'malha' if d['metodo'] == regras_spda.MALHA_CAPTACAO else 'captores tipo Franklin'} em "
-                       f"{d['material'].lower()} {s['captacao']} mm², descidas em {d['material'].lower()} "
-                       f"{s['descida']} mm² e eletrodo de aterramento em anel de {s['aterramento_material'].lower()} "
+                       f"{regras_spda.descricao_do_condutor(regras_spda.CAPTACAO, d['material'], s['captacao'])}, "
+                       "descidas em "
+                       f"{regras_spda.descricao_do_condutor(regras_spda.DESCIDA, d['material'], s['descida'])}"
+                       + (f" até o conector bimetálico a {br(r['transicao'] / 1000.0)} m do piso e em cabo de cobre "
+                          "nu dali ao anel (o alumínio não pode ser enterrado)," if r["descida_cobre_m"] else "")
+                       + f" e eletrodo de aterramento em anel de {s['aterramento_material'].lower()} "
                        f"{s['aterramento']} mm², a {br(d['afastamento_anel'] / 1000.0)} m da fachada e "
                        f"{br(d['profundidade_anel'] / 1000.0)} m de profundidade. A classe é escolha do projetista, "
                        "pela análise de risco da NBR 5419-2."))
@@ -498,9 +502,12 @@ def _secao_spda(dados):
         if d["metodo"] == regras_spda.CAPTORES:
             linhas += [["Captores", f"{len(r['captores'])} de {br(d['altura_captor'] / 1000.0)} m"],
                        ["Raio protegido na cobertura √(h·(2R − h))", f"{br(r['raio_captor'] / 1000.0)} m"]]
-        linhas += [["Cabo de captação", f"{br(r['captacao_m'], 1)} m"],
+        linhas += [["Condutor de captação", f"{br(r['captacao_m'], 1)} m"],
                    ["Terminais aéreos", str(len(r["minicaptores"]))],
-                   ["Descidas", f"{len(r['descidas'])} ({br(r['descida_m'], 1)} m)"],
+                   ["Descidas", f"{len(r['descidas'])} ({br(r['descida_m'] + r['descida_cobre_m'], 1)} m)"],
+                   ["Fixação dos condutores", f"{d['fixacao']}, a cada "
+                    f"{br_g(regras_spda.FIXADOR_A_CADA_MM / 1000.0)} m na cobertura e "
+                    f"{br_g(regras_spda.FIXADOR_VERTICAL_MM / 1000.0)} m na fachada"],
                    ["Anel de aterramento", f"{br(r['anel_m'], 1)} m"],
                    ["Hastes", f"{len(r['hastes'])} de {br(d['comprimento_haste'] / 1000.0, 1)} m"],
                    ["Caixas de inspeção", str(len(r["descidas"]))]]

@@ -60,20 +60,33 @@ _lote = None  # {"conteudo": {(fontes, fator): (svg, limites)}, "limites": {font
 _cortes = {"solidos": [], "prontos": {}}  # cortes já calculados, enquanto os sólidos são os mesmos
 
 
+def _preferencias_do_techdraw():
+    return App.ParamGet("User parameter:BaseApp/Preferences/Mod/TechDraw/General")
+
+
 @contextlib.contextmanager
 def em_lote(doc):
     """Enquanto as folhas são montadas ou arrumadas, cada desenho é convertido uma vez por escala e o
-    documento é recomputado uma vez só, no fim. Dentro do bloco, o que as vistas mostram não pode mudar."""
+    documento é recomputado uma vez só, no fim. Dentro do bloco, o que as vistas mostram não pode mudar.
+
+    O alinhamento automático do TechDraw (``SnapViews``) fica desligado no bloco: no 1.0 ele puxava a vista
+    recém-posta para o centro da vizinha, às vezes para fora da margem."""
     global _lote
     if _lote is not None:
         yield
         return
     _lote = {"conteudo": {}, "limites": {}, "fator": 1.0, "recompute": False}
+    prefs = _preferencias_do_techdraw()
+    alinhar = prefs.GetBool("SnapViews", True)
+    if alinhar:
+        prefs.SetBool("SnapViews", False)
     try:
         yield
         recomputar = _lote["recompute"]
     finally:
         _lote = None
+        if alinhar:
+            prefs.SetBool("SnapViews", True)
     if recomputar:
         doc.recompute()
 

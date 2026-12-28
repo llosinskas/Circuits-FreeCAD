@@ -148,8 +148,8 @@ class TestComponentesDesenhados(unittest.TestCase):
         self.assertEqual(q[("Cabo de captação (cobre)", "35 mm²")], 55.0)  # 50 m + 10 %
         self.assertEqual(q[("Cabo do anel de aterramento (cobre nu)", "50 mm²")], 66.0)
         self.assertEqual(q[("Cabo de descida (cobre)", "35 mm²")], round(9.5 * 1.1, 1))
-        self.assertEqual(q[("Suporte (fixador) do cabo de captação", "a cada 1 m")], 50)
-        self.assertEqual(q[("Captor tipo Franklin com mastro", "mastro de 3")], 2)  # "mastro de 3,00 m"
+        self.assertEqual(q[("Presilha para cabo", "latão")], 50 + 5)  # a cada 1 m; 6,5 m a cada 1,5 m
+        self.assertEqual(q[("Mastro para captor", "3 m x Ø 2\"")], 2)
         self.assertTrue(all(i["grupo"] == s.GRUPO for i in itens))
 
     def test_legenda_dos_condutores(self):
@@ -191,7 +191,7 @@ class TestElementosSoltos(unittest.TestCase):
         self.assertEqual(sum(1 for x in soltos["simbolos"] if x[0] == "captor_franklin"), len(r["captores"]))
         self.assertEqual(s.pontos_de_cruzamento(r["captacao"]), [])
         com = s.materiais_desenhados([(s.CAPTACAO, "Cobre", 35, 40.0)], {}, suportes_desenhados=True)
-        self.assertFalse(any("fixador" in i["item"].lower() for i in com))
+        self.assertFalse(any("Presilha" in i["item"] or "Bucha" in i["item"] for i in com))
 
 
 class TestMemorial(unittest.TestCase):
