@@ -69,6 +69,10 @@ class TestServicos(unittest.TestCase):
         luz.Comando = "a"
         self.assertEqual(self.cabos.condutores_do_ponto(luz)[0], ["N", "R", "T"])
 
+    def test_a_fiacao_da_luz_sai_da_borda_do_circulo(self):
+        self.assertEqual(self.cabos.recuo_do_simbolo(ponto("T", "tomada_baixa")), 0.0)
+        self.assertEqual(self.cabos.recuo_do_simbolo(ponto("L", "luz_teto")), 200.0)  # não passa sobre o texto
+
     def test_fiacao_acompanha_a_escala_do_simbolo(self):
         self.assertEqual(self.cabos.condutores_do_ponto(ponto("T", "tomada_baixa", escala=2.0))[1], 200.0)
 

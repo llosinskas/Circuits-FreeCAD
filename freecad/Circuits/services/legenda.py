@@ -89,7 +89,9 @@ def itens_da_legenda(doc, tamanho=TAMANHO_PADRAO):
         dados = simbolos.CATALOGO[chave]
         for cor, sufixo, alturas in _cores_do_simbolo(doc, chave):
             texto = f"{dados['legenda']} - {simbolos.dica_da_tomada(chave, alturas)}{sufixo}"
-            itens.append((chave, simbolos.geometria(chave, tamanho), texto, cor))
+            desenho = simbolos.geometria_luz(1.4 * tamanho, "100", "1", "a") if chave == "luz_teto" \
+                else simbolos.geometria(chave, tamanho)
+            itens.append((chave, desenho, texto, cor))
     for tipo, secoes in interruptores_usados(doc):
         legenda, dica = simbolos.INTERRUPTORES[tipo]
         chave = "interruptor_" + {"Simples": "simples", "Paralelo": "paralelo"}.get(tipo, "intermediario")

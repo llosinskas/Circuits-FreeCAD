@@ -13,6 +13,7 @@ import Part
 
 from freecad.Circuits.core import conferencia as regras
 from freecad.Circuits.core.quadro import eh_reserva
+from freecad.Circuits.core.simbolos import ampliacao
 from freecad.Circuits.objects.switch import centro_do_simbolo
 from freecad.Circuits.services import circuitos as servico_circuitos
 from freecad.Circuits.services import identificacao, pavimentos, planilhas, rede
@@ -50,7 +51,7 @@ def _ler(doc):
         centro = centro_do_simbolo(obj)
         dados = {
             "id": obj.Name, "nome": obj.Label, "x": centro.x, "y": centro.y, "z": obj.Placement.Base.z, "obj": obj,
-            "raio": identificacao._tamanho(obj) * RAIO_ANEL, "pavimento": caixa["pavimento"], "tipo": caixa["tipo"],
+            "raio": identificacao._tamanho(obj) * RAIO_ANEL * ampliacao(getattr(obj, "Simbolo", "")), "pavimento": caixa["pavimento"], "tipo": caixa["tipo"],
             "circuito": caixa["circuito"], "quadro": caixa["quadro"], "comando": caixa["comando"], "potencia": None,
         }
         if caixa["tipo"] == "quadro":
@@ -211,7 +212,7 @@ def conferir(doc, filtro=None):
     if andares is None:
         escondidos = _pavimentos_escondidos(doc, elementos) if elementos else []
         andares = {e["pavimento"] for e in elementos} - set(escondidos)
-    tamanho = statistics.median([e["raio"] / RAIO_ANEL for e in elementos] or [0.0])
+    tamanho = statistics.median([e["raio"] / RAIO_ANEL / ampliacao(getattr(e["obj"], "Simbolo", "")) for e in elementos] or [0.0])
     itens = regras.tracar(circuitos, sem_circuito, chaves, andares, tamanho * ALTURA_TEXTO)
 
     com_quadro = len({c["quadro"] for c in circuitos}) > 1

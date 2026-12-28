@@ -3,7 +3,6 @@ import Draft
 import FreeCAD as App
 
 from freecad.Circuits.core import circuitos as calculo
-from freecad.Circuits.core import quadro as regras_quadro
 from freecad.Circuits.core import identificacao, simbolos
 from freecad.Circuits.core.simbologia import tamanho_efetivo
 from freecad.Circuits.objects.ponto import DICA_DR
@@ -36,13 +35,6 @@ def eh_ponto_de_luz(obj):
     if _tipo(obj) == "Ponto" and _categoria(obj) != simbolos.COMANDO:
         return simbolos.CATALOGO[obj.Simbolo]["tipo_circuito"] == simbolos.ILUM
     return False
-
-
-def tipo_de_comando(obj):
-    """Tipo do comando para a identificação dos cabos: Tipo do interruptor, ou a legenda do botão/fotocélula."""
-    if _tipo(obj) == "Switch":
-        return str(getattr(obj, "Tipo", ""))
-    return simbolos.CATALOGO[obj.Simbolo]["legenda"] if _tipo(obj) == "Ponto" else ""
 
 
 def tem_circuito(obj):
@@ -267,79 +259,33 @@ def _remover_anotacao(doc):
     return removeu
 
 
-def mapa_de_secoes(doc):
-    """Seção do cabo de cada circuito das planilhas: {(quadro, número): mm²}.
-
-    A chave ('', número) vale para pontos sem quadro definido e fica com o
-    primeiro quadro que tiver esse número.
-    """
-    mapa = {}
-    for quadro in planilhas.listar_quadros(doc):
-        try:
-            circuitos = planilhas.ler_circuitos_completos(quadro)
-        except Exception:
-            continue
-        for circuito in circuitos:
-            secao = regras_quadro.numero(circuito.get("Cabo"))
-            if secao > 0:
-                mapa[(quadro.Label, circuito["N_circuito"])] = secao
-                mapa.setdefault(("", circuito["N_circuito"]), secao)
-    return mapa
-
-
-def _secao_minima(obj):
-    if eh_interruptor(obj) or eh_ponto_de_luz(obj):
-        return calculo.SECAO_MINIMA[simbolos.ILUM]
-    return calculo.SECAO_MINIMA[simbolos.TUG]
-
-
-def texto_dos_cabos(obj, secoes):
-    """Identificação dos cabos que chegam ao símbolo (``core.identificacao.texto_cabos``), ou ''.
-
-    Só para pontos e interruptores com circuito. A seção vem da planilha de
-    circuitos do quadro; sem ela, 1,5 mm² para iluminação e interruptores e
-    2,5 mm² para o resto.
-    """
-    circuito = str(getattr(obj, "Circuito", "")).strip()
-    if not circuito or eh_quadro(obj):
-        return ""
-    quadro = str(getattr(obj, "Quadro", "")).strip()
-    secao = secoes.get((quadro, circuito)) or secoes.get(("", circuito)) or _secao_minima(obj)
-    if eh_interruptor(obj):
-        condutores = identificacao.condutores_no_ponto("interruptor", tipo_interruptor=tipo_de_comando(obj),
-                                                      secoes=secoes_do(obj))
-    else:
-        tensao = str(getattr(obj, "Tensao", ""))
-        ligacao = getattr(obj, "Ligacao", "F+F" if tensao == "Bifásica" else "F+N")
-        if getattr(obj, "tipo", "") == "tomada":
-            ligacao = {2: "F+F", 3: "3F"}.get(int(getattr(obj, "Fase", 1)), "F+N")
-        comando = getattr(obj, "Comando", "") if eh_ponto_de_luz(obj) else ""
-        condutores = identificacao.condutores_no_ponto("ponto", ligacao, comando)
-    return identificacao.texto_cabos(secao, condutores)
+def _identificacao_no_simbolo(obj):
+    """Luz de teto: a potência, o circuito e o comando estão dentro do círculo (``core.simbolos.geometria_luz``)."""
+    return _tipo(obj) == "Ponto" and obj.Simbolo == "luz_teto"
 
 
 def anotar(doc):
-    """Recria os textos de identificação ao lado de cada símbolo da planta.
+    """Recria os textos de identificação ao lado de cada símbolo da planta: circuito, comando e potência.
 
-    Cada texto tem duas linhas: circuito, comando e potência; e, embaixo, a
-    seção e os condutores dos cabos que chegam à caixa. Os textos ficam na
-    pasta Circuitos do pavimento do símbolo, marcados pela propriedade
-    ``identificacao_de``; os de símbolos fora de um pavimento, no grupo
-    ``Identificacao_pontos``.
+    A luz de teto não leva texto: os dados estão dentro do símbolo, que é redesenhado (o de projetos
+    antigos passa ao desenho novo). Os cabos ficam no eletroduto (``services.roteamento.identificar_fios``).
+    Os textos ficam na pasta Circuitos do pavimento do símbolo, marcados pela propriedade
+    ``identificacao_de``; os de símbolos fora de um pavimento, no grupo ``Identificacao_pontos``.
 
     Returns:
-        Quantidade de símbolos anotados.
+        Quantidade de símbolos identificados.
     """
     _remover_anotacao(doc)
-    secoes = mapa_de_secoes(doc)
-    alvos = []
+    alvos, no_simbolo = [], 0
     for obj in listar_simbolos(doc):
-        linhas = [texto for texto in (texto_do_objeto(obj), texto_dos_cabos(obj, secoes)) if texto]
-        if linhas:
-            alvos.append((obj, linhas))
+        if _identificacao_no_simbolo(obj):
+            obj.touch()
+            no_simbolo += 1
+        elif texto_do_objeto(obj):
+            alvos.append((obj, [texto_do_objeto(obj)]))
     if not alvos:
         doc.recompute()
-        return 0
+        return no_simbolo
 
     sem_pavimento = None
     for obj, linhas in alvos:
@@ -362,7 +308,18 @@ def anotar(doc):
             grupo = sem_pavimento
         grupo.addObject(anotacao)
     doc.recompute()
-    return len(alvos)
+    return len(alvos) + no_simbolo
+
+
+def identificar(doc):
+    """Identifica a planta: o circuito nos símbolos e os cabos, com a seção, nos eletrodutos.
+
+    Returns:
+        (símbolos identificados, trechos de eletroduto ou eletrocalha com os cabos).
+    """
+    from freecad.Circuits.services import roteamento  # aqui, porque ele usa este módulo
+
+    return anotar(doc), roteamento.identificar_fios(doc)
 
 
 def atualizar_anotacao(doc):

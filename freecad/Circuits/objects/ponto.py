@@ -7,6 +7,7 @@ os circuitos do quadro e o diagrama unifilar.
 
 Depois de usado em projetos, o nome deste módulo e das classes fica congelado.
 """
+import math
 import os
 
 import FreeCAD as App
@@ -178,6 +179,45 @@ def forma_das_primitivas(primitivas, com_vertice=False):
     return Part.makeCompound(formas)
 
 
+COTA_FUNDO, COTA_TEXTO = 1.0, 2.0  # mm acima do piso: o fundo branco da luz encobre o eletroduto, e o texto fica sobre ele
+COR_DO_FUNDO = (1.0, 1.0, 1.0)
+
+
+def _angulo_na_planta(obj):
+    eixo = obj.Placement.Rotation.multVec(App.Vector(1, 0, 0))
+    return math.degrees(math.atan2(eixo.y, eixo.x))
+
+
+def forma_da_luz(obj, tamanho):
+    """Luz de teto (``core.simbolos.geometria_luz``) com os dados do ponto dentro do círculo, sobre um
+    fundo branco: o eletroduto chega ao centro da caixa e passaria por cima do texto."""
+    circulo, *linhas = simbolos.geometria_luz(
+        tamanho * simbolos.ampliacao("luz_teto"), simbolos.texto_da_potencia(obj.Potencia), obj.Circuito,
+        getattr(obj, "Comando", ""), _angulo_na_planta(obj))
+    disco = Part.Face(Part.Wire(_aresta(circulo)))
+    disco.translate(App.Vector(0, 0, COTA_FUNDO))
+    tracos = [_aresta(linha) for linha in linhas]
+    for traco in tracos:
+        traco.translate(App.Vector(0, 0, COTA_TEXTO))
+    return Part.makeCompound([disco] + tracos + [Part.Vertex(App.Vector(0, 0, 0))])
+
+
+def pintar_fundo(obj):
+    """Fundo branco e vértices discretos na luz de teto, para o texto dela ser legível."""
+    vista = getattr(obj, "ViewObject", None)
+    if vista is None or str(getattr(obj, "Simbolo", "")) != "luz_teto":
+        return
+    if any(abs(a - b) > 0.005 for a, b in zip(vista.ShapeColor, COR_DO_FUNDO)):
+        vista.ShapeColor = COR_DO_FUNDO
+    materiais = list(getattr(vista, "ShapeAppearance", ()) or ())
+    if any(tuple(m.EmissiveColor[:3]) != COR_DO_FUNDO for m in materiais):
+        for material in materiais:
+            material.EmissiveColor = COR_DO_FUNDO  # luz própria: a iluminação da vista deixa o branco cinza
+        vista.ShapeAppearance = materiais
+    if vista.PointSize != 1:
+        vista.PointSize = 1
+
+
 def forma_do_simbolo(simbolo, tamanho, com_vertice=False):
     """Compound com as arestas do símbolo do catálogo (veja ``forma_das_primitivas``)."""
     return forma_das_primitivas(simbolos.geometria(simbolo, tamanho), com_vertice)
@@ -280,17 +320,23 @@ class PontoEletrico:
         if not getattr(self, "_criando", False):
             acompanhar_tensao(obj, prop)
             acompanhar_altura(obj, prop, getattr(self, "_simbolo_anterior", None))
+            if prop == "Simbolo" and "Restore" not in getattr(obj, "State", ()):
+                pintar_fundo(obj)
 
     def execute(self, obj):
         """Gera o símbolo 2D, no plano do próprio objeto."""
         tamanho = tamanho_do_ponto(obj)
         if tamanho <= 0:
             return
-        obj.Shape = forma_do_simbolo(obj.Simbolo, tamanho, com_vertice=True)
+        if obj.Simbolo == "luz_teto":
+            obj.Shape = forma_da_luz(obj, tamanho)
+        else:
+            obj.Shape = forma_do_simbolo(obj.Simbolo, tamanho, com_vertice=True)
 
     def onDocumentRestored(self, obj):
         """Acrescenta propriedades criadas em versões mais novas da bancada."""
         self._add_properties(obj, getattr(obj, "Simbolo", "tomada_baixa"))
+        pintar_fundo(obj)
         pintar_pela_tensao(obj, ao_abrir=True)  # projetos de antes da cor automática
 
     def dumps(self):
@@ -351,6 +397,7 @@ def create_ponto(simbolo, placement=None):
     if GUI_AVAILABLE:
         ViewProviderPontoEletrico(obj.ViewObject)
         pintar_pela_tensao(obj)
+        pintar_fundo(obj)
     if placement:
         obj.Placement = placement
 

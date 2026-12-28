@@ -145,7 +145,7 @@ Coloque o quadro de distribuição com **Quadros ▾ > Quadro de distribuição*
    - para ver **um circuito só**, selecione um ponto dele (ou a linha dele) e clique no botão de novo; com um **quadro** selecionado, todos os circuitos dele; com um **pavimento** selecionado na árvore, só os do pavimento;
    - corrija com **Definir circuito**: as linhas se refazem sozinhas. Se você moveu um símbolo ou mudou o circuito no editor de propriedades, clique duas vezes no botão;
    - para **apagar as linhas**, clique no botão sem nada selecionado. Elas não vão para as folhas nem para os quantitativos.
-4. **Circuitos ▾ > Identificar pontos** escreve ao lado de cada símbolo o circuito, a letra e a potência (`C1 · a · 100 VA`) e os condutores que chegam à caixa (`#2,5 F+N+T`).
+4. **Circuitos ▾ > Identificar pontos** escreve ao lado de cada símbolo o circuito, a letra e a potência (`C2 · 600 VA`). Na luz de teto, eles já estão dentro do círculo: potência em cima, circuito e comando embaixo. Os cabos e a bitola (`C1`, `#2,5`) ficam nos eletrodutos: se eles ainda não existem, clique de novo depois de desenhá-los.
 
 > **Regra prática:** separe iluminação e tomadas em circuitos diferentes, e dê um circuito próprio a cada equipamento acima de 10 A (chuveiro, forno, ar-condicionado), como pede a NBR 5410.
 

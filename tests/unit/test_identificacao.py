@@ -51,10 +51,6 @@ class TestRegras(unittest.TestCase):
         self.assertEqual(identificacao.condutores_no_ponto("interruptor", tipo_interruptor="Botão de campainha"), "F+R")
         self.assertEqual(identificacao.condutores_no_ponto("interruptor", tipo_interruptor="Fotocélula"), "F+N+R")
 
-    def test_texto_dos_cabos(self):
-        self.assertEqual(identificacao.texto_cabos(2.5, "F+N+T"), "#2,5 F+N+T")
-        self.assertEqual(identificacao.texto_cabos(10.0, "2F+T"), "#10 2F+T")
-
     def test_texto_do_quadro(self):
         self.assertEqual(identificacao.texto_quadro("QD1"), "QD1")
         self.assertEqual(identificacao.texto_quadro("QM", 1), "QM")
@@ -150,22 +146,6 @@ class TestServico(unittest.TestCase):
         self.assertEqual(self.servico.texto_do_objeto(tomada("T1", "2")), "C2 · 600 VA")
         self.assertEqual(self.servico.texto_do_objeto(interruptor("S1", "1", "a")), "C1 · a")
 
-    def test_cabos_pela_planilha_ou_pela_secao_minima(self):
-        secoes = {("QD1", "2"): 4.0, ("", "2"): 4.0, ("QD2", "2"): 6.0}
-        tomada_qd2 = tomada("T1", "2")
-        tomada_qd2.Ligacao, tomada_qd2.Quadro = "F+N", "QD2"
-        self.assertEqual(self.servico.texto_dos_cabos(tomada_qd2, secoes), "#6 F+N+T")
-        sem_quadro = tomada("T2", "2")
-        sem_quadro.Ligacao = "F+F"
-        self.assertEqual(self.servico.texto_dos_cabos(sem_quadro, secoes), "#4 2F+T")
-        luz = luz_ligada = objeto("L1", "Ponto", Simbolo="luz_teto", Circuito="9", Comando="b", Quadro="", Ligacao="F+N")
-        self.assertEqual(self.servico.texto_dos_cabos(luz_ligada, secoes), "#1,5 R+N+T")  # sem planilha: 1,5 mm²
-        chave = interruptor("S1", "9", "b")
-        chave.Tipo = "Paralelo"
-        self.assertEqual(self.servico.texto_dos_cabos(chave, secoes), "#1,5 F+2R")
-        self.assertEqual(self.servico.texto_dos_cabos(tomada("T3", ""), secoes), "")  # sem circuito
-        self.assertEqual(luz.Name, "L1")
-
     def test_botao_de_campainha_liga_a_campainha(self):
         botao = objeto("B1", "Ponto", Simbolo="botao_campainha", Circuito="", Comando="", Quadro="")
         campainha = objeto("C1", "Ponto", Simbolo="campainha", Circuito="3", Comando="", Quadro="", Potencia=20.0)
@@ -176,22 +156,10 @@ class TestServico(unittest.TestCase):
         doc = self.documento(botao, campainha)
         self.assertEqual(self.servico.ligar_interruptor(doc, [botao, campainha]), "a")
         self.assertEqual((botao.Comando, botao.Circuito, campainha.Comando), ("a", "3", "a"))
-        self.assertEqual(self.servico.texto_dos_cabos(botao, {}), "#1,5 F+R")
-        fotocelula.Circuito = "1"
-        self.assertEqual(self.servico.texto_dos_cabos(fotocelula, {}), "#1,5 F+N+R")
-
-    def test_mapa_de_secoes(self):
-        quadros = [types.SimpleNamespace(Label="QD1"), types.SimpleNamespace(Label="QD2")]
-        linhas = {"QD1": [{"N_circuito": "1", "Cabo": "2.5"}, {"N_circuito": "2", "Cabo": ""}],
-                  "QD2": [{"N_circuito": "1", "Cabo": "4"}]}
-        with mock.patch.object(self.servico.planilhas, "listar_quadros", return_value=quadros), \
-                mock.patch.object(self.servico.planilhas, "ler_circuitos_completos", side_effect=lambda q: linhas[q.Label]):
-            self.assertEqual(self.servico.mapa_de_secoes(self.documento()),
-                             {("QD1", "1"): 2.5, ("", "1"): 2.5, ("QD2", "1"): 4.0})
 
     def test_anotar_poe_os_textos_na_pasta_circuitos_do_pavimento(self):
         base = types.SimpleNamespace(x=0.0, y=0.0, z=3000.0)
-        l1, t1 = luz("L1"), tomada("T1", "2")
+        l1, t1 = tomada("L1", "1"), tomada("T1", "2")
         for obj in (l1, t1):
             obj.Placement = types.SimpleNamespace(Base=base)
         antigo = types.SimpleNamespace(Name="Texto009", identificacao_de="L1")
@@ -202,7 +170,6 @@ class TestServico(unittest.TestCase):
             chaves.append(chave)
             return pasta if obj is l1 else None
         with mock.patch.object(self.servico, "listar_simbolos", return_value=[l1, t1]), \
-                mock.patch.object(self.servico, "mapa_de_secoes", return_value={}), \
                 mock.patch.object(self.servico.pavimentos, "pasta_do_pavimento", side_effect=pasta_do_pavimento):
             self.assertEqual(self.servico.anotar(doc), 2)
         doc.removeObject.assert_called_once_with("Texto009")  # o texto anterior sai
@@ -211,6 +178,29 @@ class TestServico(unittest.TestCase):
         doc.addObject.assert_called_once_with("App::DocumentObjectGroup", self.servico.NOME_GRUPO)  # T1 fora de pavimento
         self.assertTrue(self.servico.existe_anotacao(doc))
         self.assertFalse(self.servico.existe_anotacao(self.documento(l1)))
+
+    def test_a_luz_de_teto_nao_leva_texto_ao_lado(self):
+        """O circuito, o comando e a potência estão dentro do símbolo; os cabos, no eletroduto."""
+        l1, t1 = luz("L1"), tomada("T1", "2")
+        for obj in (l1, t1):
+            obj.Placement = types.SimpleNamespace(Base=types.SimpleNamespace(x=0.0, y=0.0, z=0.0))
+        l1.touch = mock.Mock()
+        doc = self.documento(l1, t1)
+        self.servico.Draft.make_text.reset_mock()
+        with mock.patch.object(self.servico, "listar_simbolos", return_value=[l1, t1]), \
+                mock.patch.object(self.servico.pavimentos, "pasta_do_pavimento", return_value=mock.MagicMock()):
+            self.assertEqual(self.servico.anotar(doc), 2)
+        self.assertEqual([c.args[0] for c in self.servico.Draft.make_text.call_args_list], [["C2 · 600 VA"]])
+        l1.touch.assert_called_once()  # o símbolo de projetos antigos passa ao desenho novo
+
+    def test_identificar_escreve_os_cabos_nos_eletrodutos(self):
+        import importlib
+        roteamento = importlib.import_module("freecad.Circuits.services.roteamento")
+        ordem = []
+        with mock.patch.object(self.servico, "anotar", side_effect=lambda doc: ordem.append("pontos") or 5), \
+                mock.patch.object(roteamento, "identificar_fios", side_effect=lambda doc: ordem.append("fios") or 3):
+            self.assertEqual(self.servico.identificar(self.documento()), (5, 3))
+        self.assertEqual(ordem, ["pontos", "fios"])  # a fiação desvia dos textos dos pontos
 
     def test_texto_dos_quadros(self):
         medicao = objeto("CM", "Ponto", Simbolo="medicao_agrupada", Descricao="CM", Medidores=12, Circuito="")

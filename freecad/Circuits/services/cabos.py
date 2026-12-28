@@ -3,7 +3,7 @@ import FreeCAD as App
 import Part
 
 from freecad.Circuits.core import identificacao
-from freecad.Circuits.core.simbolos import CATALOGO, COMANDO, SEM_CARGA
+from freecad.Circuits.core.simbolos import CATALOGO, COMANDO, SEM_CARGA, ampliacao
 from freecad.Circuits.core.simbologia import fiacao, lista_de_condutores
 from freecad.Circuits.objects.ponto import tamanho_do_ponto
 from freecad.Circuits.objects.switch import centro_do_simbolo, lado_do_ambiente, secoes_do
@@ -92,6 +92,12 @@ def condutores_do_ponto(obj):
     return None
 
 
+def recuo_do_simbolo(obj):
+    """Distância do centro à borda da luz de teto, onde a fiação dela começa: o texto fica dentro do círculo."""
+    simbolo = getattr(obj, "Simbolo", "")
+    return tamanho_do_ponto(obj) * ampliacao(simbolo) / 2 if ampliacao(simbolo) > 1 else 0.0
+
+
 def listar_pontos_com_fiacao(doc):
     """Símbolos da planta que recebem fiação: tomadas, pontos de energia e iluminação."""
     return [obj for obj in doc.Objects if condutores_do_ponto(obj) is not None]
@@ -129,6 +135,8 @@ def desenhar_cabos_planta(doc, pontos=None):
             sem_pavimento = sem_pavimento or create_group("Cabos", doc)
             grupo = sem_pavimento
         centro = centro_do_simbolo(ponto)
+        if recuo_do_simbolo(ponto):
+            centro = centro + App.Vector(recuo_do_simbolo(ponto), 0, 0)
         if lado_do_ambiente(ponto) < 0:  # parede logo em cima: a fiação fica ao lado do símbolo
             centro = centro + App.Vector(h * 0.1, -h * 0.85, 0)
         _desenhar_simbolo_planta(doc, centro, lista, h, grupo, ponto.Name)

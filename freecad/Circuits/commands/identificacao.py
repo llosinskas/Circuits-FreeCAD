@@ -77,14 +77,20 @@ class LigarInterruptor:
 
 
 class IdentificarPontos:
-    """Escreve ao lado de cada símbolo o circuito, o comando, a potência e os cabos que chegam a ele."""
+    """Escreve o circuito, o comando e a potência nos símbolos, e os cabos com a seção nos eletrodutos."""
 
     def Activated(self):
         doc = documento_ou_aviso()
         if not doc:
             return
-        if not identificacao.anotar(doc):
+        pontos, trechos = identificacao.identificar(doc)
+        if not pontos:
             avisar("Identificar pontos", "Nenhum ponto elétrico na planta.")
+        elif not trechos:
+            concluido("Identificar pontos", f"{pontos} símbolo(s). Os cabos e a seção aparecem nos eletrodutos: "
+                      "desenhe-os, ou use a Fiação automática, e clique de novo.")
+        else:
+            concluido("Identificar pontos", f"{pontos} símbolo(s) com o circuito e {trechos} trecho(s) de eletroduto com os cabos.")
 
     def IsActive(self):
         return True
@@ -93,7 +99,8 @@ class IdentificarPontos:
         return recursos(
             "identificar_pontos.svg",
             "Identificar pontos",
-            "Escreve ao lado de cada símbolo o circuito, o comando, a potência e os cabos (seção e condutores)",
+            "Escreve o circuito, o comando e a potência em cada símbolo (na luz de teto, dentro do círculo) e os cabos, "
+            "com a seção e o circuito, em cada eletroduto. Repetir refaz",
         )
 
 

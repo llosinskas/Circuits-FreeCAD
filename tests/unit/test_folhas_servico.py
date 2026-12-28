@@ -121,6 +121,16 @@ class TestFolhasServico(unittest.TestCase):
         self.patch.stop()
         self.pasta.cleanup()
 
+    def test_o_que_tem_fundo_e_desenhado_por_ultimo(self):
+        """O SVG segue a ordem dos objetos: o eletroduto não pode passar por cima do texto da luz de teto."""
+        def objeto(nome, **props):
+            return types.SimpleNamespace(Name=nome, TypeId="Part::FeaturePython", **props)
+        luz, tomada, eletroduto = objeto("L", Simbolo="luz_teto"), objeto("T", Simbolo="tomada_baixa"), objeto("E")
+        with mock.patch.object(self.s, "_eh_3d_da_bancada", return_value=False), \
+                mock.patch.object(self.s, "_eh_grupo", return_value=False), \
+                mock.patch.object(self.s, "_visivel", return_value=True):
+            self.assertEqual([o.Name for o in self.s.objetos_2d([luz, tomada, eletroduto])], ["T", "E", "L"])
+
     def test_nova_folha_com_carimbo_e_numeracao(self):
         primeira = self.s.nova_folha(self.doc, "A1", "Planta baixa")
         textos = primeira.Template.EditableTexts

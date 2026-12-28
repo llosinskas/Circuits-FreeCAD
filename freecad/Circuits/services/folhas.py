@@ -456,7 +456,8 @@ def _eh_3d_da_bancada(obj):
 
 def objetos_2d(fontes):
     """Objetos desenháveis dentro das fontes (grupos abertos recursivamente), sem as subpastas 3D,
-    os objetos 3D da bancada, as folhas e os escondidos."""
+    os objetos 3D da bancada, as folhas e os escondidos. A luz de teto fica por último: o SVG segue a ordem, e o
+    fundo branco dela encobre o eletroduto que chega ao centro."""
     vistos, resultado = set(), []
 
     def visitar(obj):
@@ -474,7 +475,7 @@ def objetos_2d(fontes):
 
     for fonte in fontes:
         visitar(fonte)
-    return resultado
+    return sorted(resultado, key=lambda obj: getattr(obj, "Simbolo", "") == "luz_teto")
 
 
 def _get_svg():

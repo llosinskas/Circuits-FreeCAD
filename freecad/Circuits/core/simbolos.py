@@ -139,7 +139,7 @@ CATALOGO = {
     "ar_condicionado": _ponto("Ar-condicionado", "Ponto para ar-condicionado, em circuito exclusivo", ENERGIA, TUE, 1500, 0.9, 220, "F+F", 2200),
     "ventilador": _ponto("Ventilador", "Ponto para ventilador de teto", ENERGIA, ILUM, 100, 0.8, 127, "F+N", 2800, (100.0, 100.0, 50.0)),
     "ponto_forca": _ponto("Ponto de força", "Ponto de força para equipamento de uso específico", ENERGIA, TUE, 1000, 0.9, 220, "F+F", 300),
-    "luz_teto": _ponto("Luz de teto", "Ponto de luz no teto", ILUMINACAO, ILUM, 100, 1.0, 127, "F+N", 2800, (100.0, 100.0, 50.0)),
+    "luz_teto": _ponto("Luz de teto", "Ponto de luz no teto: potência (VA) em cima, circuito e comando embaixo", ILUMINACAO, ILUM, 100, 1.0, 127, "F+N", 2800, (100.0, 100.0, 50.0)),
     "arandela": _ponto("Arandela", "Ponto de luz na parede", ILUMINACAO, ILUM, 100, 1.0, 127, "F+N", 2100),
     "fluorescente": _ponto("Luminária tubular", "Luminária tubular (fluorescente ou LED) no teto", ILUMINACAO, ILUM, 40, 0.9, 127, "F+N", 2800, (1200.0, 100.0, 50.0)),
     "embutida": _ponto("Luz embutida", "Luminária embutida ou spot no forro", ILUMINACAO, ILUM, 20, 1.0, 127, "F+N", 2800, (100.0, 100.0, 50.0)),
@@ -311,7 +311,7 @@ def _unitario(simbolo):
             ("linha", -0.4, 0.4, 0.4, -0.4),
         ]
     if simbolo == "luz_teto":
-        return [("circulo", 0, 0, 0.5), ("linha", -0.5, 0, 0.5, 0), ("linha", 0, -0.5, 0, 0.5)]
+        return [("circulo", 0, 0, 0.5), ("linha", -0.5, 0, 0.5, 0), ("linha", 0, 0, 0, -0.5)]  # na planta, geometria_luz
     if simbolo == "arandela":
         return [("arco", 0, 0, 0.5, 0, 180), ("linha", -0.5, 0, 0.5, 0), ("linha", 0, 0, 0, 0.5)]
     if simbolo == "fluorescente":
@@ -519,6 +519,123 @@ def sigla_interruptor(tipo, tamanho=1.0, fixacao="Centro", angulo=0.0, raio=None
                 linhas.append(("linha", *ponto(inicio + x1, y1), *ponto(inicio + x2, y2)))
         inicio += largura_letra + _ESPACO_LETRAS
     return linhas
+
+
+# Traços dos números e das letras minúsculas do texto dentro dos símbolos: altura 1, com descendentes até -0.25.
+_O = [(0.15, 0), (0, 0.15), (0, 0.45), (0.15, 0.6), (0.35, 0.6), (0.5, 0.45), (0.5, 0.15), (0.35, 0), (0.15, 0)]
+_TRACOS = {
+    "0": (0.6, [[(0.18, 0), (0, 0.2), (0, 0.8), (0.18, 1), (0.42, 1), (0.6, 0.8), (0.6, 0.2), (0.42, 0), (0.18, 0)]]),
+    "1": (0.35, [[(0, 0.75), (0.35, 1), (0.35, 0)]]),
+    "2": (0.6, [[(0, 0.8), (0.17, 1), (0.43, 1), (0.6, 0.83), (0.6, 0.62), (0, 0), (0.6, 0)]]),
+    "3": (0.6, [[(0, 1), (0.6, 1), (0.27, 0.6), (0.43, 0.6), (0.6, 0.43), (0.6, 0.17), (0.43, 0), (0.17, 0), (0, 0.15)]]),
+    "4": (0.6, [[(0.45, 0), (0.45, 1), (0, 0.32), (0.6, 0.32)]]),
+    "5": (0.6, [[(0.55, 1), (0.05, 1), (0, 0.55), (0.4, 0.62), (0.6, 0.45), (0.6, 0.18), (0.42, 0), (0.15, 0), (0, 0.14)]]),
+    "6": (0.6, [[(0.52, 1), (0.2, 0.75), (0, 0.4), (0, 0.18), (0.18, 0), (0.42, 0), (0.6, 0.18), (0.6, 0.38),
+                 (0.42, 0.56), (0.18, 0.56), (0, 0.4)]]),
+    "7": (0.6, [[(0, 1), (0.6, 1), (0.2, 0)]]),
+    "8": (0.6, [[(0.18, 0.54), (0.03, 0.68), (0.03, 0.86), (0.18, 1), (0.42, 1), (0.57, 0.86), (0.57, 0.68), (0.42, 0.54),
+                 (0.18, 0.54), (0, 0.38), (0, 0.17), (0.18, 0), (0.42, 0), (0.6, 0.17), (0.6, 0.38), (0.42, 0.54)]]),
+    "9": (0.6, [[(0.08, 0), (0.4, 0.25), (0.6, 0.6), (0.6, 0.82), (0.42, 1), (0.18, 1), (0, 0.82), (0, 0.62),
+                 (0.18, 0.44), (0.42, 0.44), (0.6, 0.6)]]),
+    "a": (0.5, [_O, [(0.5, 0.6), (0.5, 0)]]),
+    "b": (0.5, [_O, [(0, 1), (0, 0)]]),
+    "c": (0.45, [[(0.45, 0.5), (0.33, 0.6), (0.15, 0.6), (0, 0.45), (0, 0.15), (0.15, 0), (0.33, 0), (0.45, 0.1)]]),
+    "d": (0.5, [_O, [(0.5, 1), (0.5, 0)]]),
+    "e": (0.5, [[(0, 0.32), (0.5, 0.32), (0.5, 0.45), (0.35, 0.6), (0.15, 0.6), (0, 0.45), (0, 0.15), (0.15, 0),
+                 (0.35, 0), (0.48, 0.1)]]),
+    "f": (0.4, [[(0.4, 1), (0.28, 1), (0.15, 0.85), (0.15, 0)], [(0, 0.6), (0.37, 0.6)]]),
+    "g": (0.5, [_O, [(0.5, 0.6), (0.5, -0.1), (0.35, -0.25), (0.05, -0.25)]]),
+    "h": (0.5, [[(0, 1), (0, 0)], [(0, 0.42), (0.18, 0.6), (0.35, 0.6), (0.5, 0.45), (0.5, 0)]]),
+    "i": (0.1, [[(0.05, 0.6), (0.05, 0)], [(0.05, 0.85), (0.05, 0.95)]]),
+    "j": (0.3, [[(0.25, 0.6), (0.25, -0.1), (0.1, -0.25), (0, -0.25)], [(0.25, 0.85), (0.25, 0.95)]]),
+    "k": (0.45, [[(0, 1), (0, 0)], [(0.42, 0.6), (0, 0.22)], [(0.15, 0.36), (0.45, 0)]]),
+    "l": (0.2, [[(0, 1), (0, 0.12), (0.12, 0), (0.2, 0)]]),
+    "m": (0.75, [[(0, 0.6), (0, 0)], [(0, 0.45), (0.15, 0.6), (0.25, 0.6), (0.37, 0.47), (0.37, 0)],
+                 [(0.37, 0.45), (0.52, 0.6), (0.62, 0.6), (0.75, 0.47), (0.75, 0)]]),
+    "n": (0.5, [[(0, 0.6), (0, 0)], [(0, 0.42), (0.18, 0.6), (0.35, 0.6), (0.5, 0.45), (0.5, 0)]]),
+    "o": (0.5, [_O]),
+    "p": (0.5, [_O, [(0, 0.6), (0, -0.25)]]),
+    "q": (0.5, [_O, [(0.5, 0.6), (0.5, -0.25)]]),
+    "r": (0.35, [[(0, 0.6), (0, 0)], [(0, 0.4), (0.18, 0.6), (0.35, 0.6)]]),
+    "s": (0.45, [[(0.43, 0.52), (0.32, 0.6), (0.13, 0.6), (0.02, 0.5), (0.02, 0.4), (0.13, 0.32), (0.32, 0.28), (0.45, 0.2),
+                  (0.45, 0.1), (0.32, 0), (0.12, 0), (0, 0.08)]]),
+    "t": (0.38, [[(0.13, 0.9), (0.13, 0.12), (0.25, 0), (0.38, 0)], [(0, 0.6), (0.36, 0.6)]]),
+    "u": (0.5, [[(0, 0.6), (0, 0.15), (0.15, 0), (0.32, 0), (0.5, 0.18)], [(0.5, 0.6), (0.5, 0)]]),
+    "v": (0.5, [[(0, 0.6), (0.25, 0), (0.5, 0.6)]]),
+    "w": (0.75, [[(0, 0.6), (0.18, 0), (0.37, 0.5), (0.57, 0), (0.75, 0.6)]]),
+    "x": (0.45, [[(0, 0.6), (0.45, 0)], [(0.45, 0.6), (0, 0)]]),
+    "y": (0.5, [[(0, 0.6), (0.25, 0)], [(0.5, 0.6), (0.15, -0.25), (0, -0.25)]]),
+    "z": (0.45, [[(0, 0.6), (0.45, 0.6), (0, 0), (0.45, 0)]]),
+    ",": (0.15, [[(0.15, 0.1), (0.15, 0), (0, -0.17)]]),
+    ".": (0.1, [[(0.05, 0), (0.05, 0.1)]]),
+    "-": (0.4, [[(0, 0.4), (0.4, 0.4)]]),
+}
+
+
+def texto_em_tracos(texto, altura):
+    """(largura, linhas) do texto desenhado com traços, a partir de (0, 0) na base da primeira letra.
+
+    Maiúsculas saem como minúsculas; o caractere sem desenho é ignorado.
+    """
+    linhas, x = [], 0.0
+    letras = [_TRACOS[c] for c in str(texto).lower() if c in _TRACOS]
+    for largura, polilinhas in letras:
+        for pontos in polilinhas:
+            linhas += [("linha", (x + x1) * altura, y1 * altura, (x + x2) * altura, y2 * altura)
+                       for (x1, y1), (x2, y2) in zip(pontos, pontos[1:])]
+        x += largura + _ESPACO_LETRAS
+    return (max(0.0, x - _ESPACO_LETRAS) * altura if letras else 0.0), linhas
+
+
+# --- luz de teto: círculo com a potência, o circuito e o comando dentro -----------------------------
+
+AMPLIACAO_LUZ = 2.0  # diâmetro do círculo / Tamanho: 8 mm em 1:50, para o texto de dentro ser legível
+# Campos do texto em raios: (x do meio, y da base, altura, meia largura disponível)
+_CAMPO_POTENCIA = (0.0, 0.17, 0.5, 0.62)
+_CAMPO_CIRCUITO = (-0.4, -0.62, 0.44, 0.3)
+_CAMPO_COMANDO = (0.36, -0.6, 0.5, 0.26)
+_CAMPO_CIRCUITO_SOZINHO = (0.0, -0.67, 0.5, 0.62)
+
+
+def ampliacao(simbolo):
+    """Quantas vezes o desenho na planta é maior que o ``Tamanho`` do ponto (a luz de teto leva texto dentro)."""
+    return AMPLIACAO_LUZ if simbolo == "luz_teto" else 1.0
+
+
+def texto_da_potencia(potencia_va):
+    """'100', '12,5'; '' sem potência."""
+    return f"{round(float(potencia_va or 0), 1):g}".replace(".", ",") if potencia_va else ""
+
+
+def geometria_luz(diametro, potencia="", circuito="", comando="", angulo=0.0):
+    """Luz de teto: círculo dividido, com a potência em cima e, embaixo, o circuito e a letra do comando.
+
+    Args:
+        potencia, circuito, comando: textos; sem comando, o circuito fica no meio.
+        angulo: rotação do símbolo na planta [graus]: o desenho gira ao contrário e fica de pé.
+    Returns:
+        Primitivas; a primeira é o círculo.
+    """
+    raio = diametro / 2.0
+    potencia, circuito, comando = (str(t or "").strip() for t in (potencia, circuito, comando))
+    linhas = [("linha", -raio, 0.0, raio, 0.0)]
+    if comando:
+        linhas.append(("linha", 0.0, 0.0, 0.0, -raio))
+    for texto, campo in ((potencia, _CAMPO_POTENCIA), (circuito, _CAMPO_CIRCUITO if comando else _CAMPO_CIRCUITO_SOZINHO),
+                         (comando, _CAMPO_COMANDO)):
+        meio, base, altura, meia_largura = (v * raio for v in campo)
+        largura, _ = texto_em_tracos(texto, altura)
+        if not largura:
+            continue
+        reducao = min(1.0, 2 * meia_largura / largura)  # texto comprido: letras menores
+        largura, tracos = texto_em_tracos(texto, altura * reducao)
+        dx, dy = meio - largura / 2.0, base + altura * (1 - reducao) / 2.0
+        linhas += [("linha", x1 + dx, y1 + dy, x2 + dx, y2 + dy) for _, x1, y1, x2, y2 in tracos]
+    cosseno, seno = math.cos(math.radians(angulo)), math.sin(math.radians(angulo))
+    if angulo:
+        linhas = [("linha", x1 * cosseno + y1 * seno, y1 * cosseno - x1 * seno, x2 * cosseno + y2 * seno,
+                   y2 * cosseno - x2 * seno) for _, x1, y1, x2, y2 in linhas]
+    return [("circulo", 0, 0, raio)] + linhas
 
 
 def limites_de(primitivas):

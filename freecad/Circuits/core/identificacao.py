@@ -121,7 +121,7 @@ _CONDUTORES_INTERRUPTOR = {
 
 
 def condutores_no_ponto(tipo, ligacao="F+N", comando="", tipo_interruptor="Simples", secoes=1):
-    """Condutores que chegam à caixa, para a identificação dos cabos na planta.
+    """Condutores que chegam à caixa, para a fiação dos pontos na planta.
 
     F = fase, N = neutro, T = terra, R = retorno. Exemplos: tomada 'F+N+T';
     chuveiro em duas fases '2F+T'; luminária comandada por interruptor 'R+N+T';
@@ -148,11 +148,6 @@ def condutores_no_ponto(tipo, ligacao="F+N", comando="", tipo_interruptor="Simpl
     else:
         partes = (["F"] if fases == 1 else [f"{fases}F"]) + (["N"] if fases == 1 else [])
     return "+".join(partes + ["T"])
-
-
-def texto_cabos(secao, condutores):
-    """Identificação dos cabos: seção e condutores, como '#2,5 F+N+T'."""
-    return f"#{float(secao):g} {condutores}".replace(".", ",")
 
 
 def texto_ponto(circuito="", comando="", potencia_va=None):
