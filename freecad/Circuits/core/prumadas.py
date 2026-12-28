@@ -342,9 +342,31 @@ def altura_do_leque(rotulos, altura_texto):
     return _raio_da_bolinha(rotulos, altura_texto) * (2.0 + _colunas_de_bolinhas(n)[1] * (n - 1))
 
 
-def leque_de_setas(x, y, rotulos, comprimento, altura_texto, altura_leque=None):
-    """Uma seta para cada apartamento, saindo do ponto (x, y) em leque para a direita, com uma bolinha com o
-    número dele na ponta. Cabe em ``altura_leque`` [mm] (a letra diminui); sem ela, a altura que precisar.
+def dividir_lados(rotulos):
+    """(esquerda, direita): a primeira metade dos apartamentos à esquerda da prumada e o resto à direita."""
+    if len(rotulos) > MAXIMO_SETAS:
+        return [], list(rotulos)
+    meio = len(rotulos) // 2
+    return list(rotulos[:meio]), list(rotulos[meio:])
+
+
+def altura_dos_lados(rotulos, altura_texto):
+    return max(altura_do_leque(lado, altura_texto) for lado in dividir_lados(rotulos))
+
+
+def leque_dos_dois_lados(x_esquerda, x_direita, y, rotulos, comprimento, altura_texto, altura_leque=None):
+    """``leque_de_setas`` de cada metade de ``dividir_lados``, para fora da prumada, com a mesma letra."""
+    lados = dividir_lados(rotulos)
+    if altura_leque and len(rotulos) <= MAXIMO_SETAS and rotulos:
+        altura_texto = min(altura_texto, altura_texto * altura_leque / altura_dos_lados(rotulos, altura_texto))
+    esquerda = leque_de_setas(x_esquerda, y, lados[0], comprimento, altura_texto, sentido=-1)
+    direita = leque_de_setas(x_direita, y, lados[1], comprimento, altura_texto)
+    return tuple(e + d for e, d in zip(esquerda, direita))
+
+
+def leque_de_setas(x, y, rotulos, comprimento, altura_texto, sentido=1):
+    """Uma seta para cada apartamento, saindo do ponto (x, y) em leque para a direita (``sentido`` 1) ou para a
+    esquerda (-1), com uma bolinha com o número dele na ponta.
 
     Returns:
         (linhas, circulos, textos).
@@ -359,21 +381,21 @@ def leque_de_setas(x, y, rotulos, comprimento, altura_texto, altura_leque=None):
     n = len(rotulos)
     colunas, fator = _colunas_de_bolinhas(n)
     texto = altura_texto
-    if altura_leque and not faixa:
-        texto = min(texto, texto * altura_leque / altura_do_leque(rotulos, texto))
     raio = _raio_da_bolinha(rotulos, texto)
-    joelho = x + comprimento * 0.3
+    joelho = x + sentido * comprimento * 0.3
     for j, rotulo in enumerate(rotulos):
         yj = y - (j - (n - 1) / 2.0) * fator * raio  # o primeiro em cima
         seta = min(60.0, texto * 0.6)
-        ponta = x + comprimento + (j % colunas) * (2.1 * raio + seta)
+        ponta = x + sentido * (comprimento + (j % colunas) * (2.1 * raio + seta))
         linhas += [(x, y, joelho, yj), (joelho, yj, ponta, yj),
-                   (ponta, yj, ponta - seta, yj + seta * 0.55), (ponta, yj, ponta - seta, yj - seta * 0.55)]
+                   (ponta, yj, ponta - sentido * seta, yj + seta * 0.55),
+                   (ponta, yj, ponta - sentido * seta, yj - seta * 0.55)]
         if faixa:
             textos.append((ponta + texto * 0.3, yj - texto * 0.4, rotulo, texto, 0.0))
             continue
-        circulos.append((ponta + raio, yj, raio))
-        textos.append((ponta + raio - len(rotulo) * LARGURA_LETRA * texto / 2.0, yj - texto * 0.4, rotulo, texto, 0.0))
+        centro = ponta + sentido * raio
+        circulos.append((centro, yj, raio))
+        textos.append((centro - len(rotulo) * LARGURA_LETRA * texto / 2.0, yj - texto * 0.4, rotulo, texto, 0.0))
     return linhas, circulos, textos
 
 
@@ -389,10 +411,10 @@ def esquema(resultado, titulo="ESQUEMA VERTICAL DAS PRUMADAS"):
     h = ALTURA_TEXTO_ESQUEMA
     if not andares or not sistemas:
         return {"linhas": [], "circulos": [], "textos": [], "limites": (0.0, 0.0, 0.0, 0.0)}
-    x_primeira = 2600.0
+    x_primeira = 3200.0
     largura = x_primeira + COLUNA_ESQUEMA * len(sistemas)
     numeros = numeracao(andares)
-    altura_leque = max([ALTURA_LEQUE_MM] + [altura_do_leque(n, TEXTO_MINIMO_BOLINHA) for n in numeros.values()])
+    altura_leque = max([ALTURA_LEQUE_MM] + [altura_dos_lados(n, TEXTO_MINIMO_BOLINHA) for n in numeros.values()])
     passo_andar = PASSO_ANDAR_ESQUEMA + altura_leque - ALTURA_LEQUE_MM
     y_de = {a["nome"]: i * passo_andar for i, a in enumerate(andares)}
     for a in andares:
@@ -420,8 +442,9 @@ def esquema(resultado, titulo="ESQUEMA VERTICAL DAS PRUMADAS"):
             textos.append((x + 80.0, y_texto, descricao_trecho(t), h * 0.75, 0.0))
         base = andares[0]["nome"]  # as unidades do andar da origem saem direto dela, sem caixa de passagem
         if chave != "emergencia" and numeros[base]:
-            for lista, novas in zip((linhas, circulos, textos), leque_de_setas(
-                    x + 20.0, y_de[base] + 80.0 + altura_leque / 2.0, numeros[base], 760.0, h * 0.6, altura_leque)):
+            for lista, novas in zip((linhas, circulos, textos), leque_dos_dois_lados(
+                    x - 20.0, x + 20.0, y_de[base] + 80.0 + altura_leque / 2.0, numeros[base], 560.0, h * 0.6,
+                    altura_leque)):
                 lista += novas
         for nome in s["derivacoes"]:
             y = y_de[nome] + 80.0 + altura_leque / 2.0
@@ -431,8 +454,8 @@ def esquema(resultado, titulo="ESQUEMA VERTICAL DAS PRUMADAS"):
                 _seta(linhas, x + 80.0, y, x + 700.0)
                 textos.append((x + 720.0, y - h * 0.4, "circuito do andar", h * 0.7, 0.0))
                 continue
-            for lista, novas in zip((linhas, circulos, textos),
-                                    leque_de_setas(x + 80.0, y, numeros[nome], 700.0, h * 0.6, altura_leque)):
+            for lista, novas in zip((linhas, circulos, textos), leque_dos_dois_lados(
+                    x - 80.0, x + 80.0, y, numeros[nome], 500.0, h * 0.6, altura_leque)):
                 lista += novas
     topo_desenho = y_de[andares[-1]["nome"]] + passo_andar * 0.55 + 4 * h
     textos.append((0.0, topo_desenho, titulo, h * 1.4, 0.0))
@@ -482,21 +505,22 @@ def simbolo_planta(resultado, indice):
         trecho = s["trechos"][min(indice, len(s["trechos"]) - 1)] if sentido != "chega" else s["trechos"][-1]
         textos.append((0.0, -r - (k + 1) * h * 1.5, f"{s['sigla']}: {descricao_trecho(trecho)} {sentido}", h, 0.0))
     largura = max(1, len(presentes)) * 2.6 * r
-    topo = r * 1.5
-    # Derivação do andar: uma seta e uma bolinha com o número para cada apartamento, para cima e à direita
-    # dos círculos, longe dos textos dos trechos, que ficam embaixo.
+    topo, esquerda = r * 1.5, -r
+    # Derivação do andar: uma seta e uma bolinha com o número para cada apartamento, para cima e dos dois
+    # lados dos círculos, longe dos textos dos trechos, que ficam embaixo.
     rotulos = numeracao(andares).get(andares[indice]["nome"], []) if indice < len(andares) else []
     if rotulos and any(chave != "emergencia" for chave, _, _ in presentes):
-        altura_leque = altura_do_leque(rotulos, h * 0.8)
+        altura_leque = altura_dos_lados(rotulos, h * 0.8)
         x0 = (len(presentes) - 1) * 2.6 * r + r * 1.6
-        novas, bolinhas, numeros = leque_de_setas(x0, altura_leque / 2.0 - r * 0.8, rotulos, 450.0, h * 0.8)
+        novas, bolinhas, numeros = leque_dos_dois_lados(-r * 1.4, x0, altura_leque / 2.0 - r * 0.8, rotulos, 300.0, h * 0.8)
         linhas += novas
         circulos += bolinhas
         textos += numeros
-        largura = max([largura, x0 + 450.0 + h * 4] + [x + raio for x, _, raio in bolinhas])
+        largura = max([largura, x0 + 300.0 + h * 4] + [x + raio for x, _, raio in bolinhas])
+        esquerda = min([esquerda] + [x - raio for x, _, raio in bolinhas])
         topo = max(topo, altura_leque - r * 0.8 + h)
     return {"linhas": linhas, "circulos": circulos, "textos": textos,
-            "limites": (-r, -r - (len(presentes) + 1) * h * 1.5, largura, topo)}
+            "limites": (esquerda, -r - (len(presentes) + 1) * h * 1.5, largura, topo)}
 
 
 AFASTAMENTO_SIMBOLO_MM = (400.0, -300.0)  # do ponto do shaft ao símbolo em planta, no sistema do objeto
@@ -543,10 +567,11 @@ def girar(desenho, angulo, deslocamento=(0.0, 0.0)):
 
 def simbolo_girado(resultado, indice, angulo):
     """``simbolo_planta`` afastado do shaft (``AFASTAMENTO_SIMBOLO_MM``) e girado com o objeto, com a
-    origem no ponto do shaft."""
-    a = math.radians(angulo)
-    deslocamento = _gira(*AFASTAMENTO_SIMBOLO_MM, math.cos(a), math.sin(a))
-    return girar(simbolo_planta(resultado, indice), angulo, deslocamento)
+    origem no ponto do shaft. As bolinhas da esquerda empurram o símbolo, para não ficarem sobre o shaft."""
+    a, desenho = math.radians(angulo), simbolo_planta(resultado, indice)
+    x, y = AFASTAMENTO_SIMBOLO_MM
+    x += max(0.0, -desenho["limites"][0] - RAIO_SIMBOLO_MM)
+    return girar(desenho, angulo, _gira(x, y, math.cos(a), math.sin(a)))
 
 
 # --- 3D -------------------------------------------------------------------------------------------

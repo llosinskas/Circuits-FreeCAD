@@ -145,6 +145,33 @@ class TestDesenhos(unittest.TestCase):
                 if y1 == y2 and min(x1, x2) < x + largura and max(x1, x2) > x:
                     self.assertFalse(y < y1 < y + altura * 0.8, texto)
 
+    def test_apartamentos_dos_dois_lados_da_prumada(self):
+        self.assertEqual(p.dividir_lados(["101"]), ([], ["101"]))
+        self.assertEqual(p.dividir_lados(["101", "102", "103"]), (["101"], ["102", "103"]))
+        muitos = [str(i) for i in range(101, 141)]
+        self.assertEqual(p.dividir_lados(muitos), ([], muitos))  # a faixa "101 a 140" fica inteira
+        r = p.dimensionar(predio(2), {"sistemas": ["energia"]})
+        e = p.esquema(r)
+        eixo = next(x1 for x1, y1, x2, y2 in e["linhas"] if x1 == x2 and abs(y2 - y1) > 1500) + 20.0
+        x = {t[2]: t[0] for t in e["textos"]}
+        self.assertTrue(max(x["101"], x["102"]) < eixo < min(x["103"], x["104"]))
+        x = {t[2]: t[0] for t in p.simbolo_planta(r, 1)["textos"]}
+        self.assertTrue(max(x["101"], x["102"]) < x["E"] < min(x["103"], x["104"]))
+        # o símbolo continua ao lado do shaft, sem passar por cima dele
+        self.assertGreaterEqual(p.simbolo_girado(r, 1, 0.0)["limites"][0], 300.0)
+
+    def test_bolinhas_do_esquema_fora_dos_outros_textos(self):
+        for unidades in (4, 24):
+            e = p.esquema(p.dimensionar(predio(3, unidades)))
+            for x, y, texto, altura, _ in e["textos"]:
+                if re.fullmatch(r"\d{3}", texto):
+                    continue
+                largura = len(texto) * altura * p.LARGURA_LETRA
+                for cx, cy, raio in e["circulos"]:
+                    dx = max(x - cx, 0.0, cx - x - largura)
+                    dy = max(y - cy, 0.0, cy - y - altura)
+                    self.assertGreaterEqual(math.hypot(dx, dy), raio, texto)
+
     def test_bolinhas_sem_sobrepor(self):
         for unidades in (1, 2, 3, 4, 8, 13, 24):
             r = p.dimensionar([p.andar("Subsolo 1", -3000, unidades), p.andar("Térreo", 0, 0),
