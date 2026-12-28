@@ -304,7 +304,7 @@ Em cada parte: **objetivo**, **prepare antes**, **roteiro** (o que clicar e o qu
 
 **Bloco B – Prumadas verticais (6 min)**
 1. **Verticais ▾ > Prumadas verticais**: escolha energia, dados, interfone e emergência; mostre a tabela de andares e a prévia.
-2. Clique na planta para posicionar: o símbolo por pavimento, com uma seta por apartamento (AP1, AP2...), e o esquema vertical.
+2. Clique na planta para posicionar: o símbolo por pavimento, com uma bolinha numerada por apartamento (101, 102...), e o esquema vertical.
 3. Gire o objeto: os símbolos acompanham.
 
 **Resultado para mostrar:** colunas de medição em 3D, o mural e o esquema das prumadas.

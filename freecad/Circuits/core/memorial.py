@@ -1063,12 +1063,12 @@ def _secao_prumadas(dados):
         if len(lista) > 1:
             blocos.append(("subtitulo", item["nome"]))
         for s in resultado["sistemas"].values():
-            linhas = [[f"{t['de']} → {t['ate']}", br(t["comprimento"]), str(t["cabos"]),
-                       regras_prumadas.descricao_trecho(t).split(" (")[0], br(100.0 * t["taxa"], 1)]
+            linhas = [[f"{t['de']} → {t['ate']}", br(t["comprimento"]), t.get("cabo") or str(t["cabos"]),
+                       regras_prumadas.infraestrutura_do_trecho(t), br(100.0 * t["taxa"], 1)]
                       for t in s["trechos"]]
             blocos += [("subtitulo", f"{s['sigla']} - {s['nome']} (origem: {s['origem']})"),
                        ("tabela", ["Trecho", "L [m]", "Cabos", "Eletroduto ou eletrocalha", "Taxa [%]"], linhas,
-                        [2.6, 0.8, 0.8, 2.0, 0.9])]
+                        [2.4, 0.7, 1.5, 1.9, 0.8])]
             blocos += [("aviso", a) for a in s["avisos"]]
             avisos += [f"Prumada {s['sigla']}: {a}" for a in s["avisos"]]
         blocos += [("subtitulo", "Materiais das prumadas"),

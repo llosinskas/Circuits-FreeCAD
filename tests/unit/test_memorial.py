@@ -292,7 +292,7 @@ class TestPrumadasNoMemorial(unittest.TestCase):
         self.assertIn("E - Energia (alimentadores das unidades) (origem: Centro de medição)", subtitulos)
         self.assertIn("Esquema vertical", subtitulos)
         energia = next(b for b in blocos if b[0] == "tabela" and b[2] and b[2][0][0] == "Térreo → 1º")
-        self.assertEqual(energia[2][0][2], "48")  # 12 unidades × 4 condutores
+        self.assertEqual(energia[2][0][2], "12 × (4 × 16 mm²)")  # 12 unidades × 4 condutores
         self.assertTrue(any(b[0] == "desenho" for b in blocos))
 
 

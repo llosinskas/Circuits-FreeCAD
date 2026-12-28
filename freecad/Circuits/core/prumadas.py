@@ -10,6 +10,8 @@ iluminação de emergência) fica no andar mais baixo; cada andar acima com unid
 numa caixa de passagem. Unidades em mm, comprimentos de cabo em m.
 """
 import math
+import re
+import unicodedata
 
 from freecad.Circuits.core import ocupacao
 
@@ -124,15 +126,27 @@ def _cabos_da_unidade(sistema, p):
     return []
 
 
-def descricao_trecho(trecho):
-    """Texto curto do trecho: ``3 × Ø1 1/2" (24 cabos)`` ou ``Eletrocalha 200 × 50 (48 cabos)``."""
+def texto_do_cabo(quantidade, condutores, secao):
+    """'12 × (4 × 16 mm²)': alimentadores (ou circuitos) × condutores de cada um; com um só, '4 × 16 mm²'."""
+    cabo = f"{int(condutores)} × {_br(secao)} mm²"
+    return f"{int(quantidade)} × ({cabo})" if quantidade > 1 else cabo
+
+
+def infraestrutura_do_trecho(trecho):
+    """``3 × Ø1 1/2"`` ou ``Eletrocalha 200 × 50``; '-' se não passa nada."""
     if trecho.get("eletrocalha"):
-        base = f"Eletrocalha {trecho['eletrocalha']} × {ABA_ELETROCALHA_MM:.0f}"
-    elif trecho["dutos"]:
-        base = f"{trecho['dutos']} × Ø{trecho['nominal']}\"" if trecho["dutos"] > 1 else f"Ø{trecho['nominal']}\""
-    else:
-        return "-"
-    return f"{base} ({trecho['cabos']} cabos)"
+        return f"Eletrocalha {trecho['eletrocalha']} × {ABA_ELETROCALHA_MM:.0f}"
+    if trecho["dutos"]:
+        return f"{trecho['dutos']} × Ø{trecho['nominal']}\"" if trecho["dutos"] > 1 else f"Ø{trecho['nominal']}\""
+    return "-"
+
+
+def descricao_trecho(trecho):
+    """Texto do trecho: ``12 × Ø1" · 12 × (4 × 16 mm²)`` na elétrica, ``3 × Ø1 1/2" (24 cabos)`` nos outros."""
+    base = infraestrutura_do_trecho(trecho)
+    if base == "-":
+        return base
+    return f"{base} · {trecho['cabo']}" if trecho.get("cabo") else f"{base} ({trecho['cabos']} cabos)"
 
 
 def dimensionar(andares, parametros=None):
@@ -144,7 +158,7 @@ def dimensionar(andares, parametros=None):
     Returns:
         {'andares' (em ordem), 'parametros', 'sistemas': {chave: {'nome', 'sigla', 'origem', 'trechos':
          [{'de', 'ate', 'cota_de', 'cota_ate', 'comprimento' [m], 'cabos', 'dutos', 'nominal', 'taxa',
-         'eletrocalha'}], 'derivacoes': {andar: unidades}, 'topo' (índice do último andar atendido),
+         'eletrocalha', 'cabo' (só na elétrica)}], 'derivacoes': {andar: unidades}, 'topo' (índice do último andar atendido),
          'avisos'}}, 'avisos'}.
     """
     p = parametros_com_padroes(parametros)
@@ -163,17 +177,20 @@ def dimensionar(andares, parametros=None):
             de, ate = andares[i], andares[i + 1]
             trecho = {"de": de["nome"], "ate": ate["nome"], "cota_de": de["cota"], "cota_ate": ate["cota"],
                       "comprimento": (ate["cota"] - de["cota"]) / 1000.0, "cabos": 0, "dutos": 0,
-                      "nominal": None, "taxa": 0.0, "eletrocalha": None}
+                      "nominal": None, "taxa": 0.0, "eletrocalha": None, "cabo": None}
             acima = [a for a in andares[i + 1:] if a["unidades"] > 0]
             if chave == "emergencia":
                 diametros = [ocupacao.diametro_do_cabo(p["secao_emergencia"])] * (
                     CONDUTORES_EMERGENCIA * int(p["circuitos_emergencia"]))
                 trecho["cabos"] = len(diametros)
+                trecho["cabo"] = texto_do_cabo(int(p["circuitos_emergencia"]), CONDUTORES_EMERGENCIA,
+                                               p["secao_emergencia"])
                 trecho["dutos"], trecho["nominal"], trecho["taxa"] = _eletrodutos(diametros, internos)
             elif chave == "energia":
                 por_unidade = _cabos_da_unidade("energia", p)
                 unidades = sum(a["unidades"] for a in acima)
                 trecho["cabos"] = unidades * len(por_unidade)
+                trecho["cabo"] = texto_do_cabo(unidades, p["condutores_por_unidade"], p["secao_alimentador"])
                 if p["forma_energia"] == "Eletrocalha":
                     trecho["eletrocalha"], trecho["taxa"] = _eletrocalha(por_unidade * unidades)
                 else:
@@ -247,6 +264,7 @@ def materiais(resultado):
 PASSO_ANDAR_ESQUEMA = 1500.0  # o esquema não é em escala: um andar a cada 1,5 m do desenho
 COLUNA_ESQUEMA = 2800.0
 ALTURA_TEXTO_ESQUEMA = 130.0
+LARGURA_LETRA = 0.6  # largura média de uma letra, em alturas de texto
 
 
 def _seta(linhas, x1, y, x2):
@@ -254,41 +272,109 @@ def _seta(linhas, x1, y, x2):
     linhas += [(x2, y, x2 - 60.0, y + 35.0), (x2, y, x2 - 60.0, y - 35.0)]
 
 
-ALTURA_LEQUE_MM = 560.0  # faixa vertical das setas dos apartamentos, em cada andar do esquema
-MAXIMO_SETAS = 24         # acima disso, uma seta só com "AP1 a APn"
+ALTURA_LEQUE_MM = 560.0  # faixa vertical das bolinhas dos apartamentos, em cada andar do esquema
+MAXIMO_SETAS = 24         # acima disso, uma seta só com "101 a 140"
+TEXTO_MINIMO_BOLINHA = 50.0  # no esquema, o andar com muitas unidades fica mais alto para manter esta letra
+_COM_NUMERO = re.compile(r"(\d+)\s*[ºo°ª.]?\s*(?:pav|andar|subsolo)|(?:pav\w*|andar|subsolo)\s*(\d+)")
 
 
-def rotulos_dos_apartamentos(unidades):
-    """['AP1', 'AP2', ...] para as unidades de um andar."""
-    return [f"AP{i}" for i in range(1, int(unidades) + 1)]
+def _sem_acento(texto):
+    return "".join(c for c in unicodedata.normalize("NFD", str(texto).lower()) if not unicodedata.combining(c))
 
 
-def leque_de_setas(x, y, unidades, comprimento, altura_texto, altura_leque=ALTURA_LEQUE_MM):
-    """Uma seta para cada apartamento, saindo do ponto (x, y) em leque para a direita.
+def numeracao(andares):
+    """Número de cada apartamento: {nome do andar: ['101', '102', ...]}, para os andares em ordem de cota.
+
+    Subsolo 1: B101, B102; subsolo 2: B201; térreo: 01, 02; 1º pavimento: 101; 2º: 201. O número do andar é o
+    do nome ("2º Pavimento", "Subsolo 1") ou, sem ele, a posição a partir do térreo (o andar com esse nome;
+    senão, o de baixo do 1º pavimento ou o de cota mais perto de zero). Um andar sem número cuja posição já é de
+    outro (mezanino) usa a inicial do nome: M01.
+    """
+    nomes = [_sem_acento(a["nome"]) for a in andares]
+    fixos = {}
+    for i, nome in enumerate(nomes):
+        achado = _COM_NUMERO.search(nome)
+        if achado:
+            fixos[i] = int(achado.group(1) or achado.group(2)) * (-1 if "subsolo" in nome else 1)
+    terreo = next((i for i, nome in enumerate(nomes) if "terreo" in nome and i not in fixos), None)
+    if terreo is None:
+        acima = next((i for i in sorted(fixos) if fixos[i] > 0), None)
+        if acima is not None:
+            terreo = acima - fixos[acima]
+        elif andares:
+            terreo = min(range(len(andares)), key=lambda i: abs(andares[i]["cota"]))
+    else:
+        fixos[terreo] = 0
+    numeros, usados = dict(fixos), set(fixos.values())
+    subindo = range(max(0, terreo or 0), len(andares))
+    descendo = range(min(terreo or 0, len(andares)) - 1, -1, -1)
+    for ordem, passo in ((subindo, 1), (descendo, -1)):
+        atual = 0 if passo < 0 else -1  # o primeiro que sobe é o próprio térreo
+        for i in ordem:
+            if i not in numeros:
+                numeros[i] = atual + passo if atual + passo not in usados else None
+                usados.add(numeros[i])
+            atual = numeros[i] if numeros[i] is not None else atual
+    resultado = {}
+    for i, a in enumerate(andares):
+        n = numeros[i]
+        prefixo = (nomes[i][:1].upper() or "X") if n is None else "" if n == 0 else str(n) if n > 0 else f"B{-n}"
+        casas = max(2, len(str(a["unidades"])))
+        resultado[a["nome"]] = [f"{prefixo}{j:0{casas}d}" for j in range(1, a["unidades"] + 1)]
+    return resultado
+
+
+def _colunas_de_bolinhas(n):
+    """(colunas, distância entre setas em raios): com mais de três, as bolinhas alternam em duas colunas."""
+    return (1, 2.15) if n <= 3 else (2, 1.12)
+
+
+def _raio_da_bolinha(rotulos, altura_texto):
+    letras = max([3] + [len(r) for r in rotulos])  # "01" com a bolinha do tamanho das de "101"
+    return 1.12 * math.hypot(letras * LARGURA_LETRA * altura_texto / 2.0, altura_texto / 2.0)
+
+
+def altura_do_leque(rotulos, altura_texto):
+    """Altura [mm] das bolinhas dos ``rotulos`` com a letra de ``altura_texto``."""
+    n = len(rotulos)
+    if not n or n > MAXIMO_SETAS:
+        return 0.0
+    return _raio_da_bolinha(rotulos, altura_texto) * (2.0 + _colunas_de_bolinhas(n)[1] * (n - 1))
+
+
+def leque_de_setas(x, y, rotulos, comprimento, altura_texto, altura_leque=None):
+    """Uma seta para cada apartamento, saindo do ponto (x, y) em leque para a direita, com uma bolinha com o
+    número dele na ponta. Cabe em ``altura_leque`` [mm] (a letra diminui); sem ela, a altura que precisar.
 
     Returns:
-        (linhas, textos): textos (x, y, 'APn', altura, 0) na ponta de cada seta.
+        (linhas, circulos, textos).
     """
-    linhas, textos = [], []
-    rotulos = rotulos_dos_apartamentos(unidades)
+    linhas, circulos, textos = [], [], []
+    rotulos = [str(r) for r in rotulos]
     if not rotulos:
-        return linhas, textos
-    if len(rotulos) > MAXIMO_SETAS:
-        rotulos = [f"AP1 a AP{len(rotulos)}"]
+        return linhas, circulos, textos
+    faixa = len(rotulos) > MAXIMO_SETAS
+    if faixa:
+        rotulos = [f"{rotulos[0]} a {rotulos[-1]}"]
     n = len(rotulos)
-    passo = altura_leque / (n - 1) if n > 1 else 0.0
-    passo = min(passo, altura_texto * 1.6) if n > 1 else 0.0
-    texto = min(altura_texto, passo * 0.75) if n > 1 else altura_texto
+    colunas, fator = _colunas_de_bolinhas(n)
+    texto = altura_texto
+    if altura_leque and not faixa:
+        texto = min(texto, texto * altura_leque / altura_do_leque(rotulos, texto))
+    raio = _raio_da_bolinha(rotulos, texto)
     joelho = x + comprimento * 0.3
     for j, rotulo in enumerate(rotulos):
-        yj = y - (j - (n - 1) / 2.0) * passo  # AP1 em cima
-        linhas.append((x, y, joelho, yj))
-        ponta = x + comprimento
-        linhas.append((joelho, yj, ponta, yj))
+        yj = y - (j - (n - 1) / 2.0) * fator * raio  # o primeiro em cima
         seta = min(60.0, texto * 0.6)
-        linhas += [(ponta, yj, ponta - seta, yj + seta * 0.55), (ponta, yj, ponta - seta, yj - seta * 0.55)]
-        textos.append((ponta + texto * 0.3, yj - texto * 0.4, rotulo, texto, 0.0))
-    return linhas, textos
+        ponta = x + comprimento + (j % colunas) * (2.1 * raio + seta)
+        linhas += [(x, y, joelho, yj), (joelho, yj, ponta, yj),
+                   (ponta, yj, ponta - seta, yj + seta * 0.55), (ponta, yj, ponta - seta, yj - seta * 0.55)]
+        if faixa:
+            textos.append((ponta + texto * 0.3, yj - texto * 0.4, rotulo, texto, 0.0))
+            continue
+        circulos.append((ponta + raio, yj, raio))
+        textos.append((ponta + raio - len(rotulo) * LARGURA_LETRA * texto / 2.0, yj - texto * 0.4, rotulo, texto, 0.0))
+    return linhas, circulos, textos
 
 
 def esquema(resultado, titulo="ESQUEMA VERTICAL DAS PRUMADAS"):
@@ -305,7 +391,10 @@ def esquema(resultado, titulo="ESQUEMA VERTICAL DAS PRUMADAS"):
         return {"linhas": [], "circulos": [], "textos": [], "limites": (0.0, 0.0, 0.0, 0.0)}
     x_primeira = 2600.0
     largura = x_primeira + COLUNA_ESQUEMA * len(sistemas)
-    y_de = {a["nome"]: i * PASSO_ANDAR_ESQUEMA for i, a in enumerate(andares)}
+    numeros = numeracao(andares)
+    altura_leque = max([ALTURA_LEQUE_MM] + [altura_do_leque(n, TEXTO_MINIMO_BOLINHA) for n in numeros.values()])
+    passo_andar = PASSO_ANDAR_ESQUEMA + altura_leque - ALTURA_LEQUE_MM
+    y_de = {a["nome"]: i * passo_andar for i, a in enumerate(andares)}
     for a in andares:
         y = y_de[a["nome"]]
         linhas.append((0.0, y, largura, y))
@@ -315,7 +404,7 @@ def esquema(resultado, titulo="ESQUEMA VERTICAL DAS PRUMADAS"):
             textos.append((1300.0, y + 30.0, f"{a['unidades']} unid.", h * 0.8, 0.0))
     for k, (chave, s) in enumerate(sistemas):
         x = x_primeira + k * COLUNA_ESQUEMA
-        textos.append((x - 150.0, y_de[andares[-1]["nome"]] + PASSO_ANDAR_ESQUEMA * 0.55, f"{s['sigla']} - {s['nome']}",
+        textos.append((x - 150.0, y_de[andares[-1]["nome"]] + passo_andar * 0.55, f"{s['sigla']} - {s['nome']}",
                        h * 0.8, 0.0))
         # origem embaixo do andar mais baixo
         y0 = -700.0
@@ -323,24 +412,29 @@ def esquema(resultado, titulo="ESQUEMA VERTICAL DAS PRUMADAS"):
                    (x + 700.0, y0 + 250.0, x - 700.0, y0 + 250.0), (x - 700.0, y0 + 250.0, x - 700.0, y0 - 250.0)]
         textos.append((x - 650.0, y0 - 30.0, s["origem"], h * 0.7, 0.0))
         topo = andares[s["topo"]]["nome"] if s["trechos"] else andares[0]["nome"]
-        y_topo = y_de[topo] + 300.0
+        y_topo = y_de[topo] + max(300.0, 20.0 + altura_leque / 2.0)
         for dx in (-20.0, 20.0):
             linhas.append((x + dx, y0 + 250.0, x + dx, y_topo))
         for t in s["trechos"]:  # no alto da faixa do andar de baixo, acima das setas dos apartamentos
-            y_texto = y_de[t["de"]] + PASSO_ANDAR_ESQUEMA * 0.72
+            y_texto = y_de[t["de"]] + altura_leque + PASSO_ANDAR_ESQUEMA * 0.72 - ALTURA_LEQUE_MM
             textos.append((x + 80.0, y_texto, descricao_trecho(t), h * 0.75, 0.0))
-        for nome, unidades in s["derivacoes"].items():
-            y = y_de[nome] + 80.0 + ALTURA_LEQUE_MM / 2.0
+        base = andares[0]["nome"]  # as unidades do andar da origem saem direto dela, sem caixa de passagem
+        if chave != "emergencia" and numeros[base]:
+            for lista, novas in zip((linhas, circulos, textos), leque_de_setas(
+                    x + 20.0, y_de[base] + 80.0 + altura_leque / 2.0, numeros[base], 760.0, h * 0.6, altura_leque)):
+                lista += novas
+        for nome in s["derivacoes"]:
+            y = y_de[nome] + 80.0 + altura_leque / 2.0
             linhas += [(x - 80.0, y - 80.0, x + 80.0, y - 80.0), (x + 80.0, y - 80.0, x + 80.0, y + 80.0),
                        (x + 80.0, y + 80.0, x - 80.0, y + 80.0), (x - 80.0, y + 80.0, x - 80.0, y - 80.0)]
             if chave == "emergencia":
                 _seta(linhas, x + 80.0, y, x + 700.0)
                 textos.append((x + 720.0, y - h * 0.4, "circuito do andar", h * 0.7, 0.0))
                 continue
-            novas, rotulos = leque_de_setas(x + 80.0, y, unidades, 700.0, h * 0.6)
-            linhas += novas
-            textos += rotulos
-    topo_desenho = y_de[andares[-1]["nome"]] + PASSO_ANDAR_ESQUEMA * 0.55 + 4 * h
+            for lista, novas in zip((linhas, circulos, textos),
+                                    leque_de_setas(x + 80.0, y, numeros[nome], 700.0, h * 0.6, altura_leque)):
+                lista += novas
+    topo_desenho = y_de[andares[-1]["nome"]] + passo_andar * 0.55 + 4 * h
     textos.append((0.0, topo_desenho, titulo, h * 1.4, 0.0))
     textos.append((0.0, -1300.0, "Caixa de passagem em cada andar atendido; fora de escala.", h * 0.7, 0.0))
     return {"linhas": linhas, "circulos": circulos, "textos": textos,
@@ -389,26 +483,23 @@ def simbolo_planta(resultado, indice):
         textos.append((0.0, -r - (k + 1) * h * 1.5, f"{s['sigla']}: {descricao_trecho(trecho)} {sentido}", h, 0.0))
     largura = max(1, len(presentes)) * 2.6 * r
     topo = r * 1.5
-    # Derivação do andar: uma seta para cada apartamento (AP1, AP2...), para cima e à direita dos círculos,
-    # longe dos textos dos trechos, que ficam embaixo.
-    nome = andares[indice]["nome"] if indice < len(andares) else None
-    unidades = max([int(s["derivacoes"].get(nome, 0)) for chave, s, _ in presentes if chave != "emergencia"] or [0])
-    if unidades and presentes:
-        n = min(unidades, MAXIMO_SETAS) if unidades <= MAXIMO_SETAS else 1
-        passo = h * 1.3
-        altura_leque = passo * (n - 1)
+    # Derivação do andar: uma seta e uma bolinha com o número para cada apartamento, para cima e à direita
+    # dos círculos, longe dos textos dos trechos, que ficam embaixo.
+    rotulos = numeracao(andares).get(andares[indice]["nome"], []) if indice < len(andares) else []
+    if rotulos and any(chave != "emergencia" for chave, _, _ in presentes):
+        altura_leque = altura_do_leque(rotulos, h * 0.8)
         x0 = (len(presentes) - 1) * 2.6 * r + r * 1.6
-        novas, rotulos = leque_de_setas(x0, altura_leque / 2.0 + r * 0.2, unidades, 450.0, h * 0.8, altura_leque)
+        novas, bolinhas, numeros = leque_de_setas(x0, altura_leque / 2.0 - r * 0.8, rotulos, 450.0, h * 0.8)
         linhas += novas
-        textos += rotulos
-        largura = max(largura, x0 + 450.0 + h * 4)
-        topo = max(topo, altura_leque + r * 0.2 + h)
+        circulos += bolinhas
+        textos += numeros
+        largura = max([largura, x0 + 450.0 + h * 4] + [x + raio for x, _, raio in bolinhas])
+        topo = max(topo, altura_leque - r * 0.8 + h)
     return {"linhas": linhas, "circulos": circulos, "textos": textos,
             "limites": (-r, -r - (len(presentes) + 1) * h * 1.5, largura, topo)}
 
 
 AFASTAMENTO_SIMBOLO_MM = (400.0, -300.0)  # do ponto do shaft ao símbolo em planta, no sistema do objeto
-LARGURA_LETRA = 0.6  # largura média de uma letra, em alturas de texto
 
 
 def _gira(x, y, cos_a, sen_a):
