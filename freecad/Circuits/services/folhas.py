@@ -31,6 +31,7 @@ import Part
 from freecad.Circuits.core import detalhe_quadro
 from freecad.Circuits.core.simbolos import LUZES
 from freecad.Circuits.core import folhas as regras
+from freecad.Circuits.core import tabelas_folha
 from freecad.Circuits.services import parametros as servico_parametros
 from freecad.Circuits.services import pavimentos
 
@@ -39,6 +40,7 @@ PREFERENCIA_CORTE = "CorteTechDraw"  # True: corte do TechDraw (DrawViewSection)
 MARCA_FOLHA = "folha_circuits"
 DESENHO_PRONTO = "desenho_folha"  # no App::Part do detalhe: o desenho de ``core.detalhe_quadro`` (JSON)
 MARCA_VISTA = "vista_circuits"
+MARCA_CONTEUDO = "conteudo_folha"  # folha montada pela bancada: "detalhes", "planta:<pav>", "diagramas"...
 MARCA_TITULO = "titulo_de"
 MARCA_BASE = "base_dos_cortes"
 MARCA_CORTE = "linha_de_corte"
@@ -48,6 +50,7 @@ ALTURA_TEXTO_TITULO = 3.5  # mm na folha
 ESCALA_BASE_CORTES = 1e-5  # a vista de cima, base dos cortes, vira um ponto no canto da folha
 CAMPOS_COPIADOS = ("Obra", "Cliente", "Desenho", "Responsavel", "Registro", "Revisao")
 ENTRELINHA = 1.1  # da base de uma linha do texto à da seguinte, em alturas do texto (a do Draft some na folha)
+ALTURA_DA_LINHA = 0.75  # da linha da planilha, na tabela dividida (30 px dão 6 mm: mais itens por folha)
 MARCAS_3D = ("pasta_3d", "descida_3d", "saida_3d", "prumada_3d", "conexoes_3d_de")
 
 
@@ -528,6 +531,8 @@ def conteudo(doc, info, fator):
 
 
 def _chave_das_fontes(doc, info):
+    if info.get("quebrada"):
+        return (*info["fontes"], info["formato"], info["pagina"])
     return json.dumps(_pontos_do_corte(doc, info)) if info["tipo"] == "corte" else tuple(info["fontes"])
 
 
@@ -542,6 +547,8 @@ def limites_do_conteudo(doc, info, provavel):
 
 
 def _converter(doc, info, fator):
+    if info.get("quebrada"):
+        return _converter_tabela(doc, info)
     if info["tipo"] == "corte":
         corpos = [regras.svg_do_corte(*_geometria_guardada(doc, *_pontos_do_corte(doc, info)), fator)]
     else:
@@ -596,6 +603,10 @@ def _nova_vista(doc, folha, tipo_td, nome, rotulo, info, titulo=None):
 def _rotulo_da_fonte(doc, obj):
     if pavimentos.eh_pavimento(obj):
         return f"Planta baixa - {obj.Label}"
+    return _rotulo(obj)
+
+
+def _rotulo(obj):
     return obj.Label.replace("_", " ")
 
 
@@ -646,8 +657,197 @@ def _tamanho_da_tabela(planilha, colunas, linhas):
     return 25.0 * colunas, 6.0 * linhas
 
 
+def _cor(rgb):
+    return "#" + "".join(f"{round(max(0.0, min(1.0, float(v))) * 255):02x}" for v in rgb[:3]) if rgb else ""
+
+
+def _celula(planilha, endereco):
+    """Texto, estilo e alinhamento da célula: número à direita, com vírgula, se ela não tem alinhamento próprio."""
+    try:
+        valor = planilha.get(endereco)
+    except Exception:  # vazia
+        valor = ""
+    numero = isinstance(valor, (int, float)) and not isinstance(valor, bool)
+    texto = f"{round(valor, 3):.10g}".replace(".", ",") if numero else str(getattr(valor, "UserString", valor)).strip()
+    lados = planilha.getAlignment(endereco) or ()
+    alinhamento = ("centro" if "center" in lados else "direita" if "right" in lados or (numero and "left" not in lados)
+                   else "esquerda")
+    return {"texto": texto, "negrito": "bold" in (planilha.getStyle(endereco) or ()),
+            "fundo": _cor(planilha.getBackground(endereco)), "alinhamento": alinhamento}
+
+
+def ler_tabela(planilha):
+    """A planilha para ``core.tabelas_folha``, nas medidas da folha."""
+    _, colunas, linhas = _celula_final(planilha)
+    letras, mm = [_letras(c) for c in range(1, colunas + 1)], regras.MM_POR_PX_TABELA
+    return {"larguras": [float(planilha.getColumnWidth(letra)) * mm for letra in letras],
+            "linhas": [{"altura": float(planilha.getRowHeight(str(n))) * mm * ALTURA_DA_LINHA,
+                        "celulas": [_celula(planilha, f"{letra}{n}") for letra in letras]}
+                       for n in range(1, linhas + 1)]}
+
+
+def _converter_tabela(doc, info):
+    planilha = doc.getObject(info["fontes"][0])
+    tabela = ler_tabela(planilha) if planilha is not None else None
+    medidas = (tabelas_folha.arranjo(tabela, info["formato"]) if tabela else None) or {"paginas": []}
+    paginas = medidas["paginas"]
+    unidades = regras.unidades_por_mm(App.Version())
+    if info["pagina"] >= len(paginas):
+        return regras.montar_simbolo([], unidades), None
+    pagina = paginas[info["pagina"]]
+    return (regras.montar_simbolo([tabelas_folha.svg(tabela, pagina, medidas["reducao"])], unidades),
+            tabelas_folha.limites(tabela, pagina, medidas["reducao"]))
+
+
+def paginas_da_tabela(planilha, formato):
+    """Em quantas folhas a planilha se divide; 0 se ela cabe inteira numa folha (ou não dá para dividir)."""
+    if planilha is None or not _eh_planilha(planilha):
+        return 0
+    _, colunas, linhas = _celula_final(planilha)
+    largura, altura = _tamanho_da_tabela(planilha, colunas, linhas)
+    vista = {"nome": "tabela", "largura": largura, "altura": altura, "tipo": "tabela", "titulo": _rotulo(planilha)}
+    if regras.organizar([vista], formato)["cabe"]:
+        return 0
+    return len(tabelas_folha.dividir(ler_tabela(planilha), formato))
+
+
+def inserir_tabela_dividida(doc, folha, planilha, proxima, rotulo=None):
+    """Põe na folha a tabela que não cabe inteira, em colunas lado a lado com o cabeçalho repetido, e o que
+    sobrar nas folhas seguintes.
+
+    Args:
+        proxima: função que devolve mais uma folha, do mesmo formato.
+    Returns:
+        [(folha, vista)] de cada página.
+    """
+    formato = getattr(folha, MARCA_FOLHA, regras.FORMATO_PADRAO)
+    if _vistas(folha):  # a tabela usa a folha inteira
+        folha = proxima()
+    return _inserir_paginas(doc, folha, planilha, proxima, rotulo or _rotulo(planilha), formato,
+                            0, paginas_da_tabela(planilha, formato))
+
+
+def _inserir_paginas(doc, folha, planilha, proxima, rotulo, formato, primeira, total, conjunto=None):
+    criadas = []
+    for pagina in range(primeira, total):
+        if pagina > primeira:
+            folha = proxima()
+        info = {"tipo": "tabela", "quebrada": True, "fontes": [planilha.Name], "formato": formato, "pagina": pagina,
+                "tabela": rotulo, "rotulo": _rotulo_da_pagina(rotulo, pagina, total)}
+        vista = _nova_vista(doc, folha, "TechDraw::DrawViewSymbol", "Tabela", info["rotulo"], info)
+        conjunto = conjunto or vista.Name
+        info["conjunto"] = conjunto  # as páginas da mesma tabela
+        _gravar_info(vista, info)
+        criadas.append((folha, vista))
+    return criadas
+
+
+def _rotulo_da_pagina(rotulo, pagina, total):
+    return f"{rotulo} ({pagina + 1}/{total})" if total > 1 else rotulo
+
+
+def remover_vista(doc, folha, vista):
+    """Apaga a vista e o título dela."""
+    titulos = [v for v in getattr(folha, "Views", []) if getattr(v, MARCA_TITULO, None) == vista.Name]
+    for v in [vista] + titulos:
+        try:
+            folha.removeView(v)
+        except Exception:
+            pass
+        if doc.getObject(v.Name) is not None:
+            doc.removeObject(v.Name)
+
+
+def _folha_igual(doc, folha):
+    """Outra folha como ``folha`` (formato, conteúdo do carimbo e marca da bancada), no fim do jogo."""
+    titulo = str(getattr(folha, "CarimboTitulo", "") or folha.Label.split(" - ", 1)[-1])
+    nova = nova_folha(doc, getattr(folha, MARCA_FOLHA, regras.FORMATO_PADRAO), titulo)
+    if hasattr(folha, MARCA_CONTEUDO):
+        nova.addProperty("App::PropertyString", MARCA_CONTEUDO, "Circuits", "O que a bancada põe nesta folha")
+        setattr(nova, MARCA_CONTEUDO, getattr(folha, MARCA_CONTEUDO))
+    return nova
+
+
+def _apagar_se_vazia(doc, folha):
+    if list(getattr(folha, "Views", [])):
+        return
+    modelo = getattr(folha, "Template", None)
+    nome_modelo = modelo.Name if modelo is not None else ""
+    doc.removeObject(folha.Name)
+    if nome_modelo and doc.getObject(nome_modelo) is not None:
+        doc.removeObject(nome_modelo)
+
+
+def _acertar_tabelas(doc):
+    """As tabelas de todas as folhas depois de a planilha mudar: a inteira segue as linhas novas e é dividida se
+    não cabe mais; a dividida ganha ou perde folhas.
+
+    Returns:
+        Quantidade de tabelas mudadas.
+    """
+    mudadas, conjuntos = 0, {}
+    for folha in listar_folhas(doc):
+        for vista in _vistas(folha):
+            info = _info(vista)
+            if info.get("tipo") != "tabela":
+                continue
+            if info.get("quebrada"):
+                conjuntos.setdefault(info.get("conjunto"), []).append((info["pagina"], folha, vista))
+                continue
+            planilha = doc.getObject((info.get("fontes") or [""])[0])
+            if planilha is None:
+                continue
+            if paginas_da_tabela(planilha, getattr(folha, MARCA_FOLHA, regras.FORMATO_PADRAO)):
+                remover_vista(doc, folha, vista)
+                paginas = inserir_tabela_dividida(doc, folha, planilha, lambda: _folha_igual(doc, folha),
+                                                  info.get("rotulo"))
+                for pagina, _ in paginas:
+                    organizar(doc, pagina)
+                mudadas += 1
+                continue
+            final, colunas, linhas = _celula_final(planilha)
+            if str(vista.CellEnd) != final:
+                largura, altura = _tamanho_da_tabela(planilha, colunas, linhas)
+                vista.CellEnd = final
+                info.update(largura=largura, altura=altura)
+                _gravar_info(vista, info)
+                organizar(doc, folha)
+                mudadas += 1
+    for paginas in conjuntos.values():
+        paginas.sort(key=lambda p: p[0])
+        mudadas += _acertar_paginas(doc, paginas)
+    return mudadas
+
+
+def _acertar_paginas(doc, paginas):
+    _, primeira, vista = paginas[0]
+    info = _info(vista)
+    planilha = doc.getObject(info["fontes"][0])
+    if planilha is None:
+        return False
+    total = max(1, len(tabelas_folha.dividir(ler_tabela(planilha), info["formato"])))
+    if total == len(paginas):
+        return False
+    ultima = paginas[-1][1]
+    for _, folha, sobra in paginas[total:]:
+        remover_vista(doc, folha, sobra)
+        _apagar_se_vazia(doc, folha)
+    for pagina, folha, existente in paginas[:total]:
+        dados = _info(existente)
+        dados["rotulo"] = _rotulo_da_pagina(info["tabela"], pagina, total)
+        existente.Label = dados["rotulo"]
+        _gravar_info(existente, dados)
+        organizar(doc, folha)
+    if total > len(paginas):
+        for folha, _ in _inserir_paginas(doc, _folha_igual(doc, ultima), planilha, lambda: _folha_igual(doc, primeira),
+                                         info["tabela"], info["formato"], len(paginas), total, info["conjunto"]):
+            organizar(doc, folha)
+    return True
+
+
 def inserir(doc, folha, objetos):
-    """Põe os objetos na folha: planilha vira tabela; o resto, desenho 2D (pavimento = planta).
+    """Põe os objetos na folha: planilha vira tabela; o resto, desenho 2D (pavimento = planta). A planilha que
+    não cabe inteira na folha é dividida (``inserir_tabela_dividida``) e pode abrir outras folhas, já arrumadas.
 
     Returns:
         Vistas criadas.
@@ -655,6 +855,13 @@ def inserir(doc, folha, objetos):
     criadas = []
     for obj in objetos:
         if obj is None or obj.TypeId.startswith("TechDraw::"):
+            continue
+        if paginas_da_tabela(obj, getattr(folha, MARCA_FOLHA, regras.FORMATO_PADRAO)):
+            formato = getattr(folha, MARCA_FOLHA, regras.FORMATO_PADRAO)
+            paginas = inserir_tabela_dividida(doc, folha, obj, lambda titulo=_rotulo(obj): nova_folha(doc, formato, titulo))
+            for outra in {f.Name: f for f, _ in paginas if f is not folha}.values():
+                organizar(doc, outra)
+            criadas += [vista for _, vista in paginas]
             continue
         if _eh_planilha(obj):
             final, colunas, linhas = _celula_final(obj)
@@ -925,8 +1132,9 @@ def _corte_nativo(doc, folha, linha, letra, p1, p2, solidos):
 
 
 def _eh_desenho(vista, info):
-    """A bancada faz o SVG da vista (planta, detalhe e corte; o corte do TechDraw e a tabela, não)."""
-    return info.get("tipo") in ("desenho", "detalhe") or (
+    """A bancada faz o SVG da vista (planta, detalhe, corte e tabela dividida; o corte do TechDraw e a tabela
+    inteira, não)."""
+    return info.get("tipo") in ("desenho", "detalhe") or bool(info.get("quebrada")) or (
         info.get("tipo") == "corte" and vista.TypeId == "TechDraw::DrawViewSymbol")
 
 
@@ -1089,7 +1297,8 @@ def ajustar_fonte(vista):
 
 def atualizar(doc, folhas=None):
     """Refaz o desenho das vistas 2D e dos cortes a partir do modelo, mantendo o lugar e a escala de cada
-    uma; nas tabelas, troca a fonte padrão pela legível (``ajustar_fonte``).
+    uma; nas tabelas, troca a fonte padrão pela legível (``ajustar_fonte``) e acerta a divisão pelas folhas
+    (``_acertar_tabelas``).
 
     Returns:
         Quantidade de vistas refeitas.
@@ -1099,11 +1308,11 @@ def atualizar(doc, folhas=None):
 
 
 def _atualizar(doc, folhas):
-    total = 0
+    total = _acertar_tabelas(doc)
     for folha in folhas or listar_folhas(doc):
         for vista in _vistas(folha):
             info = _info(vista)
-            if info.get("tipo") == "tabela":
+            if info.get("tipo") == "tabela" and not info.get("quebrada"):
                 total += ajustar_fonte(vista)
                 continue
             if info.get("tipo") == "corte":

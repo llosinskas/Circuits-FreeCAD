@@ -20,7 +20,7 @@ MARCA = "detalhe_tipico"  # App::Part do detalhe: chave dele (ex.: "quadro_front
 MARCA_PLANILHA = "detalhamentos_do_projeto"
 CONTEUDO_DETALHES = "detalhes"
 CONTEUDO_QUADRO = "quadro_detalhe:"  # + o nome do símbolo (ou da planilha): a folha própria do quadro
-MARCA_CONTEUDO = "conteudo_folha"  # folha montada pela bancada: "detalhes", "planta:<pav>", "diagramas"...
+MARCA_CONTEUDO = folhas.MARCA_CONTEUDO
 FOLGA_MM = 1500.0  # entre os detalhes no modelo
 LARGURA_ARRANJO_MM = 30000.0
 PASSO_CAMADA_MM = 0.02  # no detalhe do quadro, entre uma forma e a que a cobre
@@ -453,17 +453,6 @@ def limpar_folha(doc, folha):
                 doc.removeObject(vista.Name)
 
 
-def _remover_vista(doc, folha, vista):
-    titulos = [v for v in getattr(folha, "Views", []) if getattr(v, folhas.MARCA_TITULO, None) == vista.Name]
-    for v in [vista] + titulos:
-        try:
-            folha.removeView(v)
-        except Exception:
-            pass
-        if doc.getObject(v.Name) is not None:
-            doc.removeObject(v.Name)
-
-
 def apagar_folha(doc, folha):
     """Apaga a folha com as vistas e o carimbo (os nomes são lidos antes: o objeto apagado não responde mais)."""
     modelo = getattr(folha, "Template", None)
@@ -494,7 +483,8 @@ def distribuir_em_folhas(doc, entradas, conteudo, titulo, formato):
     Args:
         entradas: [(objeto, rótulo da vista, escala fixa ou None)].
     Returns:
-        [(rótulo, folha)] na ordem das entradas (folha None se o objeto não tem desenho).
+        [(rótulo, folha)] na ordem das entradas (folha None se o objeto não tem desenho; a tabela dividida
+        repete o rótulo, uma vez por folha).
     """
     with folhas.em_lote(doc):
         return _distribuir(doc, entradas, conteudo, titulo, formato)
@@ -523,6 +513,11 @@ def _distribuir(doc, entradas, conteudo, titulo, formato):
             continue
         if atual is None:
             atual = proxima()
+        if folhas.paginas_da_tabela(obj, formato):  # a tabela comprida usa folhas inteiras, quantas precisar
+            paginas = folhas.inserir_tabela_dividida(doc, atual, obj, proxima, rotulo)
+            atual = paginas[-1][0]
+            resultado += [(rotulo, folha) for folha, _ in paginas]
+            continue
         vistas = folhas.inserir(doc, atual, [obj])
         if not vistas:
             resultado.append((rotulo, None))
@@ -530,7 +525,7 @@ def _distribuir(doc, entradas, conteudo, titulo, formato):
         vista = vistas[0]
         _rotular(vista, rotulo, escala)
         if len(folhas._vistas(atual)) > 1 and not folhas.cabe(doc, atual):
-            _remover_vista(doc, atual, vista)
+            folhas.remover_vista(doc, atual, vista)
             atual = proxima()
             vista = folhas.inserir(doc, atual, [obj])[0]
             _rotular(vista, rotulo, escala)
@@ -667,7 +662,7 @@ def _por_na_folha(doc, item):
         da_bancada = str(getattr(folha, MARCA_CONTEUDO, ""))
         if da_bancada.startswith((CONTEUDO_QUADRO, CONTEUDO_DETALHES)) and (formato or da_bancada != conteudo):
             if da_bancada != conteudo:  # mudou de folha
-                _remover_vista(doc, folha, vista)
+                folhas.remover_vista(doc, folha, vista)
                 if folhas._vistas(folha):
                     folhas.organizar(doc, folha)
                 else:
@@ -684,7 +679,7 @@ def _por_na_folha(doc, item):
             vista = folhas.inserir(doc, destino, [objeto])[0]
             _rotular(vista, rotulo, escala)
             if not folhas.organizar(doc, destino)["cabe"]:
-                _remover_vista(doc, destino, vista)
+                folhas.remover_vista(doc, destino, vista)
                 folhas.organizar(doc, destino)
                 destino = None
         if destino is None:

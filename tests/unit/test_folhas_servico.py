@@ -70,6 +70,7 @@ class Documento:
                 vista.InList = [folha]
 
             obj.addView = add_view
+            obj.removeView = obj.Views.remove
         if tipo == "TechDraw::DrawViewClip":
             obj.Views = []
             obj.addView = obj.Views.append
@@ -89,6 +90,19 @@ def grupo(nome, *filhos, **extra):
 def desenho(nome, svg):
     obj = Objeto(Name=nome, Label=nome, TypeId="Part::FeaturePython", InList=[], svg=svg)
     obj.ViewObject = types.SimpleNamespace(Visibility=True)
+    return obj
+
+
+def planilha_falsa(nome, linhas):
+    """Quatro colunas (330, 330, 70, 100 px) com o cabeçalho em negrito na linha 1 e ``linhas`` linhas."""
+    obj = Objeto(Name=nome, Label=nome.replace("_", " "), TypeId="Spreadsheet::Sheet", InList=[], linhas=linhas)
+    obj.getUsedCells = lambda: ["A1", f"D{obj.linhas}"]
+    obj.getColumnWidth = lambda c: {"A": 330, "B": 330, "C": 70, "D": 100}[c]
+    obj.getRowHeight = lambda n: 30
+    obj.get = lambda c: 12.5 if c[0] == "D" and c != "D1" else f"texto {c}"
+    obj.getStyle = lambda c: {"bold"} if c[1:] == "1" else None
+    obj.getBackground = lambda c: (0.8, 0.9, 1.0, 1.0) if c[1:] == "1" else None
+    obj.getAlignment = lambda c: None
     return obj
 
 
@@ -283,11 +297,10 @@ class TestFolhasServico(unittest.TestCase):
         self.assertEqual(json.loads(vista.vista_circuits)["limites"], [0.0, -6000.0, 12000.0, 0.0])
 
     def test_planilha_vira_tabela(self):
-        planilha = Objeto(Name="Circuitos_QD1", Label="Circuitos QD1", TypeId="Spreadsheet::Sheet", InList=[])
-        planilha.getUsedCells = lambda: ["A1", "C2", "P14"]
+        planilha = planilha_falsa("Circuitos_QD1", 14)
         folha = self.s.nova_folha(self.doc, "A3")
         tabela, = self.s.inserir(self.doc, folha, [planilha])
-        self.assertEqual((tabela.TypeId, tabela.CellEnd), ("TechDraw::DrawViewSpreadsheet", "P14"))
+        self.assertEqual((tabela.TypeId, tabela.CellEnd), ("TechDraw::DrawViewSpreadsheet", "D14"))
         self.s.organizar(self.doc, folha)
         self.assertEqual(tabela.Scale, 1.0)
         # fonte legível, não a osifont padrão (símbolos no lugar das minúsculas em algumas instalações)
@@ -295,6 +308,60 @@ class TestFolhasServico(unittest.TestCase):
         tabela.Font = "osifont"  # tabela de antes: Atualizar folhas troca a fonte
         self.s.atualizar(self.doc)
         self.assertNotEqual(tabela.Font, "osifont")
+
+    def _quantitativo(self, linhas):
+        planilha = planilha_falsa("Quantitativos", linhas)
+        self.doc.Objects.append(planilha)
+        return planilha
+
+    def _tabelas(self):
+        return [(f, v) for f in self.s.listar_folhas(self.doc) for v in f.Views if hasattr(v, "vista_circuits")]
+
+    def test_tabela_comprida_se_divide_em_colunas_e_folhas(self):
+        planilha = self._quantitativo(100)
+        folha = self.s.nova_folha(self.doc, "A1", "Quantitativos")
+        vista, = self.s.inserir(self.doc, folha, [planilha])  # três colunas numa A1
+        self.assertTrue(self.s.organizar(self.doc, folha)["cabe"])
+        self.assertEqual((vista.TypeId, vista.Scale), ("TechDraw::DrawViewSymbol", 1.0))
+        self.assertEqual(vista.Symbol.count(">texto A1<"), 2)  # o cabeçalho em cada coluna
+        self.assertEqual(vista.Symbol.count(">12,5<"), 99)
+        self.assertIn("#cce6ff", vista.Symbol)
+
+    def test_o_que_nao_cabe_vai_para_outras_folhas(self):
+        planilha = self._quantitativo(100)
+        folha = self.s.nova_folha(self.doc, "A3", "Quantitativos")
+        self.s.inserir(self.doc, folha, [planilha])
+        self.s.organizar(self.doc, folha)
+        tabelas = self._tabelas()
+        self.assertGreater(len(tabelas), 1)
+        self.assertEqual(len({f.Name for f, _ in tabelas}), len(tabelas))
+        self.assertEqual(sum(v.Symbol.count(">12,5<") for _, v in tabelas), 99)
+        self.assertEqual(tabelas[0][1].Label, f"Quantitativos (1/{len(tabelas)})")
+
+    def test_tabela_comprida_nao_entra_na_folha_com_outra_vista(self):
+        planilha = self._quantitativo(100)
+        folha = self.s.nova_folha(self.doc, "A1", "Planta")
+        self.s.inserir(self.doc, folha, [self.pav, planilha])
+        self.assertEqual([len(self.s._vistas(f)) for f in self.s.listar_folhas(self.doc)], [1, 1])
+        self.assertEqual(self.s.listar_folhas(self.doc)[1].Label, "Folha 02 - Quantitativos")
+
+    def test_atualizar_acompanha_a_planilha(self):
+        planilha = self._quantitativo(30)
+        folha = self.s.nova_folha(self.doc, "A1", "Quantitativos")
+        self.s.inserir(self.doc, folha, [planilha])
+        self.s.organizar(self.doc, folha)
+        self.assertEqual(self._tabelas()[0][1].CellEnd, "D30")
+        for linhas, folhas_ in ((40, 1), (100, 1), (800, 3), (100, 1)):
+            planilha.linhas = linhas
+            self.s.atualizar(self.doc)
+            tabelas = self._tabelas()
+            self.assertEqual(len(tabelas), folhas_, linhas)
+            self.assertEqual(len(self.s.listar_folhas(self.doc)), folhas_)
+            if hasattr(tabelas[0][1], "Symbol"):
+                self.assertEqual(sum(v.Symbol.count(">12,5<") for _, v in tabelas), linhas - 1)
+            else:
+                self.assertEqual(tabelas[0][1].CellEnd, f"D{linhas}")
+        self.assertEqual(tabelas[0][1].Label, "Quantitativos")
 
     def test_detalhe_recorta_a_planta(self):
         regiao = desenho("Circulo", '<circle cx="1000" cy="-1000" r="500"/>')
