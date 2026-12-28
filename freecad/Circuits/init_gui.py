@@ -158,7 +158,7 @@ DOCUMENT_TOOLS = [
     "PintarSketches",
 ]
 SHEET_TOOLS = ["FolhasDoProjeto", "Detalhamentos", "DetalheQuadro", "NovaFolha", "InserirNaFolha", "CorteNaFolha",
-               "DetalheNaFolha", "OrganizarFolha", "AtualizarFolhas"]
+               "DetalheNaFolha", "OrganizarFolha", "AtualizarFolhas", "FolhaGPU"]
 MODEL_3D_TOOLS = ["Gerar3DCompleto", "Quadro3D", "Generate3DSwitches", "Generate3DConduits", "Gerar3D",
                   "Esconder3D", "VistaGPU"]
 BIM_EXPORT_TOOLS = ["PropriedadesBIM", "ExportarIFC"]

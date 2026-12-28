@@ -1,11 +1,13 @@
 """Comandos das folhas de desenho (TechDraw): nova folha, vistas, cortes, detalhes e arrumação."""
 import FreeCADGui as Gui
 
-from freecad.Circuits.commands._base import avisar, concluido, documento_ou_aviso, padronizar, pedir_selecao, recursos
+from freecad.Circuits.commands._base import (avisar, concluido, documento_ou_aviso, falhou, padronizar, pedir_selecao,
+                                                recursos)
 from freecad.Circuits.core import folhas as regras
 from freecad.Circuits.qt import QtWidgets
-from freecad.Circuits.services import detalhes, folhas, folhas_projeto, quadro_3d
+from freecad.Circuits.services import dependencias, detalhes, folha_gpu, folhas, folhas_projeto, quadro_3d
 from freecad.Circuits.UI.dialogs.detalhe_quadro_dialog import DetalheQuadroDialog
+from freecad.Circuits.UI.dialogs.dependencias import perguntar_e_instalar
 from freecad.Circuits.UI.dialogs.detalhes_dialog import DetalhamentosDialog, FolhasProjetoDialog
 
 TITULO = "Folhas"
@@ -359,6 +361,38 @@ class FolhasDoProjeto:
                         "escolhida sozinha. Refaz as folhas da bancada; as feitas à mão não mudam")
 
 
+class FolhaGPU:
+    """Protótipo: as folhas numa janela desenhada pela placa de vídeo com o wgpu (Rust)."""
+
+    TITULO = "Folha GPU (teste)"
+
+    def Activated(self):
+        doc = documento_ou_aviso()
+        if not doc:
+            return
+        folha = folha_gpu.folha_da_selecao(doc, Gui.Selection.getSelection())
+        if folha is None:
+            avisar(self.TITULO, "O projeto ainda não tem folhas. Use antes Folhas do projeto ou Nova folha.")
+            return
+        if not perguntar_e_instalar("Ele desenha a folha na placa de vídeo (DirectX 12, Vulkan ou Metal).", forcar=True,
+                                    conjunto=dependencias.VISTA_GPU):
+            return
+        try:
+            from freecad.Circuits.UI import folha_gpu as janelas  # só aqui: precisa do wgpu instalado
+            janela = janelas.abrir(doc, folha)
+        except Exception as erro:
+            falhou(self.TITULO, f"A folha não abriu nesta placa de vídeo: {erro}\n"
+                   "Atualize o driver da placa e tente de novo. A página do TechDraw não é afetada.")
+            return
+        concluido(self.TITULO, janela.resumo())
+
+    def GetResources(self):
+        return recursos("folha_gpu.svg", self.TITULO,
+                        "Protótipo: mostra as folhas do TechDraw numa janela desenhada pela placa de vídeo (wgpu, em Rust), "
+                        "sem abrir a página, e compara a velocidade. Editar e exportar o PDF continuam no TechDraw")
+
+
+Gui.addCommand("FolhaGPU", padronizar(FolhaGPU(), transacao=False))
 Gui.addCommand("FolhasDoProjeto", padronizar(FolhasDoProjeto()))
 Gui.addCommand("Detalhamentos", padronizar(Detalhamentos()))
 Gui.addCommand("DetalheQuadro", padronizar(DetalheQuadro(), transacao=False))

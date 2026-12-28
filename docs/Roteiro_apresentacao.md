@@ -353,6 +353,7 @@ Em cada parte: **objetivo**, **prepare antes**, **roteiro** (o que clicar e o qu
 7. Insira o unifilar e a planilha de circuitos; **Organizar folha** arruma tudo.
 8. Mude o cliente em **Parâmetros**: o carimbo de todas as folhas muda.
 9. Mude algo na planta e use **Atualizar folhas**.
+10. Opcional: **Folhas ▾ > Folha GPU (teste)** e **Comparar**, para mostrar a folha se movendo sem travar (abra antes da apresentação: na primeira vez ela pede para instalar as bibliotecas).
 
 **Resultado para mostrar:** a prancha pronta e o PDF do memorial.
 

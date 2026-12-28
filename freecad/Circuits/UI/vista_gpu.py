@@ -17,8 +17,7 @@ from freecad.Circuits.services import andamento, cena_gpu, render_gpu
 
 import rendercanvas.qt  # depois do Qt: ele usa o PySide já carregado
 
-PIXELS_FONTE = 48  # altura das letras no atlas
-LARGURA_ATLAS = 2048
+MEDIDAS_ATLAS = ((2048, 48), (4096, 48), (4096, 32), (4096, 22))  # (largura da imagem, altura das letras) [px]
 ALTURA_MAXIMA_ATLAS = 8192
 ESPERA_MS = 300  # depois de uma mudança no documento
 ESPERA_REALCE_MS = 30
@@ -28,19 +27,35 @@ QUADROS_COMPARACAO = 40
 _janelas = {}
 
 
+def fonte_do_atlas(nome, pixels):
+    """``QFont`` do nome usado nos textos: a família e, se for o caso, ``|negrito``."""
+    familia, _, peso = nome.partition("|")
+    fonte = QtGui.QFont()
+    if familia:
+        fonte.setFamily(familia)
+    fonte.setPixelSize(pixels)
+    fonte.setBold(peso == "negrito")
+    return fonte
+
+
 def desenhar_atlas(textos):
-    """Imagem de 8 bits com cada texto diferente uma vez só, e as medidas para ``retangulos_dos_textos``."""
+    """Imagem de 8 bits com cada texto diferente uma vez só, as medidas para ``retangulos_dos_textos`` e a altura
+    das letras nela. Com muito texto, a imagem cresce e depois as letras diminuem, até caber (``MEDIDAS_ATLAS``)."""
     chaves = sorted({(t["fonte"], linha) for t in textos for linha in t["linhas"] if linha.strip()})
-    fontes, tamanhos = {}, []
-    for nome, linha in chaves:
-        if nome not in fontes:
-            fonte = QtGui.QFont(nome) if nome else QtGui.QFont()
-            fonte.setPixelSize(PIXELS_FONTE)
+    for largura, pixels in MEDIDAS_ATLAS:
+        fontes, tamanhos = {}, []
+        for nome in {nome for nome, _ in chaves}:
+            fonte = fonte_do_atlas(nome, pixels)
             fontes[nome] = (fonte, QtGui.QFontMetricsF(fonte))
-        metrica = fontes[nome][1]
-        tamanhos.append((min(int(metrica.horizontalAdvance(linha)) + 2, LARGURA_ATLAS - 2 * regras.FOLGA_ATLAS),
-                         int(metrica.ascent() + metrica.descent()) + 2))
-    lugares, (largura, altura) = regras.arrumar_atlas(tamanhos, LARGURA_ATLAS)
+        for nome, linha in chaves:
+            metrica = fontes[nome][1]
+            tamanhos.append((int(metrica.horizontalAdvance(linha)) + 2, int(metrica.ascent() + metrica.descent()) + 2))
+        maximo = largura - 2 * regras.FOLGA_ATLAS
+        estreitos = all(w <= maximo for w, _ in tamanhos)
+        tamanhos = [(min(w, maximo), h) for w, h in tamanhos]
+        lugares, (largura, altura) = regras.arrumar_atlas(tamanhos, largura)
+        if estreitos and altura <= ALTURA_MAXIMA_ATLAS:
+            break
     altura = min(altura, ALTURA_MAXIMA_ATLAS)
     imagem = QtGui.QImage(largura, altura, QtGui.QImage.Format_RGB32)
     imagem.fill(QtGui.QColor(0, 0, 0))
@@ -57,7 +72,7 @@ def desenhar_atlas(textos):
                                 (x / largura, y / altura, (x + w) / largura, (y + h) / altura))
     pintor.end()
     dados = np.frombuffer(bytes(imagem.constBits()), "u1").reshape(altura, imagem.bytesPerLine())
-    return dados[:, :largura * 4:4].copy(), medidas
+    return dados[:, :largura * 4:4].copy(), medidas, pixels
 
 
 class Janela(QtWidgets.QWidget):
@@ -135,12 +150,12 @@ class Janela(QtWidgets.QWidget):
         textos = list(self.leitor.textos.values())
         usados = {(t["fonte"], linha) for t in textos for linha in t["linhas"]}
         if self._textos_do_atlas is None or not usados <= self._textos_do_atlas:
-            imagem, self._medidas = desenhar_atlas(textos)
+            imagem, self._medidas, self._pixels = desenhar_atlas(textos)
             self.desenhista.carregar_atlas(imagem)
             self._textos_do_atlas = usados
         antigo = self.desenhista.cena["centro"] if self.desenhista.cena else None
         cena = regras.montar(self.leitor.todas(),
-                             regras.retangulos_dos_textos(textos, self._medidas, PIXELS_FONTE))
+                             regras.retangulos_dos_textos(textos, self._medidas, self._pixels))
         self.desenhista.carregar(cena, len(self.leitor.nomes) - 1)
         if antigo is not None:  # o centro dos blocos mudou: a câmera continua olhando para o mesmo lugar
             passo = np.array(antigo) - np.array(cena["centro"])

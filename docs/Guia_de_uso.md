@@ -427,6 +427,21 @@ O botão **Esconder/mostrar 3D**, na barra *Modelo e biblioteca* (e em **Modelo 
 
 A janela acompanha as mudanças do projeto. **Comparar** gira o modelo nas duas vistas e mostra o tempo de cada quadro: quanto menor, mais leve. Os componentes da biblioteca aparecem também quando são links. Cotas ainda não aparecem nela.
 
+### Folha GPU (teste)
+
+**Folhas ▾ > Folha GPU (teste)** faz o mesmo com as folhas: mostra a prancha do TechDraw, com carimbo, desenhos, tabelas e títulos, desenhada pela placa de vídeo. Não precisa abrir a página do TechDraw. Se uma folha ou vista estiver selecionada, a janela abre nela; a lista em cima troca de folha.
+
+| Ação | Efeito |
+|---|---|
+| Arrastar | Move a folha |
+| Roda | Aproxima no ponto do cursor |
+| Clique (Ctrl soma) | Seleciona a vista também no FreeCAD |
+| **Vista selecionada** | Enquadra a vista clicada |
+| **Abrir no TechDraw** | Abre a página normal, para editar ou exportar o PDF |
+| **Comparar** | Mostra o tempo de cada quadro aqui e no TechDraw |
+
+A janela acompanha as mudanças da folha. Cotas, balões e hachuras do TechDraw ainda não aparecem nela: a linha de baixo diz o que ficou de fora. Muito de perto, as letras perdem nitidez; no PDF, não.
+
 ## 12. Problemas comuns
 
 | Sintoma | O que fazer |

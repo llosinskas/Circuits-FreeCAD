@@ -14,9 +14,11 @@ from freecad.Circuits.core import cena_gpu as regras
 AMOSTRAS = 4  # suavização das bordas
 LADO_ALVO = 9  # px em volta do cursor
 PROFUNDIDADE = "depth32float"
-SELECIONADO, REALCADO = 1, 2
+SELECIONADO, REALCADO, ESCONDIDO = 1, 2, 4  # escondido: só as linhas
 
 WGSL = """
+// frente.w: quanto a linha e o texto vêm para a frente da face (0 na folha, em que a ordem já é a altura);
+// tela: largura, altura, pixels por unidade de espessura e a espessura mínima em pixels
 struct Vista { mvp: mat4x4<f32>, frente: vec4<f32>, tela: vec4<f32>, mira: vec4<f32> };
 @group(0) @binding(0) var<uniform> vista: Vista;
 @group(0) @binding(1) var<storage, read> estado: array<u32>;
@@ -61,13 +63,14 @@ fn pintar(cor: vec4<f32>, ident: u32) -> vec4<f32> {
     var pares = array<f32, 6>(-1.0, 1.0, -1.0, -1.0, 1.0, 1.0);
     let par = pares[k];
     let fim = k == 2u || k == 3u || k == 5u;
-    let meia = max(largura, 1.0) * 0.5 * vista.tela.z;
+    let meia = max(largura * vista.tela.z, vista.tela.w) * 0.5;
     let p = select(a, b, fim);
     let ponta = select(-1.0, 1.0, fim);
     let desvio = (vec2<f32>(-eixo.y, eixo.x) * par + eixo * ponta) * meia * 2.0 / vista.tela.xy;
     var s: Saida;
-    s.pos = mirar(vec4<f32>(p.xy + desvio, p.z - 0.00005, 1.0));  // um pouco na frente da face dela
+    s.pos = mirar(vec4<f32>(p.xy + desvio, p.z - 0.00005 * vista.frente.w, 1.0));  // um pouco na frente da face dela
     s.cor = pintar(cor, ident); s.normal = vec3<f32>(0.0); s.ident = ident;
+    if ((estado[ident] & 4u) != 0u) { s.pos = vec4<f32>(0.0, 0.0, 2.0, 1.0); }  // fora da imagem
     s.traco = traco; s.uv = vec2<f32>(select(0.0, c * 0.5, fim) / vista.tela.z, 0.0);  // px desde o começo
     return s;
 }
@@ -80,7 +83,7 @@ fn pintar(cor: vec4<f32>, ident: u32) -> vec4<f32> {
     let c = cantos[k];
     var s: Saida;
     var p = vista.mvp * vec4<f32>(pos + lado * c.x + alto * c.y, 1.0);
-    p.z -= 0.0001;
+    p.z -= 0.0001 * vista.frente.w;
     s.pos = mirar(p);
     s.uv = vec2<f32>(mix(uv.x, uv.z, c.x), mix(uv.w, uv.y, c.y));
     s.cor = pintar(cor, ident); s.normal = vec3<f32>(0.0); s.ident = ident;
@@ -235,11 +238,12 @@ class Desenhista:
             guardado = self._alvos[nome] = (chave, textura, textura.create_view())
         return guardado
 
-    def _uniforme(self, camera, tamanho, escala, mira=(0.0, 0.0, 1.0, 1.0)):
+    def _uniforme(self, camera, tamanho, escala, mira=(0.0, 0.0, 1.0, 1.0), plano=False):
         dados = np.zeros(28, "f4")
         dados[:16] = camera.matriz(tamanho[0] / tamanho[1]).T.ravel()
         dados[16:19] = camera.eixos()[2]
-        dados[20:23] = (*tamanho, escala)
+        dados[19] = 0.0 if plano else 1.0
+        dados[20:24] = (*tamanho, escala, 1.0 if plano else escala)
         dados[24:28] = mira
         self.dispositivo.queue.write_buffer(self.uniforme, 0, dados)
 
@@ -264,11 +268,16 @@ class Desenhista:
                 passe.draw(6, len(cena[nome]))
         malha("vidro", cena["opacos"], total)
 
-    def desenhar(self, camera, destino, tamanho, escala=1.0, fundo=(1.0, 1.0, 1.0, 1.0)):
-        """Desenha num ``GPUTextureView`` do formato dado na criação; tamanho em pixels físicos."""
+    def desenhar(self, camera, destino, tamanho, escala=1.0, fundo=(1.0, 1.0, 1.0, 1.0), plano=False):
+        """Desenha num ``GPUTextureView`` do formato dado na criação; tamanho em pixels físicos.
+
+        Args:
+            escala: pixels por unidade da largura das linhas.
+            plano: a folha: a largura das linhas é a do papel (mm) e a altura de cada parte já dá a ordem.
+        """
         if self.cena is None:
             return
-        self._uniforme(camera, tamanho, escala)
+        self._uniforme(camera, tamanho, escala, plano=plano)
         cor = self._alvo("cor", tamanho, self.formato, AMOSTRAS)
         fundura = self._alvo("fundura", tamanho, PROFUNDIDADE, AMOSTRAS)
         comandos = self.dispositivo.create_command_encoder()
@@ -303,14 +312,14 @@ class Desenhista:
             {"texture": alvo[1]}, {"bytes_per_row": LADO_ALVO * 4, "rows_per_image": LADO_ALVO}, (*lado, 1))
         return regras.mais_perto_do_centro(np.frombuffer(dados, "u4").reshape(LADO_ALVO, LADO_ALVO))
 
-    def imagem(self, camera, tamanho, ler=True):
+    def imagem(self, camera, tamanho, ler=True, **opcoes):
         """Desenha fora da tela e espera a placa terminar; com ``ler``, devolve (altura, largura, BGRA).
 
         Sem ``ler``, devolve os segundos que o processador gastou preparando o quadro.
         """
         saida = self._alvo("imagem", tamanho, self.formato, 1, wgpu.TextureUsage.COPY_SRC)
         inicio = time.perf_counter()
-        self.desenhar(camera, saida[2], tamanho)
+        self.desenhar(camera, saida[2], tamanho, **opcoes)
         gasto = time.perf_counter() - inicio
         lado = tamanho if ler else (1, 1)  # ler um pixel já obriga a esperar o fim do desenho
         dados = self.dispositivo.queue.read_texture(
