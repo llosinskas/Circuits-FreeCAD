@@ -30,6 +30,8 @@ class Identidade:
 
 
 class Linha:
+    TypeId = "Part::Part2DObjectPython"
+
     def __init__(self, nome, pontos, **props):
         self.Name = self.Label = nome
         self.Points = [Vetor(x, y, 0.0) for x, y in pontos]

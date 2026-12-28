@@ -322,7 +322,7 @@ Em cada parte: **objetivo**, **prepare antes**, **roteiro** (o que clicar e o qu
 **Prepare antes:** `casa_09_calculos.FCStd`.
 
 **Roteiro**
-1. **Modelo 3D ▾ > Modelo 3D completo**: caixas de todos os pontos, tubos dos eletrodutos com as curvas e descidas, eletrocalhas, suportes e o quadro. Gire a vista.
+1. **Modelo 3D ▾ > Modelo 3D completo**: caixas de todos os pontos, tubos dos eletrodutos com as curvas e descidas, eletrocalhas, suportes e o quadro. Gire a vista. **Esconder/mostrar 3D**, ao lado, volta à planta e traz o 3D de novo.
 2. Mostre a tomada dentro da parede e a descida do teto até a caixa.
 3. **Quadro 3D**: o quadro com os disjuntores, DRs, DPS e barramentos na ordem de montagem, nas fileiras DIN.
 4. Selecione uma tomada e mostre os grupos *IFC* e *IFC Attributes*: `IfcOutlet`, `Tag` = `QD1-C2`, os psets com tensão, potência e polos.

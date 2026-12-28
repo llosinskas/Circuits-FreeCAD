@@ -34,6 +34,7 @@ from freecad.Circuits.core import folhas as regras
 from freecad.Circuits.core import tabelas_folha
 from freecad.Circuits.services import parametros as servico_parametros
 from freecad.Circuits.services import pavimentos
+from freecad.Circuits.services.visibilidade_3d import escondido_pelo_botao
 
 PREFERENCIAS = "User parameter:BaseApp/Preferences/Mod/Circuits"
 PREFERENCIA_CORTE = "CorteTechDraw"  # True: corte do TechDraw (DrawViewSection)
@@ -940,14 +941,15 @@ def inserir_detalhe(doc, folha, regiao):
 
 
 def solidos_do_modelo(doc):
-    """Objetos 3D visíveis (com sólidos) que entram nos cortes."""
+    """Objetos 3D (com sólidos) que entram nos cortes: os visíveis e os que o botão Esconder 3D escondeu."""
     resultado = []
     for obj in doc.Objects:
         if obj.TypeId.startswith("TechDraw::") or obj.TypeId in ("App::Part", "App::Link") or _eh_grupo(obj):
             continue
         forma = getattr(obj, "Shape", None)
         try:
-            if forma is None or forma.isNull() or not forma.Solids or not _visivel(obj):
+            if forma is None or forma.isNull() or not forma.Solids or not (
+                    _visivel(obj) or escondido_pelo_botao(obj)):
                 continue
         except Exception:
             continue

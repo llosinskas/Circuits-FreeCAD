@@ -17,7 +17,7 @@ import FreeCAD as App
 from freecad.Circuits.core import alturas as regras_alturas
 from freecad.Circuits.core import pecas_eletroduto as regras
 from freecad.Circuits.objects.ponto import create_ponto
-from freecad.Circuits.services import bandejas, eletrodutos, pavimentos, rede
+from freecad.Circuits.services import bandejas, eletrodutos, pavimentos, rede, visibilidade_3d
 
 ALTURA_TEXTO = 120.0
 
@@ -476,7 +476,7 @@ def atualizar_depois_de_editar(doc, sempre=False, planta=True):
     """
     verticais = importlib.import_module("freecad.Circuits.services.verticais")  # ela importa este módulo
 
-    with em_lote():
+    with em_lote(), visibilidade_3d.manter(doc):
         aplicar_estilos(doc)  # a altura mudou: o eletroduto pode ter ido do teto para o piso
         tem_3d, tem_simbolos = ja_desenhados(doc)
         if tem_3d:

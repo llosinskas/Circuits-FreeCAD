@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- Esconder 3D: cubo riscado -->
+  <path d="M32 7L54 19.500V44.500L32 57L10 44.500V19.500Z" fill="#1f6fd6" stroke="#222222" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M10 19.500L32 32L54 19.500L32 7Z" fill="#7fb2f0" stroke="#222222" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M32 32V57" stroke="#222222" stroke-width="3"/>
+  <path d="M8 58L56 6" stroke="#ffffff" stroke-width="11" stroke-linecap="round"/>
+  <path d="M8 58L56 6" stroke="#d01818" stroke-width="6" stroke-linecap="round"/>
+</svg>

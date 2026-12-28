@@ -5,7 +5,7 @@ import FreeCADGui as Gui
 from freecad.Circuits.commands._base import avisar, concluido, documento_ou_aviso, falhou, padronizar, pedir_selecao, \
     recursos
 from freecad.Circuits.UI.dialogs.dependencias import perguntar_e_instalar
-from freecad.Circuits.services import caixas_3d, dependencias, eletrodutos, modelo_3d, quadro_3d, rede
+from freecad.Circuits.services import caixas_3d, dependencias, eletrodutos, modelo_3d, quadro_3d, rede, visibilidade_3d
 
 
 class Quadro3D:
@@ -60,6 +60,7 @@ class Modelo3DCompleto:
         doc.openTransaction("Modelo 3D completo")
         try:
             feito = modelo_3d.gerar_tudo(doc)
+            visibilidade_3d.mostrar(doc)  # os que não foram refeitos (biblioteca, colunas de medição...)
             doc.commitTransaction()
         except Exception:
             doc.abortTransaction()
@@ -140,6 +141,30 @@ class Generate3DSwitches:
         )
 
 
+class Esconder3D:
+    """Esconde todos os 3D da bancada; com eles escondidos, mostra de novo."""
+
+    def Activated(self):
+        doc = documento_ou_aviso()
+        if not doc:
+            return
+        feito, quantos = visibilidade_3d.alternar(doc)
+        if not feito:
+            avisar("Esconder/mostrar 3D", "Não há 3D no projeto. Gere-o em Modelo 3D > Modelo 3D completo.")
+            return
+        concluido("Esconder/mostrar 3D", f"{quantos} objeto(s) 3D {feito}."
+                  + (" Clique de novo para mostrar." if feito == "escondidos" else ""))
+
+    def GetResources(self):
+        return recursos(
+            "esconder3d.svg",
+            "Esconder/mostrar 3D",
+            "Esconde todos os 3D da bancada no projeto (caixas, eletrodutos, eletrocalhas, quadros, prumadas, medição, "
+            "SPDA e componentes da biblioteca) e deixa a planta. Clique de novo para mostrar. As paredes e os "
+            "símbolos continuam visíveis",
+        )
+
+
 class VistaGPU:
     """Protótipo: o modelo numa janela desenhada pela placa de vídeo com o wgpu (Rust)."""
 
@@ -168,6 +193,7 @@ class VistaGPU:
         )
 
 
+Gui.addCommand("Esconder3D", padronizar(Esconder3D()))
 Gui.addCommand("VistaGPU", padronizar(VistaGPU(), transacao=False))
 Gui.addCommand("Quadro3D", padronizar(Quadro3D(), transacao=False))
 Gui.addCommand("Gerar3DCompleto", padronizar(Modelo3DCompleto(), transacao=False))

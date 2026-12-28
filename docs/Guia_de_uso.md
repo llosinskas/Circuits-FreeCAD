@@ -410,6 +410,10 @@ Para imprimir, use os botões de exportação do TechDraw com a folha aberta.
 
 **BIM e IFC:** todo objeto da bancada recebe a classe IFC e as propriedades para a exportação (veja no painel de propriedades, grupos *IFC* e *IFC Attributes*): a tomada é `IfcOutlet`, a luminária `IfcLightFixture`, o interruptor `IfcSwitchingDevice`, a caixa de passagem `IfcJunctionBox`, o quadro `IfcElectricDistributionBoard`, o eletroduto e a eletrocalha `IfcCableCarrierSegment`, o busway `IfcCableSegment`. As propriedades seguem os conjuntos do IFC4 (tensão, potência, fator de potência, polos, diâmetro, largura...) e o conjunto *Circuits_Eletrica* (circuito, quadro, comando, pavimento, altura de montagem); o `Tag` é o circuito (`QD1-C3`). Elas se atualizam sozinhas quando o objeto muda. **BIM e IFC ▾ > Propriedades BIM** grava tudo de uma vez (use em projetos antigos), e **BIM e IFC ▾ > Exportar IFC** grava o arquivo `.ifc`: gere antes o **Modelo 3D completo**, porque no IFC vão os sólidos (as caixas, os tubos, as eletrocalhas, os quadros); os símbolos 2D viram anotações. Para os pavimentos virarem andares no IFC, use níveis da bancada BIM.
 
+### Esconder e mostrar o 3D
+
+O botão **Esconder/mostrar 3D**, na barra *Modelo e biblioteca* (e em **Modelo 3D ▾**), esconde de uma vez todos os 3D da bancada (caixas, eletrodutos, eletrocalhas, quadros, prumadas, medição, SPDA e o corpo dos componentes da biblioteca) e deixa a planta livre. Clique de novo para mostrar. As paredes e os símbolos continuam visíveis, o que você já tinha escondido continua escondido, e os cortes das folhas não mudam. Enquanto o 3D está escondido, dá para editar a planta: o que a bancada refaz sozinha continua escondido. O **Modelo 3D completo** mostra tudo outra vez.
+
 ### Vista GPU (teste)
 
 **Modelo 3D ▾ > Vista GPU (teste)** abre uma janela que mostra o mesmo modelo, desenhado pela placa de vídeo com uma tecnologia mais nova (wgpu). É um protótipo para navegar em projetos pesados; desenhar e editar continuam na vista normal. No primeiro clique, a bancada pergunta se pode instalar as bibliotecas (cerca de 11 MB).

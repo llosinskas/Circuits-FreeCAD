@@ -160,7 +160,7 @@ DOCUMENT_TOOLS = [
 SHEET_TOOLS = ["FolhasDoProjeto", "Detalhamentos", "DetalheQuadro", "NovaFolha", "InserirNaFolha", "CorteNaFolha",
                "DetalheNaFolha", "OrganizarFolha", "AtualizarFolhas"]
 MODEL_3D_TOOLS = ["Gerar3DCompleto", "Quadro3D", "Generate3DSwitches", "Generate3DConduits", "Gerar3D",
-                  "VistaGPU"]
+                  "Esconder3D", "VistaGPU"]
 BIM_EXPORT_TOOLS = ["PropriedadesBIM", "ExportarIFC"]
 LIBRARY_TOOLS = ["InsertEquipaments", "InsertComponent", "CreateModel", "ListElements"]
 
@@ -251,7 +251,7 @@ ELECTRIC_TOOLBARS = [
             "Grupo_Folhas",
         ],
     ),
-    (_tr("Workbench", "Modelo e biblioteca"), ["Grupo_3D", "Grupo_BIM", "Grupo_Biblioteca", "ApoiarProjeto"]),
+    (_tr("Workbench", "Modelo e biblioteca"), ["Grupo_3D", "Esconder3D", "Grupo_BIM", "Grupo_Biblioteca", "ApoiarProjeto"]),
 ]
 TOOLBARS = ELECTRIC_TOOLBARS + [
     (_tr("Workbench", "Desenho"), DRAWING_TOOLS),

@@ -9,7 +9,7 @@ import FreeCAD as App
 from freecad.Circuits.core import quadro_3d as regras_3d
 from freecad.Circuits.core import quadro_parametrico as regras
 from freecad.Circuits.services import detalhes, eletrodutos_planta, folhas, pavimentos, planilhas, quadro_3d, \
-    quadro_cargas
+    quadro_cargas, visibilidade_3d
 
 PROPRIEDADES = regras.PROPRIEDADES
 RESUMO, AVISOS, ASSINATURA = "QuadroResumo", "QuadroAvisos", "QuadroAssinatura"
@@ -122,7 +122,8 @@ def _refazer(doc, simbolo, folha):
     conjunto = doc.getObject(f"{simbolo.Name}_3D")
     if conjunto is not None:
         anterior = getattr(conjunto, "Dimensoes", "")
-        novo = quadro_3d.gerar(doc, simbolo)
+        with visibilidade_3d.manter(doc):
+            novo = quadro_3d.gerar(doc, simbolo)
         if anterior != novo.Dimensoes and eletrodutos_planta.ja_desenhados(doc)[0]:
             eletrodutos_planta.atualizar_depois_de_editar(doc, planta=False)  # os tubos param na parede da caixa
     detalhe = detalhes.refazer_quadro(doc, folha)

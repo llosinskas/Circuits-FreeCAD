@@ -477,6 +477,12 @@ def scenario(doc):
     }
     run("Gerar3DCompleto")
     run("Gerar3DCompleto")  # segunda execução: refaz, não duplica
+    from freecad.Circuits.services import visibilidade_3d
+    a_vista = lambda: sum(bool(o.ViewObject.Visibility) for o in visibilidade_3d.listar(doc))  # noqa: E731
+    result["steps"]["esconder_3d"] = [a_vista()]
+    for _ in range(2):  # esconde e mostra
+        run("Esconder3D")
+        result["steps"]["esconder_3d"].append(a_vista())
     tomada_3d = next((o for o in doc.Objects if o.Name.endswith("_3D") and getattr(doc.getObject(o.Name[:-3]), "Simbolo", "")
                       .startswith("tomada_") and getattr(doc.getObject(o.Name[:-3]), "Simbolo", "") != "tomada_piso"), None)
     if tomada_3d is not None:
