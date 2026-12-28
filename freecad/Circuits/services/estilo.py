@@ -21,12 +21,19 @@ def nova_peca_3d(doc, nome):
     return peca
 
 
-def pintar_sketch(sketch):
+def pintar_sketch(sketch, novo=True):
     """Pinta de preto as linhas e os pontos de um Sketch, de forma que a cor fique gravada no arquivo.
+
+    Args:
+        novo: Sketch que a bancada acabou de criar: desliga também o preenchimento dos contornos fechados
+            (``MakeInternals``, ligado por padrão a partir do FreeCAD 26.3). Nos outros, fica como está:
+            um sólido do usuário pode usar as faces internas.
 
     Returns:
         False se o Sketch não tem vista (FreeCAD sem janela); True nos demais casos.
     """
+    if novo and getattr(sketch, "MakeInternals", False):
+        sketch.MakeInternals = False
     vista = getattr(sketch, "ViewObject", None)
     if vista is None:
         return False
@@ -50,4 +57,4 @@ def pintar_linha(obj, cor):
 
 def pintar_todos(doc):
     """Pinta de preto todos os Sketches do documento. Devolve quantos foram pintados."""
-    return sum(1 for obj in doc.Objects if getattr(obj, "TypeId", "") == TIPO_SKETCH and pintar_sketch(obj))
+    return sum(1 for obj in doc.Objects if getattr(obj, "TypeId", "") == TIPO_SKETCH and pintar_sketch(obj, novo=False))

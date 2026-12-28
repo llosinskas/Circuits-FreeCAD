@@ -10,6 +10,7 @@ from freecad.Circuits.services import subidas
 from freecad.Circuits.UI.dialogs.ComponentInserter import ComponentInsertionMode
 from freecad.Circuits.UI.dialogs.prumada_dialog import PrumadaDialog
 from freecad.Circuits.UI.dialogs.subida_dialog import SubidaDialog
+from freecad.Circuits.services.transacao import transacao
 
 TITULO = "Prumadas verticais"
 
@@ -72,7 +73,8 @@ class ProjetoPrumadas:
         concluido("Prumadas verticais", _resumo(obj) + "Clique na planta no ponto do shaft (R gira).")
 
         def desenhar():
-            servico.desenhar_2d(doc, obj)
+            with transacao(doc, "Prumadas verticais"):
+                servico.desenhar_2d(doc, obj)
             concluido("Prumadas verticais", "Símbolos em cada pavimento e esquema vertical desenhados.")
 
         cota = pavimentos.elevacao(pavimento) if pavimento is not None else base["cota"]
@@ -145,18 +147,20 @@ class SubidaVertical:
         doc.openTransaction(TITULO_SUBIDA)
         try:
             obj = subidas.criar(doc, dialogo.get_dados(), ponto)
+            if ponto is not None:
+                subidas.desenhar_2d(doc, obj)
             doc.commitTransaction()
         except Exception:
             doc.abortTransaction()
             raise
         if ponto is not None:
-            subidas.desenhar_2d(doc, obj)
             concluido(TITULO_SUBIDA, f"Subida criada na ponta selecionada:\n{_resumo_da_subida(obj)}")
             return
         concluido(TITULO_SUBIDA, "Clique na planta no ponto da subida (R gira).")
 
         def desenhar():
-            subidas.desenhar_2d(doc, obj)
+            with transacao(doc, TITULO_SUBIDA):
+                subidas.desenhar_2d(doc, obj)
             concluido(TITULO_SUBIDA, f"Subida criada:\n{_resumo_da_subida(obj)}")
 
         ComponentInsertionMode._trava_da_sequencia = None

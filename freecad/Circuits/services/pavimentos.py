@@ -8,6 +8,7 @@ import FreeCAD as App
 
 from freecad.Circuits.core import pavimentos as regras
 from freecad.Circuits.core.simbolos import CATALOGO
+from freecad.Circuits.services.transacao import transacao
 
 GRUPO_MAE = "Pontos_eletricos"  # criado por Novo projeto; os pavimentos ficam dentro dele, se existir
 
@@ -88,11 +89,9 @@ def definir(doc, nome, elevacao_mm=0.0, altura_mm=regras.ALTURA_PADRAO_MM):
     """
     nome = regras.nome_do_pavimento(nome)
     pav = por_nome(doc, nome)
-    doc.openTransaction("Definir pavimento")
-    try:
+    with transacao(doc, "Definir pavimento"):
         if pav is not None and eh_nivel_bim(pav):
             ativar(doc, pav)
-            doc.commitTransaction()
             return pav
         if pav is None:
             pav = doc.addObject("App::DocumentObjectGroup", "Pavimento")
@@ -106,10 +105,6 @@ def definir(doc, nome, elevacao_mm=0.0, altura_mm=regras.ALTURA_PADRAO_MM):
         pav.Elevacao = float(elevacao_mm)
         pav.AlturaPavimento = float(altura_mm)
         ativar(doc, pav)
-        doc.commitTransaction()
-    except Exception:
-        doc.abortTransaction()
-        raise
     doc.recompute()
     return pav
 
@@ -172,8 +167,7 @@ def criar_nivel_bim(doc, nome, elevacao_mm=0.0, altura_mm=regras.ALTURA_PADRAO_M
     except ImportError as erro:
         raise RuntimeError("A bancada BIM não está disponível neste FreeCAD.") from erro
 
-    doc.openTransaction("Adicionar nível do BIM")
-    try:
+    with transacao(doc, "Adicionar nível do BIM"):
         nivel = Arch.makeBuildingPart()
         nivel.IfcType = "Building Storey"
         nivel.Label = nome
@@ -186,10 +180,6 @@ def criar_nivel_bim(doc, nome, elevacao_mm=0.0, altura_mm=regras.ALTURA_PADRAO_M
         if edificio is not None and hasattr(edificio, "addObject"):
             edificio.addObject(nivel)
         ativar(doc, nivel)
-        doc.commitTransaction()
-    except Exception:
-        doc.abortTransaction()
-        raise
     doc.recompute()
     return nivel
 
@@ -455,16 +445,11 @@ def ajustar_cotas(doc):
         if chave_do_objeto(obj) not in (None, "eletrodutos") and not _linha_marcada(obj)
     ]
     trocadas = 0
-    doc.openTransaction("Ajustar cotas dos símbolos")
-    try:
+    with transacao(doc, "Ajustar cotas dos símbolos"):
         for obj in simbolos:
             ajustar_cota(doc, obj)
             if getattr(getattr(obj, "Proxy", None), "Type", "") == "Ponto":
                 trocadas += bool(classificar_pela_altura(obj))
-        doc.commitTransaction()
-    except Exception:
-        doc.abortTransaction()
-        raise
     doc.recompute()
     return len(simbolos), trocadas
 
@@ -520,8 +505,7 @@ def mover(doc, objetos, pavimento):
         Quantidade de símbolos movidos; objetos que não são símbolos são ignorados.
     """
     movidos = 0
-    doc.openTransaction("Mover para pavimento")
-    try:
+    with transacao(doc, "Mover para pavimento"):
         for obj in objetos:
             if chave_do_objeto(obj) is None:
                 continue
@@ -530,10 +514,6 @@ def mover(doc, objetos, pavimento):
                 if chave_do_objeto(obj) in ("eletrodutos", "bandejas") or _linha_marcada(obj):
                     _subir(obj, elevacao(pavimento) - antes)
                 movidos += 1
-        doc.commitTransaction()
-    except Exception:
-        doc.abortTransaction()
-        raise
     doc.recompute()
     return movidos
 

@@ -26,7 +26,7 @@ Dentro do FreeCAD, o botão **Apoiar** (barra *Modelo e biblioteca* e menu **El�
 
 ## Instalação
 
-Requer **FreeCAD 1.1** ou mais novo.
+Requer **FreeCAD 1.1** ou mais novo (testado até o 26.3).
 
 Clone o repositório na pasta `Mod` do FreeCAD, com o nome `Circuits`. No Windows, pelo Git Bash:
 

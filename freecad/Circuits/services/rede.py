@@ -11,6 +11,7 @@ from freecad.Circuits.core.simbolos import (ATERRAMENTO, CATALOGO, COMANDO, ILUM
 from freecad.Circuits.services import pavimentos, planilhas
 from freecad.Circuits.services.alinhamento import listar_simbolos
 from freecad.Circuits.services.eletrodutos import _preparar_caminho
+from freecad.Circuits.services.transacao import transacao
 
 ALTURA_ELETRODUTO_PADRAO = 2800.0  # mm, eletroduto no teto
 MEDICOES = ("quadro_medicao", "medicao_agrupada")  # de onde saem os alimentadores
@@ -182,8 +183,7 @@ def conectar(doc, objetos=(), tolerancia=regras.TOLERANCIA_ENCAIXE_MM):
     caixas = listar_caixas(doc) + listar_medicoes(doc)
     ligadas = set()
     destino = None
-    doc.openTransaction("Conectar eletrodutos às caixas")
-    try:
+    with transacao(doc, "Conectar eletrodutos às caixas"):
         for obj in caminhos:
             _preparar_caminho(obj)
             if pavimentos.pavimento_do_objeto(doc, obj) is None:
@@ -196,10 +196,6 @@ def conectar(doc, objetos=(), tolerancia=regras.TOLERANCIA_ENCAIXE_MM):
             if novos != _pontos(obj):
                 _gravar_pontos(obj, novos)
             ligadas |= {proximas[i]["id"] for i in encaixadas}
-        doc.commitTransaction()
-    except Exception:
-        doc.abortTransaction()
-        raise
     doc.recompute()
     resultado = analisar(doc)
     soltas = [aviso.split(":")[0] for aviso in resultado["avisos"] if "sem eletroduto" in aviso]

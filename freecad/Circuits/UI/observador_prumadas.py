@@ -12,6 +12,7 @@ import FreeCAD as App
 
 from freecad.Circuits.qt import QtCore
 from freecad.Circuits.services import prumadas, subidas
+from freecad.Circuits.services.transacao import desfazendo, transacao
 
 PREFERENCIAS = "User parameter:BaseApp/Preferences/Mod/Circuits"
 PREFERENCIA = "AtualizarPrumadas"
@@ -63,7 +64,7 @@ class ObservadorPrumadas:
             return
         try:
             modulo = _modulo(obj)
-            if modulo is None or "Restore" in obj.State or _sendo_inserido(obj):
+            if modulo is None or "Restore" in obj.State or desfazendo(obj.Document) or _sendo_inserido(obj):
                 return
             if prop not in (PROPRIEDADES if modulo is prumadas else PROPRIEDADES_SUBIDA):
                 return
@@ -87,10 +88,11 @@ class ObservadorPrumadas:
             if modulo.ULTIMO_DESENHO >= mudou_em:
                 continue  # o comando já redesenhou depois da mudança
             try:
-                if modulo is subidas:
-                    subidas.atualizar(doc, obj)  # pasta e cota do pavimento mais baixo, e os símbolos
-                else:
-                    prumadas.desenhar_2d(doc, obj)
+                with transacao(doc, "Atualizar símbolos verticais"):
+                    if modulo is subidas:
+                        subidas.atualizar(doc, obj)  # pasta e cota do pavimento mais baixo, e os símbolos
+                    else:
+                        prumadas.desenhar_2d(doc, obj)
             except Exception as erro:
                 App.Console.PrintWarning(f"Circuits: símbolos das prumadas não atualizados: {erro}\n")
 

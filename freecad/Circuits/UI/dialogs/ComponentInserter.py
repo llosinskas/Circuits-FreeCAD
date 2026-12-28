@@ -13,6 +13,7 @@ import FreeCADGui as Gui
 
 from freecad.Circuits.core import alinhamento
 from freecad.Circuits.qt import QtCore, QtGui, QtWidgets
+from freecad.Circuits.services.transacao import apagar
 
 from .ComponentSelectorDialog import ComponentSelectorDialog
 
@@ -707,7 +708,7 @@ class ComponentInsertionMode:
         try:
             if self.obj and self.obj.Document:
                 documento = self.obj.Document
-                documento.removeObject(self.obj.Name)
+                apagar(documento, self.obj.Name)
                 documento.recompute()
         except Exception:
             pass  # o objeto já foi apagado pelo usuário

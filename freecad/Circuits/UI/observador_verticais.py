@@ -18,6 +18,7 @@ import FreeCAD as App
 
 from freecad.Circuits.qt import QtCore
 from freecad.Circuits.services import andamento, eletrodutos_planta, rede
+from freecad.Circuits.services.transacao import desfazendo, transacao
 
 PREFERENCIAS = "User parameter:BaseApp/Preferences/Mod/Circuits"
 PREFERENCIA = "AtualizarVerticais"
@@ -50,7 +51,7 @@ class ObservadorVerticais:
         if prop not in PROPRIEDADES or eletrodutos_planta.ATUALIZANDO or not ligado():
             return
         try:
-            if "Restore" in obj.State or not rede.eh_eletroduto(obj):
+            if "Restore" in obj.State or desfazendo(obj.Document) or not rede.eh_eletroduto(obj):
                 return
             self.documento = obj.Document.Name
             if prop == "Instalacao":
@@ -77,9 +78,10 @@ class ObservadorVerticais:
         except Exception:
             return
         try:
-            outras = self._seguir_instalacao(doc, instalacao) or outras
-            if outras:
-                eletrodutos_planta.atualizar_depois_de_editar(doc)  # só o que já existe: símbolos, rótulos, 3D
+            with transacao(doc, "Atualizar eletrodutos"):
+                outras = self._seguir_instalacao(doc, instalacao) or outras
+                if outras:
+                    eletrodutos_planta.atualizar_depois_de_editar(doc)  # só o que já existe: símbolos, rótulos, 3D
         except Exception as erro:
             App.Console.PrintWarning(f"Circuits: subidas e descidas não atualizadas: {erro}\n")
 

@@ -7,7 +7,8 @@ from unittest import mock
 
 from tests import ROOT  # noqa: F401  (configura o caminho do pacote)
 
-MODULOS_FREECAD = ("FreeCAD", "FreeCADGui", "Part", "Draft", "Sketcher", "Spreadsheet")
+# pivy também: o Python do FreeCAD tem o de verdade, que derruba o processo sem o FreeCAD aberto
+MODULOS_FREECAD = ("FreeCAD", "FreeCADGui", "Part", "Draft", "Sketcher", "Spreadsheet", "pivy")
 SERVICOS = tuple(f"freecad.Circuits.services.{n}" for n in (
     "conferencia", "identificacao", "circuitos", "rede", "alinhamento", "planilhas", "tomadas", "documento", "pavimentos"))
 
@@ -188,6 +189,26 @@ class TestConferencia(unittest.TestCase):
     def test_pavimento_sem_elementos_nao_desenha_nada(self):
         resultado = self.servico.conferir(self.doc, {"chaves": [], "pavimentos": ["Cobertura"]})
         self.assertEqual((resultado["elementos"], resultado["desenhou"], self.servico.existe(self.doc)), (4 - 1, False, False))
+
+
+    def test_anotacao_e_refeita_dentro_do_mesmo_passo_do_desfazer(self):
+        # FreeCAD 26.3: apagar um objeto fora da transação abre um passo "Delete" só dele
+        identificacao = self.servico.identificacao
+        passos = []
+        self.doc.openTransaction = lambda nome: passos.append("abre")
+        self.doc.commitTransaction = lambda: passos.append("fecha")
+        self.doc.abortTransaction = lambda: passos.append("desfaz")
+        self.doc.recompute = lambda: None
+        with mock.patch.object(identificacao, "atualizar_anotacao", lambda doc: passos.append("anota")):
+            identificacao.definir_circuito(self.doc, [self.doc.getObject("X")], "2")
+            self.assertEqual(passos, ["abre", "anota", "fecha"])
+            passos.clear()
+            self.doc.Objects.append(ponto("L", 0, "3", "luz_teto"))
+            interruptor = types.SimpleNamespace(Name="S", Label="S", Comando="", Circuito="", Secoes=1,
+                                                Proxy=types.SimpleNamespace(Type="Switch"))
+            self.doc.Objects.append(interruptor)
+            identificacao.ligar_interruptor(self.doc, [interruptor, self.doc.getObject("L")])
+            self.assertEqual(passos, ["abre", "anota", "fecha"])
 
 
 if __name__ == "__main__":

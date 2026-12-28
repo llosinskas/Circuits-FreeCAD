@@ -3,6 +3,7 @@ import FreeCAD as App
 
 from freecad.Circuits.core import alinhamento
 from freecad.Circuits.services.tomadas import listar_tomadas
+from freecad.Circuits.services.transacao import transacao
 
 TIPOS_DE_SIMBOLO = ("Ponto", "Switch", "Lighting", "Outlet")
 
@@ -31,8 +32,7 @@ def _mover(doc, objetos, calcular, nome):
     posicoes = [(obj.Placement.Base.x, obj.Placement.Base.y) for obj in objetos]
     novas = calcular(posicoes)
     movidos = 0
-    doc.openTransaction(nome)
-    try:
+    with transacao(doc, nome):
         for obj, antiga, nova in zip(objetos, posicoes, novas):
             if antiga == nova:
                 continue
@@ -40,10 +40,6 @@ def _mover(doc, objetos, calcular, nome):
             posicao.Base = App.Vector(nova[0], nova[1], posicao.Base.z)
             obj.Placement = posicao
             movidos += 1
-        doc.commitTransaction()
-    except Exception:
-        doc.abortTransaction()
-        raise
     doc.recompute()
     return movidos
 

@@ -10,6 +10,7 @@ from freecad.Circuits.objects.ponto import DICA_DR
 from freecad.Circuits.objects.switch import centro_do_simbolo, lado_do_ambiente, secoes_do
 from freecad.Circuits.services import parametros, pavimentos, planilhas
 from freecad.Circuits.services.alinhamento import listar_simbolos
+from freecad.Circuits.services.transacao import transacao
 
 NOME_GRUPO = "Identificacao_pontos"
 TAMANHO_PADRAO = 200.0  # mm, quando o símbolo não informa o próprio tamanho
@@ -134,8 +135,7 @@ def definir_circuito(doc, objetos, circuito, quadro=None, dr=None):
     circuito = str(circuito).strip()
     alterados = 0
     movidos = []
-    doc.openTransaction("Definir circuito")
-    try:
+    with transacao(doc, "Definir circuito"):
         for obj in objetos:
             if not tem_circuito(obj):
                 continue
@@ -148,11 +148,7 @@ def definir_circuito(doc, objetos, circuito, quadro=None, dr=None):
             if dr or antes != (str(obj.Circuito), getattr(obj, "Quadro", "")):
                 movidos.append(obj)
         _acompanhar_dr(doc, movidos, dr)
-        doc.commitTransaction()
-    except Exception:
-        doc.abortTransaction()
-        raise
-    atualizar_anotacao(doc)
+        atualizar_anotacao(doc)  # dentro da transação: um passo só do Desfazer
     return alterados
 
 
@@ -183,18 +179,13 @@ def ligar_interruptor(doc, objetos):
     comando, dos_interruptores = identificacao.ligar_secoes(
         [(obj.Comando, secoes_do(obj)) for obj in interruptores], [obj.Comando for obj in luzes], fora)
 
-    doc.openTransaction("Ligar interruptor")
-    try:
+    with transacao(doc, "Ligar interruptor"):
         for obj in luzes:
             obj.Comando = comando
         for obj, letras in zip(interruptores, dos_interruptores):
             obj.Comando = letras
             obj.Circuito = str(luzes[0].Circuito)
-        doc.commitTransaction()
-    except Exception:
-        doc.abortTransaction()
-        raise
-    atualizar_anotacao(doc)
+        atualizar_anotacao(doc)  # dentro da transação: um passo só do Desfazer
     return comando
 
 

@@ -23,6 +23,17 @@ class TestEstilo(unittest.TestCase):
         estilo.pintar_sketch(s)
         self.assertFalse(s.ViewObject.AutoColor)
 
+    def test_sketch_novo_nao_e_preenchido(self):
+        # FreeCAD 26.3: MakeInternals nasce ligado e pinta por dentro os contornos fechados (DR, legenda)
+        sketch = types.SimpleNamespace(MakeInternals=True, ViewObject=types.SimpleNamespace(LineColor=None))
+        self.assertTrue(estilo.pintar_sketch(sketch, novo=False))
+        self.assertTrue(sketch.MakeInternals)  # o Sketch do usuário pode usar as faces internas num sólido
+        estilo.pintar_sketch(sketch)
+        self.assertFalse(sketch.MakeInternals)
+        sem_janela = types.SimpleNamespace(MakeInternals=True)
+        estilo.pintar_sketch(sem_janela)
+        self.assertFalse(sem_janela.MakeInternals)
+
     def test_sem_vista_nao_quebra(self):
         self.assertFalse(estilo.pintar_sketch(sketch(com_vista=False)))
 

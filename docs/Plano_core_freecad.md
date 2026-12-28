@@ -26,6 +26,7 @@ resolve **um** problema, pequeno, com a issue antes.
 | 3 | TechDraw | O corte processa todos os sólidos, até os que o plano não toca | 561 sólidos: 0,67 s; só os 30 cruzados: 0,13 s, mesmo volume | C++ | médio |
 | 4 | Part (vista 3D) | A malha é refeita a cada gravação da forma, no meio do comando | 200 tubos: 1,5 s visíveis, 0,02 s ocultos | C++ | grande |
 | 5 | Coin3D / Part | Cerca de 25 a 28 nós de cena por objeto, mesmo para três linhas | 1000 objetos: 25 mil nós; num só: cerca de 100 | C++ | diagnóstico |
+| 8 | App (Desfazer) | Apagar fora de uma transação deixa um passo aberto, que engole o comando seguinte | 26.3.0: `UndoNames` sem o nome do comando; 1.0 e 1.1, certo | C++ | pequeno |
 | 7 | TechDraw (tela) | Cada aresta posta na vista mede de novo todas as anteriores | corte com 722 arestas no 1.1.3: 10 a 15 s de tela travada por desenho; 1.0.0: menos de 1 s | C++ | pequeno a médio |
 | 6 | Gui | Um observador da interface em Python derruba o FreeCAD ao ler `.Object` de uma vista em construção | falha certa no 1.0.0 e no 1.1.3 | C++ | pequeno |
 
@@ -106,6 +107,17 @@ resolve **um** problema, pequeno, com a issue antes.
   começar no TechDraw: a causa está localizada e a medida é grande.
 - **Falta:** ver se o `main` ainda faz assim e procurar issue igual no GitHub deles.
 - **Na bancada:** o corte da folha já não usa essa vista (é um símbolo SVG).
+
+### 8. App: o passo "Delete" que não fecha
+- **O que acontece:** apagar, fora de uma transação, um objeto que está no Desfazer faz
+  `Document::_checkTransaction` abrir um passo "Delete" sem reservá-lo (`_openTransaction("Delete")`). Ele
+  fica aberto e, no 26.3, `doc.commitTransaction()` não o fecha. O comando seguinte entra nele: um Ctrl+Z
+  desfaz a remoção e o comando de uma vez. No 1.0 e no 1.1, o comando seguinte o fecha.
+- **Como mostrar:** no console do Python, criar um objeto numa transação, apagá-lo fora dela e criar outro em
+  nova transação; `doc.UndoNames` não traz o nome da segunda.
+- **Ideia:** `_checkTransaction` reservar a transação, ou `openTransaction` fechar a que estiver aberta.
+- **Falta:** ver se o `main` ainda faz assim e procurar issue igual no GitHub deles.
+- **Na bancada:** contornado em `services/transacao.py`.
 
 ## O que não entra
 - **Malha fina do 1.0** (6,4°): o `main` já usa 28,5°. A bancada já corrige no 1.0. Há quem ache a malha

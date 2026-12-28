@@ -150,6 +150,27 @@ class TestPadronizar(unittest.TestCase):
         self.app.listDocuments.return_value = {"Doc": doc}
         return doc
 
+    def test_delete_solto_nao_engole_o_comando(self):
+        """Apagar algo fora de um comando deixa o passo "Delete" do FreeCAD aberto."""
+        doc = self._documento()
+        doc.HasPendingTransaction = True
+        self.app.getActiveTransaction.return_value = None
+        self.base.padronizar(self._comando(lambda: None)).Activated()
+        self.assertEqual([c[0] for c in doc.method_calls if "Transaction" in c[0]],
+                         ["commitTransaction", "openTransaction", "commitTransaction"])
+
+    def test_concluido_com_o_desfazer_cheio(self):
+        """O FreeCAD guarda 20 passos: depois disso, a contagem não aumenta mais."""
+        doc = self._documento()
+        doc.UndoCount = 20
+
+        def fechar():
+            doc.HasPendingTransaction = False
+        doc.commitTransaction.side_effect = fechar
+        antes = self.base._MENSAGENS["contagem"]
+        self.base.padronizar(self._comando(lambda: None)).Activated()
+        self.assertEqual(self.base._MENSAGENS["contagem"], antes + 1)
+
     def test_sem_documento_avisa_e_fica_inativo(self):
         self.app.ActiveDocument = None
         feito = []

@@ -141,9 +141,14 @@ def snapshot(doc):
 
 
 def run(name):
-    """Executa um comando registrado no FreeCAD."""
+    """Executa um comando registrado no FreeCAD e anota os passos que ele deixou no Desfazer."""
+    doc = App.ActiveDocument
+    before = doc.UndoCount if doc is not None else 0
     Gui.runCommand(name, 0)
     Gui.updateGui()
+    if doc is not None and doc is App.ActiveDocument:
+        added = doc.UndoCount - before
+        result["steps"].setdefault("desfazer", []).append([name, added, list(doc.UndoNames[:max(added, 0)])])
 
 
 def stop_insertion_mode():
@@ -728,6 +733,7 @@ try:
             commands[name] = {"menu": info.get("menuText"), "tooltip": info.get("toolTip"),
                               "icon": os.path.basename(info.get("pixmap") or "")}
     result["commands"] = dict(sorted(commands.items()))
+    App.ParamGet("User parameter:BaseApp/Preferences/Document").SetInt("MaxUndoSize", 500)  # o padrão guarda 20
     document = App.newDocument("Smoke")
     scenario(document)
     scenario_extras(document)

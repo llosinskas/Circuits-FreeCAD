@@ -1,6 +1,7 @@
 """Condutores de aterramento desenhados na planta."""
 from freecad.Circuits.services import pavimentos
 from freecad.Circuits.services.estilo import pintar_linha
+from freecad.Circuits.services.transacao import transacao
 
 SECOES = ["16", "25", "35", "50", "70"]  # mm², cobre nu
 SECAO_PADRAO = "50"
@@ -26,8 +27,7 @@ def marcar_condutores(doc, objetos, secao=SECAO_PADRAO):
     """
     linhas = [obj for obj in objetos if hasattr(obj, "Points")]
     destino = pavimentos.pavimento_para_insercao(doc) if linhas else None
-    doc.openTransaction("Condutor de aterramento")
-    try:
+    with transacao(doc, "Condutor de aterramento"):
         for obj in linhas:
             if not hasattr(obj, "SecaoAterramento"):
                 obj.addProperty("App::PropertyEnumeration", "SecaoAterramento", "Aterramento",
@@ -37,10 +37,6 @@ def marcar_condutores(doc, objetos, secao=SECAO_PADRAO):
             if pavimentos.pavimento_do_objeto(doc, obj) is None:
                 pavimentos.arquivar(doc, obj, destino)  # mesmo pavimento em que os símbolos entram
             pintar_linha(obj, COR_ATERRAMENTO)
-        doc.commitTransaction()
-    except Exception:
-        doc.abortTransaction()
-        raise
     doc.recompute()
     return len(linhas)
 

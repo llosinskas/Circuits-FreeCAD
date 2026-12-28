@@ -6,6 +6,7 @@ import FreeCAD as App
 from freecad.Circuits.objects.ponto import create_ponto
 from freecad.Circuits.services import pavimentos, tensao
 from freecad.Circuits.services.identificacao import atualizar_anotacao
+from freecad.Circuits.services.transacao import transacao
 
 MM_POR_M = 1000.0
 LADO_MINIMO_MM = 100.0
@@ -103,8 +104,7 @@ def distribuir(doc, ambiente, x_min, y_min, posicoes, simbolo, potencia_va, circ
     """
     pavimento = pavimentos.garantir_ativo(doc)
     cota = pavimentos.elevacao(pavimento)
-    doc.openTransaction("Distribuir luminárias")
-    try:
+    with transacao(doc, "Distribuir luminárias"):
         for antigo in luminarias_do_ambiente(doc, ambiente):
             doc.removeObject(antigo.Name)
         criados = []
@@ -121,10 +121,6 @@ def distribuir(doc, ambiente, x_min, y_min, posicoes, simbolo, potencia_va, circ
             criados.append(ponto)
         if calculo:
             gravar_calculo(ambiente, calculo)
-        doc.commitTransaction()
-    except Exception:
-        doc.abortTransaction()
-        raise
-    doc.recompute()
-    atualizar_anotacao(doc)
+        doc.recompute()
+        atualizar_anotacao(doc)
     return criados

@@ -121,7 +121,7 @@ def _capturar(doc, view, grupo, caminho):
     nomes = {o.Name for o in dentro}
     for obj in dentro:  # projetos gravados antes: o Sketch voltou branco ao abrir e some no fundo branco
         if getattr(obj, "TypeId", "") == estilo.TIPO_SKETCH:
-            estilo.pintar_sketch(obj)
+            estilo.pintar_sketch(obj, novo=False)
     for obj in doc.Objects:
         if hasattr(obj, "ViewObject") and obj.ViewObject:
             obj.ViewObject.Visibility = obj.Name in nomes

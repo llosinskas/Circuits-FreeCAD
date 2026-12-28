@@ -6,6 +6,7 @@ import FreeCAD as App
 from freecad.Circuits import ICON_PATH
 from freecad.Circuits.qt import QtWidgets
 from freecad.Circuits.services import andamento
+from freecad.Circuits.services.transacao import fechar_solta
 
 
 def recursos(icone, menu, dica):
@@ -66,6 +67,8 @@ def padronizar(comando, documento=True, transacao=True):
         if documento and doc is None:
             aviso_sem_documento(titulo)
             return None
+        if doc is not None:
+            fechar_solta(doc)
         abriu = bool(transacao and doc is not None and not doc.HasPendingTransaction)
         mensagens_antes = _MENSAGENS["contagem"]
         desfazer_antes = _passos_de_desfazer(doc)
@@ -83,9 +86,11 @@ def padronizar(comando, documento=True, transacao=True):
                 None, titulo, f"O comando não terminou:\n\n{erro}\n\nO que tinha sido feito foi desfeito. "
                 "Detalhes em Ver > Painéis > Visualização de relatório.")
             return None
-        if abriu and _documento_existe(doc) and doc.HasPendingTransaction:
+        pendente = bool(abriu and _documento_existe(doc) and doc.HasPendingTransaction)
+        if pendente:
             doc.commitTransaction()
-        mudou = _passos_de_desfazer(doc) > desfazer_antes  # cancelado no formulário: nada mudou, nada a dizer
+        # com o Desfazer cheio (20 passos), a contagem não aumenta: vale também a transação com mudanças
+        mudou = pendente or _passos_de_desfazer(doc) > desfazer_antes  # cancelado no formulário: nada mudou, nada a dizer
         if abriu and mudou and _MENSAGENS["contagem"] == mensagens_antes:
             concluido(titulo, "concluído.")
         return resultado

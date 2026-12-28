@@ -5,6 +5,7 @@ from freecad.Circuits.objects.ponto import PREFERENCIAS
 from freecad.Circuits.services import tomadas
 from freecad.Circuits.services.alinhamento import listar_simbolos
 from freecad.Circuits.services.identificacao import atualizar_anotacao
+from freecad.Circuits.services.transacao import transacao
 
 
 def definir_escala_padrao(escala):
@@ -38,17 +39,12 @@ def aplicar_escala(doc, objetos, escala):
         raise ValueError("A escala precisa ser maior que zero.")
     alvos = list(objetos) or listar_simbolos(doc)
     alterados = ignorados = 0
-    doc.openTransaction("Escala dos símbolos")
-    try:
+    with transacao(doc, "Escala dos símbolos"):
         for obj in alvos:
             if _aplicar(obj, float(escala)):
                 alterados += 1
             else:
                 ignorados += 1
-        doc.commitTransaction()
-    except Exception:
-        doc.abortTransaction()
-        raise
-    doc.recompute()
-    atualizar_anotacao(doc)
+        doc.recompute()
+        atualizar_anotacao(doc)
     return alterados, ignorados

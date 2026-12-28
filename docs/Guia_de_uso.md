@@ -23,7 +23,7 @@ O [README](../README.md) descreve cada ferramenta em detalhe. Aqui o foco é a o
 
 ## 1. Antes de começar
 
-- Use o **FreeCAD 1.1** ou mais novo e escolha a bancada **Engenharia** na lista de bancadas.
+- Use o **FreeCAD 1.1** ou mais novo (testado até o 26.3) e escolha a bancada **Engenharia** na lista de bancadas.
 - As barras próprias da bancada seguem a ordem do trabalho, e todo comando também está no menu **Elétrica**, nos mesmos grupos. Os botões com seta (▾) abrem uma lista; o botão mostra o último comando usado.
 
   | Barra | Grupos |

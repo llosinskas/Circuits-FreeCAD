@@ -50,6 +50,15 @@ class TestObservador(unittest.TestCase):
         self.obs.temporizador.funcao()
         self.planta.atualizar_depois_de_editar.assert_called_once()
 
+    def test_ignora_o_que_o_desfazer_muda(self):
+        """O passo automático também se desfaz: refazê-lo prenderia o Ctrl+Z e apagaria o Refazer."""
+        self.eletroduto.Document.Transacting = True
+        self.obs.slotChangedObject(self.eletroduto, "Altura3D")
+        self.assertEqual(self.obs.temporizador.iniciado, 0)
+        self.eletroduto.Document.Transacting = False
+        self.obs.slotChangedObject(self.eletroduto, "Altura3D")
+        self.assertEqual(self.obs.temporizador.iniciado, 1)
+
     def test_ignora_o_que_nao_interessa(self):
         self.obs.slotChangedObject(self.eletroduto, "Label")
         self.obs.slotChangedObject(types.SimpleNamespace(State=[], eletroduto=False), "Altura3D")
@@ -94,7 +103,7 @@ class TestObservador(unittest.TestCase):
 
         self.planta.aplicar_estilo = mock.Mock(side_effect=aplicar_estilo)
         self.m.rede.alturas_do_eletroduto = lambda obj: list(alturas[obj.Name])
-        doc = types.SimpleNamespace(getObject=lambda nome: self.eletroduto)
+        doc = mock.MagicMock(getObject=lambda nome: self.eletroduto)
         self.m.App.getDocument = lambda nome: doc
         self.obs.slotChangedObject(self.eletroduto, "Instalacao")
         self.obs.temporizador.funcao()

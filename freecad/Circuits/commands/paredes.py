@@ -5,6 +5,7 @@ from freecad.Circuits.commands._base import avisar, concluido, documento_ou_avis
 from freecad.Circuits.services import paredes, pavimentos
 from freecad.Circuits.UI.dialogs.paredes_sketch_dialog import ParedesSketchDialog
 from freecad.Circuits.UI.edicao_sketch import EdicaoSketch
+from freecad.Circuits.services.transacao import apagar
 
 
 class ParedesSketch:
@@ -40,7 +41,7 @@ class ParedesSketch:
 
     def _desenhado(self, sketch, pavimento, dados):
         if not paredes.tem_linhas(sketch):
-            sketch.Document.removeObject(sketch.Name)  # fechado sem desenhar nada
+            apagar(sketch.Document, sketch.Name)  # fechado sem desenhar nada
             concluido("Paredes por sketch", "nada desenhado; o Sketch vazio foi apagado.")
             return
         self._gerar(sketch, pavimento, dados)

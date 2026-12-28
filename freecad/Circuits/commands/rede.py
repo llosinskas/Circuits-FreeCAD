@@ -256,15 +256,15 @@ class OcupacaoEletrodutos:
         doc.openTransaction("Diâmetro dos eletrodutos pela ocupação")
         try:
             trocados = roteamento.aplicar_diametros(doc, dados)
+            try:
+                eletrodutos_planta.anotar(doc)
+            except Exception as erro:
+                App.Console.PrintWarning(f"Rótulos dos eletrodutos não atualizados: {erro}\n")
+            roteamento.gravar_planilha(doc, roteamento.ocupacao(doc))
             doc.commitTransaction()
         except Exception:
             doc.abortTransaction()
             raise
-        try:
-            eletrodutos_planta.anotar(doc)
-        except Exception as erro:
-            App.Console.PrintWarning(f"Rótulos dos eletrodutos não atualizados: {erro}\n")
-        roteamento.gravar_planilha(doc, roteamento.ocupacao(doc))
         concluido("Ocupação eletrodutos", "".join(f"{nome}: Ø{de} → Ø{para}\n" for nome, de, para in trocados))
 
     def IsActive(self):
