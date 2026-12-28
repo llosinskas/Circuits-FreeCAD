@@ -492,7 +492,7 @@ Botão **Folhas ▾** (barra *Quadros e documentos*). As folhas são do TechDraw
 
 Editar um campo direto na folha (dois cliques) também vale: o texto volta para a fonte e aparece nas outras folhas (a numeração e a escala não mudam assim). Em projetos antigos, o que estava escrito no carimbo vai para os parâmetros na primeira atualização, e o carimbo ganha a faixa de disciplina e fase (ele fica 14 mm mais alto: use **Organizar folha** se uma vista encostar nele). Para desligar, use a preferência `CarimboParametrico` em `BaseApp/Preferences/Mod/Circuits`.
 
-**Folha GPU (teste)**, no mesmo botão, mostra as folhas numa janela desenhada pela placa de vídeo, sem abrir a página do TechDraw: arraste para mover, use a roda para aproximar e clique para selecionar uma vista. É só para ver; cotas e hachuras do TechDraw ainda não aparecem.
+**Folha GPU (teste)**, no mesmo botão, mostra as folhas numa janela desenhada pela placa de vídeo, sem abrir a página do TechDraw: arraste para mover, use a roda para aproximar e clique para selecionar uma vista. Mostra também as cotas, os balões, as hachuras e os cortes do TechDraw. É só para ver.
 
 Para imprimir ou exportar em PDF, use os botões do próprio TechDraw com a folha aberta.
 

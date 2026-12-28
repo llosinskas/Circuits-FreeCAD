@@ -21,6 +21,29 @@ def area(triangulos):
     return float(np.abs(a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0]).sum() / 2)
 
 
+class TestRecorteNaFace(unittest.TestCase):
+    """Hachura do TechDraw: os ladrilhos passam da face e são cortados pelo contorno dela."""
+    QUADRADO = [(0, 0), (10, 0), (10, 10), (0, 10), (0, 0)]
+    FURO = [(4, 4), (6, 4), (6, 6), (4, 6), (4, 4)]
+
+    def _linhas(self, pontos, contornos):
+        forma = {"tipo": "linha", "linhas": [(pontos, False)], "cor": (0, 0, 0, 1), "largura": 0.1, "traco": (), "ponta": "butt"}
+        return [linha for corte in f.recortar_na_face([forma], contornos) for linha, _ in corte["linhas"]]
+
+    def test_linha_cortada_na_borda_e_no_furo(self):
+        partes = self._linhas([(-5, 5), (15, 5)], [self.QUADRADO, self.FURO])
+        self.assertEqual([[round(x, 6) for x, _ in p] for p in partes], [[0, 4], [6, 10]])
+
+    def test_linha_de_fora_some_e_de_dentro_fica(self):
+        self.assertEqual(self._linhas([(20, 0), (30, 5)], [self.QUADRADO]), [])
+        self.assertEqual(self._linhas([(1, 1), (2, 3), (3, 1)], [self.QUADRADO]), [[(1, 1), (2, 3), (3, 1)]])
+
+    def test_area_pelo_centro(self):
+        def area(x):
+            return {"tipo": "area", "contornos": [[(x, 1), (x + 1, 1), (x + 1, 2), (x, 1)]], "cor": (0, 0, 0, 1), "regra": "nonzero"}
+        self.assertEqual(f.recortar_na_face([area(1), area(20)], [self.QUADRADO]), [area(1)])
+
+
 class TestLerSvg(unittest.TestCase):
     def test_caminho_com_fundo_e_contorno(self):
         fundo, traco = ler('<path d="M 0 0 L 10 0 L 10 5 L 0 5 Z" fill="#ff0000" stroke="#000000" stroke-width="0.5"/>')

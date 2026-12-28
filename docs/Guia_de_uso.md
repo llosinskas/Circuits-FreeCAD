@@ -440,7 +440,7 @@ A janela acompanha as mudanças do projeto. **Comparar** gira o modelo nas duas 
 | **Abrir no TechDraw** | Abre a página normal, para editar ou exportar o PDF |
 | **Comparar** | Mostra o tempo de cada quadro aqui e no TechDraw |
 
-A janela acompanha as mudanças da folha. Cotas, balões e hachuras do TechDraw ainda não aparecem nela: a linha de baixo diz o que ficou de fora. Muito de perto, as letras perdem nitidez; no PDF, não.
+A janela acompanha as mudanças da folha. Cotas, balões, hachuras, cortes, linhas ocultas e imagens do TechDraw aparecem como na página dele, e clicar numa cota a seleciona. Se algo ficar de fora, a linha de baixo diz o quê. Muito de perto, as letras perdem nitidez; no PDF, não.
 
 ## 12. Problemas comuns
 

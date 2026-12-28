@@ -26,6 +26,14 @@ FOLGA_CLIQUE_PX = 4
 FUNDO = (0.36, 0.39, 0.44, 1.0)
 QUADROS_COMPARACAO = 30
 LADO_MAXIMO_IMAGEM = 320  # px do logotipo na folha
+# números dos itens da página do TechDraw (QGraphicsItem.type() - 65536) que só servem para editar na tela:
+# borda, legenda da moldura, marca de centro, vértice e guia do mouse
+SO_NA_TELA = {135, 136, 105, 171, 210}  # FreeCAD 1.0
+SO_NA_TELA_NOVO = {0, 3, 14, 33, 46}  # do 1.1 em diante (QGIUserTypes.h)
+ITEM_DO_USUARIO = 65536
+VISTA, IMAGEM = "QGIV", {2, 201}  # a imagem direto na vista é o cadeado de posição travada
+VISTAS_DE_IMAGEM = {200, 40}
+ARESTA = {103, 19}
 _janelas = {}
 
 
@@ -53,6 +61,76 @@ class Regua:
     def largura(self, nome, texto):
         return QtGui.QFontMetricsF(fonte_do_atlas(nome, 100)).horizontalAdvance(texto) / 100.0
 
+    def cena(self, folha):
+        """{nome da vista: [{"svg", "recorte", "arestas", "solta"}]} com o que o TechDraw desenha, em décimos de mm.
+
+        Os itens da página existem mesmo com ela fechada. Eles são pintados em SVG, na ordem da página; ``recorte`` é
+        o contorno da face que corta a hachura; ``arestas`` diz se a parte só tem arestas da peça; ``solta``, se a cota
+        ainda não foi presa à vista dela (página nunca aberta).
+
+        **Nunca use ``parentItem`` nem ``childItems`` nestes itens:** com eles o PySide se acha dono dos itens e os
+        apaga da página do TechDraw quando as variáveis somem (conferido no 1.0, no 1.1 e no 26.3).
+        """
+        cena = _cena_do_techdraw(folha)
+        if cena is None:
+            return {}
+        escolhidos = cena.selectedItems()
+        cena.blockSignals(True)  # a vista selecionada fica verde: pinta como se nada estivesse selecionado
+        try:
+            for item in escolhidos:
+                item.setSelected(False)
+            # só a busca por área devolve os itens na ordem de pintura (a página do TechDraw não tem índice)
+            return self._separar([item for item in cena.items() if item.data(0) == VISTA],
+                                 cena.items(cena.itemsBoundingRect(), QtCore.Qt.IntersectsItemBoundingRect,
+                                            QtCore.Qt.AscendingOrder))
+        finally:
+            for item in escolhidos:
+                item.setSelected(True)
+            cena.blockSignals(False)
+
+    def _separar(self, vistas, itens):
+        """Os itens de cada vista, em partes seguidas com o mesmo recorte."""
+        # quem está dentro de quem: a cota fica dentro da vista cotada
+        fundo = {id(v): sum(outra.isAncestorOf(v) for outra in vistas) for v in vistas}
+        vistas.sort(key=lambda v: -fundo[id(v)])
+        faces = [item for item in itens if item.flags() & QtWidgets.QGraphicsItem.ItemClipsChildrenToShape
+                 and item.data(0) != VISTA]
+        contornos, partes = {}, {}
+        for item in itens:
+            numero = item.type() - ITEM_DO_USUARIO
+            if item.data(0) == VISTA or not item.isVisible() or numero in SO_NA_TELA or numero in SO_NA_TELA_NOVO:
+                continue
+            vista = next((v for v in vistas if v.isAncestorOf(item)), None)
+            if vista is None:  # o modelo da folha
+                continue
+            face = next((n for n, f in enumerate(faces) if f.isAncestorOf(item)), None)
+            if numero in IMAGEM and face is None and vista.type() - ITEM_DO_USUARIO not in VISTAS_DE_IMAGEM:
+                continue  # o cadeado da posição travada
+            grupos = partes.setdefault(str(vista.data(1)), (not fundo[id(vista)], []))[1]
+            chave = (face, numero in ARESTA)
+            if not grupos or grupos[-1][0] != chave:
+                grupos.append((chave, []))
+            grupos[-1][1].append(item)
+            if face is not None and face not in contornos:
+                contornos[face] = [[(p.x(), p.y()) for p in poligono]
+                                   for poligono in faces[face].shape().toSubpathPolygons(faces[face].sceneTransform())]
+        return {nome: [{"svg": self._pintar(grupo), "recorte": contornos.get(face), "arestas": arestas, "solta": solta}
+                       for (face, arestas), grupo in grupos] for nome, (solta, grupos) in partes.items()}
+
+    def _pintar(self, itens):
+        destino = QtCore.QBuffer()
+        destino.open(QtCore.QIODevice.WriteOnly)
+        gerador = self._svg.QSvgGenerator()
+        gerador.setOutputDevice(destino)
+        pintor, opcao = QtGui.QPainter(gerador), QtWidgets.QStyleOptionGraphicsItem()
+        for item in itens:
+            pintor.save()
+            pintor.setTransform(item.sceneTransform())
+            item.paint(pintor, opcao, None)
+            pintor.restore()
+        pintor.end()
+        return bytes(destino.data()).decode("utf-8")
+
     def imagem(self, dados):
         """Pixels RGBA da imagem do logotipo, sobre o papel branco, ou None."""
         if dados.lstrip()[:5] in (b"<?xml", b"<svg "):
@@ -76,6 +154,18 @@ class Regua:
         return folha_gpu.sem_transparencia(linhas[:, :imagem.width() * 4].reshape(imagem.height(), imagem.width(), 4))
 
 
+def _cena_do_techdraw(folha):
+    """A QGraphicsScene da página, achada por um item posto nela (``getSceneForPage`` falha em algumas versões)."""
+    import TechDrawGui
+
+    item = QtWidgets.QGraphicsRectItem(0, 0, 1, 1)
+    TechDrawGui.addQGIToScene(folha, item)
+    cena = item.scene()
+    if cena is not None:
+        cena.removeItem(item)
+    return cena
+
+
 class Janela(QtWidgets.QWidget):
     """Uma por documento; a lista escolhe a folha."""
 
@@ -88,7 +178,7 @@ class Janela(QtWidgets.QWidget):
         self.camera.vista("topo")
         self.folha = self.leitor = self.nome_folha = None  # o nome: a folha pode ser apagada
         self._textos_do_atlas, self._medidas, self._pixels = None, {}, 48
-        self._acompanhados, self._fechada, self._tentativas = set(), False, 0
+        self._fechada, self._tentativas = False, 0
         self._arrasto, self._andou, self._sob_o_cursor = None, 0, 0
         self.tempos = {}
 
@@ -166,8 +256,6 @@ class Janela(QtWidgets.QWidget):
         """Lê a folha e a manda para a placa de vídeo."""
         inicio = time.perf_counter()
         self.leitor.ler()
-        self._acompanhados = {self.folha.Name, getattr(self.folha.Template, "Name", ""),
-                              *(v.Name for v in folha_gpu.todas_as_vistas(self.folha))}
         self.tempos["ler"] = time.perf_counter() - inicio
         inicio = time.perf_counter()
         textos = folha_gpu.textos_usados(self.leitor.itens)
@@ -448,8 +536,7 @@ class _Observador:
     def slotChangedObject(self, obj, prop):  # noqa: N802
         try:
             janela = self.janela
-            if prop in folha_gpu.PROPRIEDADES and obj.Document == janela.doc and (
-                    obj.Name in janela._acompanhados or obj.TypeId.startswith("TechDraw::DrawPage")):
+            if obj.Document == janela.doc and folha_gpu.acompanha(janela.folha, obj, prop):
                 janela.agendar()
         except (ReferenceError, RuntimeError, AttributeError):
             pass  # objeto sendo apagado

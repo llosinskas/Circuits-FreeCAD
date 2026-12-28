@@ -578,6 +578,66 @@ def recortar(formas, caixa):
     return saida
 
 
+def _dentro(contornos, x, y):
+    """Regra par-ímpar: o furo é um contorno dentro do outro."""
+    cruzamentos = 0
+    for contorno in contornos:
+        for (x0, y0), (x1, y1) in zip(contorno, contorno[1:] + contorno[:1]):
+            if (y0 > y) != (y1 > y) and x < x0 + (y - y0) * (x1 - x0) / (y1 - y0):
+                cruzamentos += 1
+    return cruzamentos % 2 == 1
+
+
+def recortar_na_face(formas, contornos):
+    """Só o que está dentro da face da peça, com os furos dela: os ladrilhos da hachura do TechDraw passam da borda.
+
+    As linhas são cortadas; a área e o texto ficam ou saem inteiros, pelo centro. A imagem fica como está.
+    """
+    contornos = [list(c) for c in contornos if len(c) > 2]
+    lados = np.array([(*p, *q) for c in contornos for p, q in zip(c, c[1:] + c[:1])], float).reshape(-1, 4)
+    base, vetor = lados[:, :2], lados[:, 2:] - lados[:, :2]
+    saida = []
+    for forma in formas:
+        if forma["tipo"] == "area":
+            xs, ys = zip(*(p for c in forma["contornos"] for p in c))
+            if _dentro(contornos, (min(xs) + max(xs)) / 2.0, (min(ys) + max(ys)) / 2.0):
+                saida.append(forma)
+        elif forma["tipo"] == "texto":
+            if _dentro(contornos, *forma["matriz"][4:6]):
+                saida.append(forma)
+        elif forma["tipo"] == "linha":
+            linhas = [(parte, False) for pontos, _ in forma["linhas"]
+                      for parte in _linha_na_face(pontos, contornos, base, vetor)]
+            if linhas:
+                saida.append(dict(forma, linhas=linhas))
+        else:
+            saida.append(forma)
+    return saida
+
+
+def _linha_na_face(pontos, contornos, base, vetor):
+    partes = []
+    for p, q in zip(pontos, pontos[1:]):
+        dx, dy = q[0] - p[0], q[1] - p[1]
+        det = dx * vetor[:, 1] - dy * vetor[:, 0]
+        bx, by = base[:, 0] - p[0], base[:, 1] - p[1]
+        with np.errstate(divide="ignore", invalid="ignore"):
+            t = (bx * vetor[:, 1] - by * vetor[:, 0]) / det
+            u = (bx * dy - by * dx) / det
+        cortes = [0.0, *sorted(t[(t > 1e-9) & (t < 1 - 1e-9) & (u >= -1e-9) & (u <= 1 + 1e-9)].tolist()), 1.0]
+        for a, b in zip(cortes, cortes[1:]):
+            meio = (a + b) / 2.0
+            if b - a < 1e-9 or not _dentro(contornos, p[0] + dx * meio, p[1] + dy * meio):
+                continue
+            de = p if a == 0.0 else (p[0] + dx * a, p[1] + dy * a)
+            ate = q if b == 1.0 else (p[0] + dx * b, p[1] + dy * b)
+            if partes and partes[-1][-1] == de:
+                partes[-1].append(ate)
+            else:
+                partes.append([de, ate])
+    return partes
+
+
 def _recortar_textos(textos, caixa):
     """Corta os retângulos dos textos (e o pedaço do atlas) pela caixa; o inclinado sai inteiro ou não sai."""
     saida = []

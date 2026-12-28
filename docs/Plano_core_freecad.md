@@ -73,7 +73,8 @@ viver ao lado.
 - A folha é lida sem abrir a página, em 0,01 a 0,3 s, e só a vista mudada é relida.
 - Os textos ficam numa imagem: muito de perto perdem nitidez. No núcleo, usar letras em campo de distância (SDF)
   ou os contornos delas.
-- Faltam cotas, balões, hachuras e linhas ocultas do TechDraw.
+- Cotas, balões, hachuras e linhas ocultas vêm dos itens que o TechDraw já desenhou (pintados em SVG): fiel, mas depende do
+  Qt e da página dele. No core, a folha da GPU deve receber a geometria direto das vistas.
 
 ## Frente 2: os pontos pequenos, por ordem
 
