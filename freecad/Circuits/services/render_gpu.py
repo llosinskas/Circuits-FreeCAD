@@ -140,6 +140,7 @@ class Desenhista:
             required_limits={"max-buffer-size": min(maximo, 2 ** 30)})
         self.formato = formato
         self.cena, self.blocos, self._alvos = None, {}, {}
+        self._rascunho, self._linhas_do_rascunho = None, 0
         d = self.dispositivo
         uso = wgpu.BufferUsage
         self.uniforme = d.create_buffer(size=112, usage=uso.UNIFORM | uso.COPY_DST)
@@ -154,7 +155,7 @@ class Desenhista:
         modulo = d.create_shader_module(code=WGSL)
         layout = d.create_pipeline_layout(bind_group_layouts=[self._layout, self._layout_atlas])
 
-        def tubo(entrada, saida, alvo, amostras, grava=True, mistura=False):
+        def tubo(entrada, saida, alvo, amostras, grava=True, mistura=False, sempre=False):
             tipo, passo, formatos = BLOCOS[entrada]
             cor = {"format": alvo}
             if mistura:
@@ -164,7 +165,7 @@ class Desenhista:
                 vertex={"module": modulo, "entry_point": entrada, "buffers": [
                     {"array_stride": tipo.itemsize, "step_mode": passo, "attributes": _atributos(tipo, formatos)}]},
                 primitive={"topology": "triangle-list", "cull_mode": "none"},
-                depth_stencil={"format": PROFUNDIDADE, "depth_write_enabled": grava, "depth_compare": "less-equal"},
+                depth_stencil={"format": PROFUNDIDADE, "depth_write_enabled": grava, "depth_compare": "always" if sempre else "less-equal"},
                 multisample={"count": amostras},
                 fragment={"module": modulo, "entry_point": saida, "targets": [cor]})
 
@@ -172,7 +173,8 @@ class Desenhista:
             "malha": tubo("malha", "cor_da_face", formato, AMOSTRAS),
             "linha": tubo("linha", "cor_da_linha", formato, AMOSTRAS),
             "letra": tubo("letra", "cor_da_letra", formato, AMOSTRAS, grava=False, mistura=True),
-            "vidro": tubo("malha", "cor_da_face", formato, AMOSTRAS, grava=False, mistura=True)}
+            "vidro": tubo("malha", "cor_da_face", formato, AMOSTRAS, grava=False, mistura=True),
+            "rascunho": tubo("linha", "cor_da_linha", formato, AMOSTRAS, grava=False, sempre=True)}
         self.tubos_numero = {nome: tubo(nome, "numero", "r32uint", 1) for nome in BLOCOS}
         self.tubos_numero["vidro"] = self.tubos_numero["malha"]
         self.carregar_atlas(np.zeros((4, 4), "u1"))
@@ -216,6 +218,12 @@ class Desenhista:
                                        ("linhas", cena["linhas"], uso.VERTEX), ("textos", cena["textos"], uso.VERTEX))}
         if objetos + 1 != len(self._estados):
             self._ligar_estados(objetos + 1)
+
+    def rascunho(self, linhas):
+        """Linhas (vetor ``LINHA``) por cima de tudo, até a próxima chamada: o que está sendo feito com o mouse."""
+        self._linhas_do_rascunho = len(linhas)
+        self._rascunho = self.dispositivo.create_buffer_with_data(data=linhas, usage=wgpu.BufferUsage.VERTEX) if len(
+            linhas) else None
 
     def marcar(self, numeros, estado):
         """Só estes objetos ficam com o estado (``SELECIONADO`` ou ``REALCADO``)."""
@@ -287,6 +295,10 @@ class Desenhista:
             depth_stencil_attachment={"view": fundura[2], "depth_load_op": "clear", "depth_store_op": "discard",
                                       "depth_clear_value": 1.0})
         self._chamadas(passe, self.tubos)
+        if self._rascunho is not None:
+            passe.set_pipeline(self.tubos["rascunho"])
+            passe.set_vertex_buffer(0, self._rascunho)
+            passe.draw(6, self._linhas_do_rascunho)
         passe.end()
         self.dispositivo.queue.submit([comandos.finish()])
 

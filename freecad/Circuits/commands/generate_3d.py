@@ -166,7 +166,7 @@ class Esconder3D:
 
 
 class VistaGPU:
-    """Protótipo: o modelo numa janela desenhada pela placa de vídeo com o wgpu (Rust)."""
+    """Protótipo: o modelo numa aba desenhada pela placa de vídeo com o wgpu (Rust), com inserção, snap e mover."""
 
     def Activated(self):
         doc = documento_ou_aviso()
@@ -188,8 +188,8 @@ class VistaGPU:
         return recursos(
             "vista_gpu.svg",
             "Vista GPU (teste)",
-            "Protótipo: mostra o modelo numa janela desenhada pela placa de vídeo (wgpu, em Rust), para navegar em "
-            "projetos pesados, e compara a velocidade com a vista normal. A edição continua na vista normal",
+            "Protótipo: abre uma aba com o modelo desenhado pela placa de vídeo (wgpu, em Rust), para trabalhar em "
+            "projetos pesados: insere símbolos, desenha com os snaps e move o que está selecionado",
         )
 
 

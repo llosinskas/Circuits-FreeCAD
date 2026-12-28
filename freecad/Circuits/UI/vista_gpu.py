@@ -1,7 +1,9 @@
-"""Vista GPU (protótipo): janela que mostra o modelo desenhado pela placa de vídeo com o wgpu.
+"""Vista GPU (protótipo): aba do FreeCAD que mostra o modelo desenhado pela placa de vídeo com o wgpu.
 
-Botão esquerdo gira (clique sem arrastar seleciona; Ctrl soma), botão do meio ou direito arrasta, a roda
-aproxima. A janela só lê o documento e a seleção: a edição continua na vista normal do FreeCAD.
+Sem ferramenta: o botão esquerdo gira (clique sem arrastar seleciona; Ctrl soma) e, sobre um objeto selecionado,
+move o que está selecionado, com snap; o botão do meio ou o direito arrasta a vista e a roda aproxima.
+Com uma ferramenta esperando o mouse (inserção de símbolos, Draft, ambientes), o botão esquerdo e o movimento vão
+para ela pela ``ponte_gpu``.
 Este módulo só pode ser importado com os pacotes de ``services.dependencias.VISTA_GPU`` instalados.
 """
 import statistics
@@ -11,17 +13,20 @@ import FreeCAD as App
 import FreeCADGui as Gui
 import numpy as np
 
-from freecad.Circuits.core import cena_gpu as regras
+from freecad.Circuits.core import cena_gpu as regras, manipulacao_gpu
 from freecad.Circuits.qt import QtCore, QtGui, QtWidgets
-from freecad.Circuits.services import andamento, cena_gpu, render_gpu
-
-import rendercanvas.qt  # depois do Qt: ele usa o PySide já carregado
+from freecad.Circuits.services import alinhamento, andamento, cena_gpu, manipulacao, render_gpu
+from freecad.Circuits.UI import ponte_gpu
+from freecad.Circuits.UI.dialogs.ComponentInserter import ComponentInsertionMode
 
 MEDIDAS_ATLAS = ((2048, 48), (4096, 48), (4096, 32), (4096, 22))  # (largura da imagem, altura das letras) [px]
 ALTURA_MAXIMA_ATLAS = 8192
 ESPERA_MS = 300  # depois de uma mudança no documento
 ESPERA_REALCE_MS = 30
+ESPERA_FERRAMENTA_MS = 80  # de quanto em quanto tempo olha a ferramenta ativa e a câmera da vista normal
+ESPERA_DA_ARVORE_S = 1.0
 FOLGA_CLIQUE_PX = 4
+TOLERANCIA_SNAP_PX = 10
 FUNDO = (0.95, 0.96, 0.98, 1.0)
 QUADROS_COMPARACAO = 40
 _janelas = {}
@@ -75,12 +80,42 @@ def desenhar_atlas(textos):
     return dados[:, :largura * 4:4].copy(), medidas, pixels
 
 
+def _com_o_que_tem_dentro(obj):
+    saida = [obj]
+    for filho in getattr(obj, "Group", ()):
+        saida += _com_o_que_tem_dentro(filho)
+    return saida
+
+
+class _Quadro(QtWidgets.QWidget):
+    """Mostra a imagem que a placa de vídeo desenhou, pela pintura normal do Qt.
+
+    Se a placa desenhasse direto na tela, o quadro seria uma janela do sistema, e os painéis flutuantes do FreeCAD 1.1
+    mostrariam embaixo deles a vista normal no lugar dele.
+    """
+
+    def __init__(self, janela):
+        super().__init__(janela)
+        self.janela = janela
+        self.setAttribute(QtCore.Qt.WA_OpaquePaintEvent, True)
+
+    def paintEvent(self, _evento):  # noqa: N802
+        if self.janela._fechada or self.janela.desenhista.cena is None:
+            return
+        imagem, _dados = self.janela.imagem()
+        pintor = QtGui.QPainter(self)
+        pintor.drawImage(0, 0, imagem)
+        pintor.end()
+
+
 class Janela(QtWidgets.QWidget):
     """Uma por documento."""
 
     def __init__(self, doc):
-        super().__init__(Gui.getMainWindow(), QtCore.Qt.Window)
-        self.setAttribute(QtCore.Qt.WA_DeleteOnClose, True)
+        super().__init__()
+        self.aba = None  # QMdiSubWindow, criada na primeira vez que aparece
+        # guardada: quando o PySide descarta a área pedida pela aba, dá a própria aba por apagada
+        self.area = Gui.getMainWindow().findChild(QtWidgets.QMdiArea)
         self.doc, self.nome_doc = doc, doc.Name
         self.setWindowTitle(f"Vista GPU (teste) - {doc.Label}")
         self.leitor, self.camera = cena_gpu.Leitor(doc), regras.Camera()
@@ -88,14 +123,20 @@ class Janela(QtWidgets.QWidget):
         self._textos_do_atlas = None
         self._arrasto = self._cursor = None
         self._andou = 0
+        self.ponte = ponte_gpu.Ponte(doc.Name)
+        self._agarrado = self._arraste = None  # objeto selecionado sob o clique; movimento em andamento
+        self._levados = []  # [(peça da cena, base do objeto)] do que está sendo movido
+        self._na_mao, self._peca_na_mao = (), None  # nomes do objeto em inserção: fora da cena, desenhado por cima
+        self._havia_ferramenta, self._camera_posta = False, None
+        self._selecionou_em = -ESPERA_DA_ARVORE_S  # hora da última mudança na seleção
+        self._clique_na_ferramenta = False  # o botão foi apertado nela e ainda não foi solto
         self.tempos = {}
 
-        self.canvas = rendercanvas.qt.QRenderWidget(self, update_mode="ondemand", max_fps=120, present_method="screen")
-        self.contexto = self.canvas.get_context("wgpu")
         self.desenhista = render_gpu.Desenhista("bgra8unorm")
-        self.contexto.configure(device=self.desenhista.dispositivo, format="bgra8unorm")
+        self.canvas = _Quadro(self)
         self.canvas.setMouseTracking(True)
         self.canvas.setMinimumSize(320, 240)
+        self.canvas.setFocusPolicy(QtCore.Qt.StrongFocus)
         self.canvas.installEventFilter(self)
 
         barra = QtWidgets.QHBoxLayout()
@@ -119,7 +160,6 @@ class Janela(QtWidgets.QWidget):
         layout.addLayout(barra)
         layout.addWidget(self.canvas, 1)
         layout.addWidget(self.situacao)
-        self.resize(1100, 750)
 
         self._espera = QtCore.QTimer(self)
         self._espera.setSingleShot(True)
@@ -128,8 +168,11 @@ class Janela(QtWidgets.QWidget):
         self._espera_realce.setSingleShot(True)
         self._espera_realce.timeout.connect(self._realcar)
 
+        self._ronda = QtCore.QTimer(self)
+        self._ronda.timeout.connect(self._rondar)
+        self._ronda.start(ESPERA_FERRAMENTA_MS)
+
         self.recarregar(enquadrar=True)
-        self.canvas.request_draw(self._desenhar)
         self._observador = _Observador(self)
         App.addDocumentObserver(self._observador)
         self._observador_da_vista = _ObservadorDaVista(self)
@@ -147,6 +190,9 @@ class Janela(QtWidgets.QWidget):
 
     def _montar(self):
         inicio = time.perf_counter()
+        for nome in self._na_mao:
+            self.leitor.pecas.pop(nome, None)
+            self.leitor.textos.pop(nome, None)
         textos = list(self.leitor.textos.values())
         usados = {(t["fonte"], linha) for t in textos for linha in t["linhas"]}
         if self._textos_do_atlas is None or not usados <= self._textos_do_atlas:
@@ -164,7 +210,7 @@ class Janela(QtWidgets.QWidget):
             self.camera.abranger(minimo, maximo)
         self.tempos["montar"] = time.perf_counter() - inicio
         self._marcar_selecao()
-        self.canvas.request_draw()
+        self.canvas.update()
 
     def recarregar(self, enquadrar=False):
         """Lê o documento inteiro."""
@@ -181,8 +227,8 @@ class Janela(QtWidgets.QWidget):
     def resumo(self):
         cena = self.desenhista.cena
         falhas = f" {len(self.leitor.falhas)} objeto(s) não puderam ser lidos." if self.leitor.falhas else ""
-        return (f"{len(self.leitor.pecas) + len(self.leitor.textos)} objetos, {len(cena['indices']) // 3} triângulos e "
-                f"{len(cena['linhas'])} linhas em {self.desenhista.adaptador.info['device']} "
+        objetos = len(self.leitor.pecas) + len(self.leitor.textos)
+        return (f"{objetos} objetos, {len(cena['indices']) // 3} triângulos e {len(cena['linhas'])} linhas em {self.desenhista.adaptador.info['device']} "
                 f"({self.desenhista.adaptador.info['backend_type']}).{falhas}")
 
     def mostrar(self, vista):
@@ -190,13 +236,15 @@ class Janela(QtWidgets.QWidget):
             self.camera.vista(vista)
         (largura, altura), _ = self._tamanho()
         self.camera.enquadrar(self._limites(), largura / altura)
-        self.canvas.request_draw()
+        self.canvas.update()
 
-    def _desenhar(self):
-        if self._fechada:
-            return
-        textura = self.contexto.get_current_texture()
-        self.desenhista.desenhar(self.camera, textura.create_view(), textura.size[:2], self._tamanho()[1], FUNDO)
+    def imagem(self):
+        """A cena na vista atual, no tamanho do quadro."""
+        tamanho, escala = self._tamanho()
+        dados = self.desenhista.imagem(self.camera, tamanho, escala=escala, fundo=FUNDO)
+        imagem = QtGui.QImage(dados.data, tamanho[0], tamanho[1], 4 * tamanho[0], QtGui.QImage.Format_RGB32)
+        imagem.setDevicePixelRatio(escala)
+        return imagem, dados  # os dados precisam durar tanto quanto a imagem
 
     # --- documento e seleção ----------------------------------------------------------------------
     def agendar(self, nome=None, tudo=False, aparencia=False):
@@ -230,7 +278,7 @@ class Janela(QtWidgets.QWidget):
         nomes = [o.Name for o in Gui.Selection.getSelection(self.nome_doc)]
         numeros = [self.leitor.numeros[n] for n in nomes if n in self.leitor.numeros]
         if self.desenhista.marcar(numeros, render_gpu.SELECIONADO):
-            self.canvas.request_draw()
+            self.canvas.update()
 
     def objeto_em(self, x, y):
         """Objeto do documento no ponto da janela (pixels do Qt), ou None."""
@@ -240,11 +288,11 @@ class Janela(QtWidgets.QWidget):
         return self.doc.getObject(nome) if nome else None
 
     def _realcar(self):
-        if self._fechada or self._cursor is None or self._arrasto is not None:
+        if self._fechada or self._cursor is None or self._arrasto is not None or self._havia_ferramenta:
             return
         obj = self.objeto_em(*self._cursor)
         if self.desenhista.marcar([self.leitor.numeros[obj.Name]] if obj else [], render_gpu.REALCADO):
-            self.canvas.request_draw()
+            self.canvas.update()
             self.situacao.setText(obj.Label if obj else self.resumo())
 
     def selecionar(self, x, y, somar=False):
@@ -257,38 +305,204 @@ class Janela(QtWidgets.QWidget):
             else:
                 Gui.Selection.addSelection(self.nome_doc, obj.Name)
 
-    # --- mouse ------------------------------------------------------------------------------------
+    # --- ferramentas do FreeCAD e da bancada -------------------------------------------------------
+    def _na_frente(self):
+        return self.aba is not None and self.area.activeSubWindow() is self.aba
+
+    def _mm_por_px(self):
+        return self.camera.altura / max(self.canvas.height(), 1)
+
+    def _lugar_da_camera(self):
+        return self.camera.giro, self.camera.inclinacao, self.camera.altura, tuple(
+            self.camera.centro + np.array(self.desenhista.cena["centro"]))
+
+    def _rondar(self):
+        """Percebe a ferramenta que começou ou acabou e as vistas escolhidas pelos comandos do FreeCAD."""
+        if self._fechada or not self._na_frente() or andamento.rodando():
+            return
+        ferramenta, centro = self.ponte.ferramenta(), self.desenhista.cena["centro"]
+        if self.ponte.adotar(self.camera, centro, so_giro=ferramenta):
+            self._camera_posta = None if ferramenta else self._lugar_da_camera()
+            self.canvas.update()
+        elif not ferramenta and self._arrasto is None and self._camera_posta != self._lugar_da_camera():
+            self.ponte.sincronizar(self.camera, centro)
+            self._camera_posta = self._lugar_da_camera()
+        if ferramenta or self._havia_ferramenta:
+            self._mostrar_ferramenta(ferramenta)
+
+    def _mostrar_ferramenta(self, ferramenta):
+        """Desenha por cima da cena o que a ferramenta mostra; ao acabar, limpa."""
+        if ferramenta and not self._havia_ferramenta:
+            self.desenhista.marcar([], render_gpu.REALCADO)
+        self._havia_ferramenta = ferramenta
+        modo = ComponentInsertionMode._active_instance
+        obj = modo.obj if ferramenta and modo is not None and modo.is_active else None
+        partes = _com_o_que_tem_dentro(obj) if obj is not None else []
+        nomes = tuple(o.Name for o in partes)
+        if nomes != self._na_mao:
+            self._sujos |= set(self._na_mao) | set(nomes)
+            self._na_mao, self._peca_na_mao = nomes, None
+            self._espera.start(0)  # o símbolo fixado entra logo na cena
+        if not ferramenta:
+            self._por_cima([])
+            self._camera_posta = None
+            return
+        desenhos = self.ponte.desenhos(self.camera, self._mm_por_px())
+        if partes and hasattr(obj, "Placement"):
+            desenhos.append(self._desenho_na_mao(obj, partes))
+        self._por_cima(desenhos)
+
+    def _desenho_na_mao(self, obj, partes):
+        """O objeto que segue o cursor; a forma só é lida de novo quando ele gira."""
+        base, giro = obj.Placement.Base, tuple(obj.Placement.Rotation.Q)
+        if self._peca_na_mao is None or self._peca_na_mao[0] != giro:
+            pecas = [p for parte in partes for p in cena_gpu.pecas_do_objeto(parte, 0)]
+            self._peca_na_mao = (giro, base, pecas)
+        _, lida, pecas = self._peca_na_mao
+        passo = (base.x - lida.x, base.y - lida.y, base.z - lida.z)
+        return {"linhas": [linha for p in pecas for linha in manipulacao_gpu.arestas(p, passo)],
+                "cor": manipulacao_gpu.COR_MOVENDO, "largura": 2.0}
+
+    def _por_cima(self, desenhos):
+        self.desenhista.rascunho(manipulacao_gpu.bloco(desenhos, self.desenhista.cena["centro"]))
+        self.canvas.update()
+
+    # --- mover os selecionados --------------------------------------------------------------------
+    def _no_plano(self, x, y, z):
+        """(x, y) global da cota ``z`` sob o cursor, ou None com a vista de lado."""
+        largura, altura = max(self.canvas.width(), 1), max(self.canvas.height(), 1)
+        centro = self.desenhista.cena["centro"]
+        ponto = manipulacao_gpu.ponto_no_plano(self.camera, 2.0 * x / largura - 1.0, 1.0 - 2.0 * y / altura,
+                                               largura / altura, z - centro[2])
+        return None if ponto is None else (float(ponto[0]) + centro[0], float(ponto[1]) + centro[1])
+
+    def _agarrar(self, x, y):
+        """O objeto selecionado sob o clique, se der para movê-lo nesta vista."""
+        if not Gui.Selection.getSelection(self.nome_doc):
+            return None
+        obj = self.objeto_em(x, y)
+        while obj is not None and not Gui.Selection.isSelected(obj):
+            obj = obj.getParentGeoFeatureGroup()  # a peça selecionada que contém o que está sob o cursor
+        if obj is None or not manipulacao.moveis([obj]):
+            return None
+        cursor = self._no_plano(x, y, manipulacao.base_global(obj).z)
+        return (obj, cursor) if cursor else None
+
+    def _comecar_a_mover(self):
+        obj, cursor = self._agarrado
+        objetos = manipulacao.moveis(Gui.Selection.getSelection(self.nome_doc))
+        if obj not in objetos:
+            objetos.append(obj)
+        self._levados, partes = [], []
+        for levado in objetos:
+            base = manipulacao.base_global(levado)
+            for parte in _com_o_que_tem_dentro(levado):
+                partes.append(parte)
+                self._levados += [(peca, (base.x, base.y)) for peca in self.leitor.pecas.get(parte.Name, ())]
+        base = manipulacao.base_global(obj)
+        self._arraste = manipulacao_gpu.Arraste(
+            (base.x, base.y), cursor, alinhamento.alvos_de_snap(self.doc, exceto=partes),
+            alinhamento.posicoes_dos_simbolos(self.doc, exceto=partes))
+        self._cota = base.z
+
+    def _levar(self, x, y, eixo):
+        arraste, cursor = self._arraste, self._no_plano(x, y, self._cota)
+        if cursor is None:
+            return
+        arraste.mover(cursor, TOLERANCIA_SNAP_PX * self._mm_por_px(), eixo)
+        linhas = [linha for peca, base in self._levados
+                  for linha in manipulacao_gpu.arestas(peca, (arraste.dx, arraste.dy, 0.0), arraste.graus, base)]
+        desenhos = [{"linhas": linhas, "cor": manipulacao_gpu.COR_MOVENDO, "largura": 2.0}]
+        if arraste.tipo:
+            ponto = (arraste.base[0] + arraste.dx, arraste.base[1] + arraste.dy, self._cota)
+            desenhos.append({"linhas": manipulacao_gpu.marcador(ponto, self.camera, self._mm_por_px()),
+                             "cor": manipulacao_gpu.COR_SNAP, "largura": 2.0})
+        self._por_cima(desenhos)
+        self.situacao.setText(f"Mover: {arraste.dx:.0f}; {arraste.dy:.0f} mm. "
+                              + (manipulacao_gpu.ROTULOS[arraste.tipo] if arraste.tipo else
+                                 "R gira, Shift mantém o eixo, S, L e G mudam o snap, ESC cancela."))
+
+    def _soltar(self, aplicar):
+        arraste, self._arraste, self._agarrado, self._levados = self._arraste, None, None, []
+        self._por_cima([])
+        if aplicar and (arraste.dx or arraste.dy or arraste.graus):
+            quantos = manipulacao.mover(self.doc, Gui.Selection.getSelection(self.nome_doc), arraste.dx, arraste.dy,
+                                        arraste.graus)
+            self.situacao.setText(f"{quantos} objeto(s) movido(s): {arraste.dx:.0f}; {arraste.dy:.0f} mm.")
+            self._espera.start(0)
+        else:
+            self.situacao.setText("Movimento cancelado.")
+
+    # --- mouse e teclado ----------------------------------------------------------------------------
     def eventFilter(self, alvo, evento):  # noqa: N802
         if alvo is not self.canvas or self._fechada:
             return False
         tipo, eventos = evento.type(), QtCore.QEvent
-        if tipo in (eventos.MouseButtonPress, eventos.MouseMove, eventos.MouseButtonRelease, eventos.MouseButtonDblClick):
+        if tipo in (eventos.MouseButtonPress, eventos.MouseMove, eventos.MouseButtonRelease,
+                    eventos.MouseButtonDblClick):
             ponto = evento.position() if hasattr(evento, "position") else evento.localPos()
-            x, y = ponto.x(), ponto.y()
-            if tipo == eventos.MouseMove:
-                self._mover(x, y)
-            elif tipo == eventos.MouseButtonRelease:
-                botao, self._arrasto = self._arrasto and self._arrasto[0], None
-                if botao == evento.button() == QtCore.Qt.LeftButton and self._andou <= FOLGA_CLIQUE_PX:
-                    self.selecionar(x, y, bool(evento.modifiers() & QtCore.Qt.ControlModifier))
-            else:
-                self._arrasto, self._andou = (evento.button(), x, y), 0
+            if not self._para_a_ferramenta(evento, ponto.x(), ponto.y()):
+                self._mouse(evento, ponto.x(), ponto.y())
             return True
         if tipo == eventos.Wheel:
             ponto = evento.position()
             largura, altura = max(self.canvas.width(), 1), max(self.canvas.height(), 1)
             self.camera.aproximar(0.85 ** (evento.angleDelta().y() / 120.0), 2.0 * ponto.x() / largura - 1.0,
                                   1.0 - 2.0 * ponto.y() / altura, largura / altura)
-            self.canvas.request_draw()
+            self.canvas.update()
             return True
+        if tipo in (eventos.ShortcutOverride, eventos.KeyPress, eventos.KeyRelease):
+            return self._tecla(evento)
         if tipo == eventos.Leave:
             self._cursor = None
             if self.desenhista.marcar([], render_gpu.REALCADO):
-                self.canvas.request_draw()
+                self.canvas.update()
         return False
 
-    def _mover(self, x, y):
+    def _para_a_ferramenta(self, evento, x, y):
+        """Com uma ferramenta ativa, o botão esquerdo e o movimento são dela."""
+        esquerdo, movimento = QtCore.Qt.LeftButton, evento.type() == QtCore.QEvent.MouseMove
+        if self._arrasto is not None or self._arraste is not None:
+            return False
+        # quem recebeu o apertar recebe o soltar, mesmo que o clique tenha encerrado a ferramenta: sem ele, a vista
+        # normal do 26.3 perde o clique seguinte
+        if not (self._clique_na_ferramenta or self.ponte.ferramenta()):
+            return False
+        if not (evento.button() == esquerdo or (movimento and evento.buttons() in (QtCore.Qt.NoButton, esquerdo))):
+            return False
+        if not movimento:
+            self._clique_na_ferramenta = evento.type() != QtCore.QEvent.MouseButtonRelease
+        # no 1.1, a vista normal pede o foco no clique e a aba dela vem para a frente: volta sem piscar
+        self.area.setUpdatesEnabled(False)
+        try:
+            self.ponte.mouse(evento, x, y, (self.canvas.width(), self.canvas.height()), self.camera,
+                             self.desenhista.cena["centro"])
+        finally:
+            self._voltar_para_a_frente()
+        self._mostrar_ferramenta(self.ponte.ferramenta())
+        return True
+
+    def _mouse(self, evento, x, y):
+        tipo, eventos, esquerdo = evento.type(), QtCore.QEvent, QtCore.Qt.LeftButton
+        if tipo == eventos.MouseMove:
+            self._mover(x, y, bool(evento.modifiers() & QtCore.Qt.ShiftModifier))
+        elif tipo == eventos.MouseButtonRelease:
+            botao, self._arrasto = self._arrasto and self._arrasto[0], None
+            if self._arraste is not None:
+                if evento.button() == esquerdo:
+                    self._soltar(aplicar=True)
+            elif botao == evento.button() == esquerdo and self._andou <= FOLGA_CLIQUE_PX:
+                self.selecionar(x, y, bool(evento.modifiers() & QtCore.Qt.ControlModifier))
+            self._agarrado = None
+        elif self._arraste is None:
+            self._arrasto, self._andou = (evento.button(), x, y), 0
+            self._agarrado = self._agarrar(x, y) if evento.button() == esquerdo else None
+
+    def _mover(self, x, y, eixo=False):
         self._cursor = (x, y)
+        if self._arraste is not None:
+            self._levar(x, y, eixo)
+            return
         if self._arrasto is None:
             if not self._espera_realce.isActive():
                 self._espera_realce.start(ESPERA_REALCE_MS)
@@ -298,10 +512,35 @@ class Janela(QtWidgets.QWidget):
         self._arrasto = (botao, x, y)
         if botao == QtCore.Qt.LeftButton:
             if self._andou > FOLGA_CLIQUE_PX:
+                if self._agarrado:
+                    self._comecar_a_mover()
+                    self._levar(x, y, eixo)
+                    return
                 self.camera.girar(x - x0, y - y0)
         else:
             self.camera.mover(x - x0, y - y0, self.canvas.height())
-        self.canvas.request_draw()
+        self.canvas.update()
+
+    def _tecla(self, evento):
+        """Teclas do movimento em andamento; com uma ferramenta ativa, vão para ela."""
+        if self._arraste is None:
+            if evento.type() != QtCore.QEvent.ShortcutOverride and self.ponte.ferramenta():
+                self.ponte.tecla(evento)
+                self._mostrar_ferramenta(self.ponte.ferramenta())
+                return True
+            return False
+        if evento.type() == QtCore.QEvent.ShortcutOverride:
+            evento.accept()  # senão "R, O" e outros atalhos do FreeCAD ficam com a tecla
+        elif evento.type() == QtCore.QEvent.KeyPress:
+            if evento.key() == QtCore.Qt.Key_Escape:
+                self._soltar(aplicar=False)
+            else:
+                shift = bool(evento.modifiers() & QtCore.Qt.ShiftModifier)
+                aviso = self._arraste.tecla(QtGui.QKeySequence(evento.key()).toString().upper(), shift)
+                if aviso:
+                    self._levar(*self._cursor, False)
+                    self.situacao.setText(aviso)
+        return True
 
     # --- comparação -------------------------------------------------------------------------------
     def medir(self, quadros=QUADROS_COMPARACAO):
@@ -323,18 +562,18 @@ class Janela(QtWidgets.QWidget):
             gasto = self.desenhista.imagem(camera, tamanho, ler=False)
             total.append((time.perf_counter() - inicio) * 1000.0)
             processador.append(gasto * 1000.0)
-        self.canvas.request_draw()
+        self.canvas.update()
         return (statistics.median(total[3:]), statistics.median(processador[3:]),
                 self._medir_coin(vista, quadros) if vista else None)
 
     def _medir_coin(self, vista, quadros):
         from pivy import coin
 
-        principal = Gui.getMainWindow()
-        ativa, guardada = principal.getActiveWindow(), vista.getCamera()
+        guardada = vista.getCamera()
         tempos = []
         try:
-            principal.setActiveWindow(vista)  # atrás de outra aba ela não desenha
+            self._troca_pedida()
+            self.ponte.mostrar_vista(self.area)  # atrás de outra aba ela não desenha
             vista.viewIsometric()
             vista.fitAll()
             for _ in range(5):
@@ -352,8 +591,6 @@ class Janela(QtWidgets.QWidget):
                 tempos.append((time.perf_counter() - inicio) * 1000.0)
         finally:
             vista.setCamera(guardada)
-            if ativa is not None:
-                principal.setActiveWindow(ativa)
         return statistics.median(tempos[3:])
 
     def comparar(self):
@@ -362,6 +599,7 @@ class Janela(QtWidgets.QWidget):
             gpu, processador, coin = self.medir()
         finally:
             self.setEnabled(True)
+            self.mostrar_aba()
         texto = f"Vista GPU: {gpu:.1f} ms por quadro ({processador:.1f} ms do processador)."
         if coin is not None:
             texto += f" Vista normal: {coin:.1f} ms."
@@ -375,15 +613,66 @@ class Janela(QtWidgets.QWidget):
             self._fechada = True
             self._espera.stop()
             self._espera_realce.stop()
+            self._ronda.stop()
             App.removeDocumentObserver(self._observador)
             Gui.removeDocumentObserver(self._observador_da_vista)
             Gui.Selection.removeObserver(self._observador)
             self.canvas.removeEventFilter(self)
             _janelas.pop(self.nome_doc, None)
 
+    def mostrar_aba(self):
+        """Traz a aba para a frente; na primeira vez, cria a aba na área das vistas do FreeCAD."""
+        if self.aba is None:
+            self.aba = self.area.addSubWindow(self)
+            self.aba.setAttribute(QtCore.Qt.WA_DeleteOnClose, True)
+            self.area.subWindowActivated.connect(self._aba_ativada)
+            for abas in self.area.findChildren(QtWidgets.QTabBar):
+                abas.tabBarClicked.connect(self._troca_pedida)
+            self.aba.showMaximized()
+        self.area.setActiveSubWindow(self.aba)
+        self.canvas.setFocus()
+
+    def _aba_ativada(self, aba):
+        """Os comandos agem no documento ativo: o desta aba."""
+        if self._fechada or aba is None:
+            return
+        if aba is self.aba:
+            if App.ActiveDocument is None or App.ActiveDocument.Name != self.nome_doc:
+                App.setActiveDocument(self.nome_doc)
+        elif time.perf_counter() - self._selecionou_em < ESPERA_DA_ARVORE_S and self.ponte.e_a_vista(aba, self.area):
+            # no 1.1, a árvore traz para a frente a vista 3D do objeto que acabou de ser selecionado
+            self.area.setUpdatesEnabled(False)  # sem piscar
+            QtCore.QTimer.singleShot(0, self._voltar_da_vista)
+
+    def _voltar_da_vista(self):
+        self.area.setUpdatesEnabled(True)
+        if not self._fechada and self.ponte.e_a_vista(self.area.activeSubWindow(), self.area):
+            self.mostrar_aba()  # só se, nesse meio tempo, não veio outra aba
+
+    def _voltar_para_a_frente(self):
+        self.area.setUpdatesEnabled(True)
+        if not self._fechada and not self._na_frente():
+            self.mostrar_aba()
+
+    def _troca_pedida(self, *_):
+        """O usuário clicou numa aba: a próxima troca é dele."""
+        self._selecionou_em = -ESPERA_DA_ARVORE_S
+
+    def ceder_ao_sketch(self):
+        """O Sketch é editado na vista normal, que tem as ferramentas dele."""
+        em_edicao = None if self._fechada else Gui.getDocument(self.nome_doc).getInEdit()
+        vista = self.ponte.vista() if em_edicao is not None else None
+        if vista is not None and em_edicao.Object.isDerivedFrom("Sketcher::SketchObject") and self._na_frente():
+            self._troca_pedida()
+            self.ponte.mostrar_vista(self.area)
+
+    def fechar(self):
+        self.parar()
+        if self.aba is not None:
+            self.aba.close()
+
     def closeEvent(self, evento):  # noqa: N802
         self.parar()
-        self.canvas.close()
         super().closeEvent(evento)
 
 
@@ -397,6 +686,8 @@ class _Observador:
         janela = self.janela
         if prop not in cena_gpu.PROPRIEDADES or getattr(obj, "Document", None) != janela.doc:
             return
+        if obj.Name in janela._na_mao:
+            return  # segue o cursor: é desenhado por cima
         janela.agendar(obj.Name)
 
     def slotChangedObject(self, obj, prop):  # noqa: N802
@@ -415,9 +706,12 @@ class _Observador:
     def slotDeletedDocument(self, doc):  # noqa: N802
         if getattr(doc, "Name", None) == self.janela.nome_doc or getattr(doc, "Document", None) == self.janela.doc:
             self.janela.parar()
-            QtCore.QTimer.singleShot(0, self.janela.close)
+            QtCore.QTimer.singleShot(0, self.janela.fechar)
 
-    def addSelection(self, *_):  # noqa: N802
+    def addSelection(self, doc=None, *_):  # noqa: N802
+        if doc and doc != self.janela.nome_doc:
+            return
+        self.janela._selecionou_em = time.perf_counter()
         self.janela._marcar_selecao()
 
     removeSelection = setSelection = clearSelection = addSelection  # noqa: N815
@@ -438,15 +732,18 @@ class _ObservadorDaVista:
         if prop in cena_gpu.APARENCIA or prop == "ShapeAppearance":
             self.janela.agendar(aparencia=True)
 
+    def slotInEdit(self, _vista):  # noqa: N802
+        QtCore.QTimer.singleShot(0, self.janela.ceder_ao_sketch)
+
 
 def abrir(doc):
     """Abre a vista do documento, ou traz para a frente a que já está aberta."""
     janela = _janelas.get(doc.Name)
     if janela is None:
         janela = _janelas[doc.Name] = Janela(doc)
-        janela.show()
+        janela.mostrar_aba()
+        janela.mostrar(None)  # a aba já tem o tamanho dela
     else:
         janela.recarregar()
-    janela.raise_()
-    janela.activateWindow()
+        janela.mostrar_aba()
     return janela

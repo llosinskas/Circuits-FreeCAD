@@ -56,7 +56,7 @@ Isso passa quase igual de um para o outro.
 ### Etapas
 | Etapa | O que fazer | Pronto quando |
 |---|---|---|
-| G0 | Protótipos na bancada: *Vista GPU* e *Folha GPU* | **Feito.** Falta medir com placa de vídeo |
+| G0 | Protótipos na bancada: *Vista GPU* e *Folha GPU* | **Feito**, com inserção, snaps e mover na *Vista GPU*. Falta medir com placa de vídeo |
 | G1 | Medir em três computadores (placa integrada, dedicada e um antigo), com o mesmo projeto | Tabela com os tempos e os defeitos de cada um |
 | G2 | Conversar antes de codificar: levar as medidas e a proposta ao fórum e ouvir os mantenedores | Eles dizem se querem, e por onde começar |
 | G3 | **Folha do TechDraw primeiro:** um modo de visualização em QRhi, opcional, ao lado do atual | A mesma folha nos dois, igual ao PDF, e a página abre e se move sem travar |
@@ -67,6 +67,12 @@ Isso passa quase igual de um para o outro.
 A folha vem antes da vista 3D porque é menor (só 2D), tem o PDF como gabarito e poucas bancadas dependem dela.
 **Trocar o Coin3D inteiro não entra:** muitas bancadas e o `pivy` falam direto com ele; a vista nova tem de
 viver ao lado.
+
+### O que o protótipo da vista já ensinou para o G5
+- As ferramentas do FreeCAD escutam o mouse da vista do Coin3D. Entregar a ela o evento, com a câmera posta no
+  ponto certo, faz a inserção, o Draft, o BIM e os snaps funcionarem na vista nova sem reescrever nenhum.
+- No núcleo isso pede uma interface pequena, comum às duas vistas: cursor para ponto, objeto sob o cursor e
+  desenho provisório por cima. Os comandos passariam a usá-la no lugar do Coin3D direto.
 
 ### O que o protótipo da folha já ensinou para o G3
 - O SVG de cada vista vira linhas, triângulos e textos em mm; a ordem de pintura vira a profundidade.

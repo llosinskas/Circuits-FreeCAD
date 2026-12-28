@@ -222,6 +222,84 @@ def texto(obj, ident):
             "fonte": str(getattr(vista, "FontName", ""))}
 
 
+def pecas_do_objeto(obj, ident):
+    """As peças de um objeto com forma, link ou malha; lista vazia nos outros."""
+    if eh_forma(obj):
+        lida = peca(obj, ident)
+    elif obj.isDerivedFrom("App::Link"):
+        return pecas_do_link(obj, ident)
+    elif obj.isDerivedFrom("Mesh::Feature"):
+        lida = peca_da_malha(obj, ident)
+    else:
+        return []
+    return [lida] if lida is not None else []
+
+
+def rastreadores(raiz, ignorar=()):
+    """O que as ferramentas desenham na vista 3D enquanto esperam o mouse: um ``SoSwitch`` ligado, direto na raiz.
+
+    Args:
+        ignorar: nós que não interessam (a grade do Draft).
+
+    Returns:
+        (desenhos de linhas para ``core.manipulacao_gpu.bloco``, posições dos marcadores)
+    """
+    desenhos, marcas = [], []
+
+    def descer(no, estado):
+        def eh(tipo):
+            return no.isOfType(coin.SoType.fromName(tipo))
+
+        if eh("SoSwitch"):
+            escolhido = no.whichChild.getValue()
+            if escolhido == -1:
+                return
+            for filho in [no.getChild(escolhido)] if 0 <= escolhido < no.getNumChildren() else _filhos(no):
+                descer(filho, estado)
+        elif eh("SoGroup"):
+            proprio = dict(estado) if eh("SoSeparator") else estado
+            for filho in _filhos(no):
+                descer(filho, proprio)
+        elif eh("SoTransformation"):
+            conta = coin.SoGetMatrixAction(coin.SbViewportRegion(100, 100))
+            conta.apply(no)
+            estado["matriz"] = np.array(conta.getMatrix().getValue(), float).reshape(4, 4) @ estado["matriz"]
+        elif eh("SoBaseColor") and no.rgb.getNum():
+            estado["cor"] = no.rgb[0].getValue()
+        elif eh("SoDrawStyle"):
+            estado["largura"] = no.lineWidth.getValue() or 1.0
+        elif eh("SoCoordinate3"):
+            pontos = _campo(no, "point", "f4", 3)
+            estado["pontos"] = pontos @ estado["matriz"][:3, :3] + estado["matriz"][3, :3]
+        elif eh("SoMarkerSet"):
+            marcas.extend(tuple(float(v) for v in p) for p in estado["pontos"])
+        elif eh("SoLineSet") or eh("SoIndexedLineSet"):
+            linhas = _linhas_do_no(no, eh("SoIndexedLineSet"), estado["pontos"])
+            if linhas:
+                desenhos.append({"linhas": linhas, "cor": estado["cor"], "largura": estado["largura"]})
+
+    for no in _filhos(raiz):
+        if no.isOfType(coin.SoSwitch.getClassTypeId()) and not any(no == outro for outro in ignorar):
+            descer(no, {"matriz": np.eye(4), "cor": (0.0, 0.0, 0.0), "largura": 1.0, "pontos": np.zeros((0, 3))})
+    return desenhos, marcas
+
+
+def _filhos(no):
+    return [no.getChild(i) for i in range(no.getNumChildren())]
+
+
+def _linhas_do_no(no, com_indices, pontos):
+    if com_indices:
+        pares = regras.segmentos(_campo(no, "coordIndex", "i4"))
+        return [(pontos[a], pontos[b]) for a, b in pares if max(a, b) < len(pontos)]
+    saida, inicio = [], 0
+    for quantos in _campo(no, "numVertices", "i4").tolist() or [len(pontos)]:
+        fim = len(pontos) if quantos < 0 else min(inicio + quantos, len(pontos))
+        saida += [(pontos[i], pontos[i + 1]) for i in range(inicio, fim - 1)]
+        inicio = fim
+    return saida
+
+
 class Leitor:
     """Guarda o que já foi lido de cada objeto: numa mudança, só o objeto mudado é lido de novo."""
 
@@ -258,18 +336,10 @@ class Leitor:
                     continue
                 if eh_texto(obj):
                     self.textos[obj.Name] = texto(obj, self.numero(obj.Name))
-                elif eh_forma(obj):
-                    lida = peca(obj, self.numero(obj.Name))
-                    if lida is not None:
-                        self.pecas[obj.Name] = [lida]
-                elif obj.isDerivedFrom("App::Link"):
-                    lidas = pecas_do_link(obj, self.numero(obj.Name))
+                else:
+                    lidas = pecas_do_objeto(obj, self.numero(obj.Name))
                     if lidas:
                         self.pecas[obj.Name] = lidas
-                elif obj.isDerivedFrom("Mesh::Feature"):
-                    lida = peca_da_malha(obj, self.numero(obj.Name))
-                    if lida is not None:
-                        self.pecas[obj.Name] = [lida]
             except Exception as erro:  # um objeto estranho não derruba a vista
                 self.falhas.append(f"{obj.Label}: {erro}")
 

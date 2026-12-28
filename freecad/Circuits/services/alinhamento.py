@@ -17,12 +17,20 @@ def listar_simbolos(doc):
     return simbolos + [obj for obj in listar_tomadas(doc) if obj not in simbolos]
 
 
+def _nomes(exceto):
+    """Nomes de ``exceto``: None, um objeto ou uma lista deles."""
+    if exceto is None:
+        return set()
+    return {getattr(obj, "Name", None) for obj in (exceto if isinstance(exceto, (list, tuple)) else [exceto])}
+
+
 def posicoes_dos_simbolos(doc, exceto=None):
-    """(x, y) de cada símbolo da planta, menos o objeto ``exceto`` (o que está sendo inserido)."""
+    """(x, y) de cada símbolo da planta, menos ``exceto`` (o objeto, ou os objetos, sendo inserido ou movido)."""
+    fora = _nomes(exceto)
     return [
         (obj.Placement.Base.x, obj.Placement.Base.y)
         for obj in listar_simbolos(doc)
-        if exceto is None or obj.Name != exceto.Name
+        if obj.Name not in fora
     ]
 
 
@@ -65,9 +73,9 @@ def alvos_de_snap(doc, exceto=None, cota=None, limite_arestas=2000):
         return {"vertices": [], "meios": [], "segmentos": []}
     vertices, meios, segmentos = [], [], []
     vistos_v, vistos_m = set(), set()
-    arestas_lidas = 0
+    arestas_lidas, fora = 0, _nomes(exceto)
     for obj in doc.Objects:
-        if exceto is not None and getattr(obj, "Name", None) == getattr(exceto, "Name", None):
+        if getattr(obj, "Name", None) in fora:
             continue
         if getattr(getattr(obj, "Proxy", None), "Type", "") in TIPOS_DE_SIMBOLO:
             continue

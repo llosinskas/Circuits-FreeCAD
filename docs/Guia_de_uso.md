@@ -416,16 +416,23 @@ O botão **Esconder/mostrar 3D**, na barra *Modelo e biblioteca* (e em **Modelo 
 
 ### Vista GPU (teste)
 
-**Modelo 3D ▾ > Vista GPU (teste)** abre uma janela que mostra o mesmo modelo, desenhado pela placa de vídeo com uma tecnologia mais nova (wgpu). É um protótipo para navegar em projetos pesados; desenhar e editar continuam na vista normal. No primeiro clique, a bancada pergunta se pode instalar as bibliotecas (cerca de 11 MB).
+**Modelo 3D ▾ > Vista GPU (teste)** abre uma aba com o mesmo modelo, desenhado pela placa de vídeo com uma tecnologia mais nova (wgpu). É um protótipo para trabalhar em projetos pesados: os botões da bancada, do Draft e do BIM funcionam nela, com os snaps. No primeiro clique, a bancada pergunta se pode instalar as bibliotecas (cerca de 11 MB).
 
 | Ação | Efeito |
 |---|---|
-| Arrastar com o botão esquerdo | Gira |
-| Arrastar com o botão do meio ou o direito | Move |
+| Arrastar com o botão esquerdo no vazio | Gira |
+| Arrastar com o botão esquerdo sobre um objeto **já selecionado** | Move todos os selecionados, com snap |
+| Arrastar com o botão do meio ou o direito | Move a vista |
 | Roda | Aproxima no ponto do cursor |
 | Clique (Ctrl soma) | Seleciona o objeto também no FreeCAD |
 
-A janela acompanha as mudanças do projeto. **Comparar** gira o modelo nas duas vistas e mostra o tempo de cada quadro: quanto menor, mais leve. Os componentes da biblioteca aparecem também quando são links. Cotas ainda não aparecem nela.
+**Inserir e desenhar.** Clique em Tomadas, Iluminação, Comandos, Biblioteca, Eletroduto, Linha, Mover do Draft, Ambientes nas paredes e outros, e use o mouse na própria aba. As teclas são as de sempre (R gira, Espaço alinha, S, L e G mudam o snap, ESC encerra), e o marcador rosa mostra o ponto em que o snap prendeu.
+
+**Mover arrastando.** Enquanto arrasta: R gira 90° (Shift+R, 45°), Shift mantém a direção, S, L e G mudam o snap e ESC cancela. A altura do objeto não muda, e tudo é um passo do Desfazer. Funciona olhando de cima ou inclinado; de frente ou de lado, o botão esquerdo só gira a vista.
+
+**O que ainda é na vista normal:** editar um Sketch (a bancada passa para ela sozinha) e selecionar uma face, aresta ou vértice. Para voltar a ela a qualquer momento, clique na aba do projeto, embaixo.
+
+A aba acompanha as mudanças do projeto. **Comparar** gira o modelo nas duas vistas e mostra o tempo de cada quadro: quanto menor, mais leve. Os componentes da biblioteca aparecem também quando são links. As cotas do Draft ainda não aparecem nela.
 
 ### Folha GPU (teste)
 
