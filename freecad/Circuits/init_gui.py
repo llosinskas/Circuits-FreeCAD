@@ -190,7 +190,7 @@ GROUPS = {
     ),
     "Grupo_Circuitos": ("Circuitos", "Definir o circuito dos pontos, ligar interruptores, conferir os circuitos com linhas e identificar os pontos", CIRCUIT_TOOLS),
     "Grupo_Aterramento": (
-        "SPDA e aterramento", "Projeto do SPDA pela NBR 5419 (captação, descidas, anel, hastes e caixas de inspeção), "
+        "SPDA e aterramento", "Projeto do SPDA pela NBR 5419:2026 (captação, descidas, anel, hastes e caixas de inspeção), "
         "haste, caixa de inspeção, BEP, condutor de cobre nu e resistência de aterramento",
         GROUNDING_TOOLS,
     ),

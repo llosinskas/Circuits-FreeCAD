@@ -127,7 +127,7 @@ def atualizar(doc, obj, valores):
             setattr(obj, chave, valor)
     bep = bep_do_projeto(doc, float(obj.CotaBase))
     obj.BEP = pontos_em_texto([bep])[0] if bep else ""
-    obj.Label = f"SPDA classe {obj.Classe}"
+    obj.Label = f"SPDA NP {obj.Classe}"
     doc.recompute()
     desenhar_2d(doc, obj)
     return obj
@@ -284,7 +284,7 @@ def marcar_condutores(doc, objetos, funcao=regras.CAPTACAO, material="Cobre", se
     """Marca as linhas como condutores do SPDA, como o Eletroduto marca as linhas desenhadas.
 
     Grava ``FuncaoSPDA`` (captação, descida, anel de aterramento ou equipotencialização),
-    ``MaterialSPDA`` e ``SecaoSPDA`` (sem ``secao``, a mínima da NBR 5419-3 para a função e o material),
+    ``MaterialSPDA`` e ``SecaoSPDA`` (sem ``secao``, a mínima da NBR 5419-3:2026 para a função e o material),
     guarda as linhas na pasta *SPDA* do ``pavimento`` (sem ele, o de inserção; só as que ainda não estão
     num pavimento),
     pinta na cor do material com o tipo de linha da função e cria o sólido 3D de cada uma.
@@ -297,7 +297,7 @@ def marcar_condutores(doc, objetos, funcao=regras.CAPTACAO, material="Cobre", se
         secao = regras.secao_padrao(funcao, material)
     destino = (pavimento or pavimentos.pavimento_para_insercao(doc)) if linhas else None
     for obj in linhas:
-        _enumeracao(obj, "FuncaoSPDA", "SPDA", "Função do condutor do SPDA (NBR 5419-3)", regras.FUNCOES_CONDUTOR,
+        _enumeracao(obj, "FuncaoSPDA", "SPDA", "Função do condutor do SPDA (NBR 5419-3:2026)", regras.FUNCOES_CONDUTOR,
                     funcao)
         _enumeracao(obj, "MaterialSPDA", "SPDA", "Material do condutor de captação e de descida",
                     list(regras.MATERIAIS), material)

@@ -1,4 +1,4 @@
-"""SPDA externo paramétrico (NBR 5419-3): captação, descidas, anel de aterramento, hastes e caixas.
+"""SPDA externo paramétrico (NBR 5419-3:2026): captação, descidas, anel de aterramento, hastes e caixas.
 
 ``Part::FeaturePython`` com o contorno da cobertura e as escolhas do projeto (classe, método de
 captação, material, cotas, hastes, resistividade, densidade de descargas). O ``execute`` refaz o
@@ -74,14 +74,17 @@ class SPDA:
 
         def lista(nome, grupo, dica, opcoes, valor):
             if hasattr(obj, nome):
-                return
-            obj.addProperty("App::PropertyEnumeration", nome, grupo, dica)
+                if list(obj.getEnumerationsOfProperty(nome)) == list(opcoes):
+                    return
+                valor = str(getattr(obj, nome))  # projeto antigo: as opções novas, com a mesma escolha
+            else:
+                obj.addProperty("App::PropertyEnumeration", nome, grupo, dica)
             setattr(obj, nome, list(opcoes))
             setattr(obj, nome, valor)
 
         p = regras.PADROES
         g = "SPDA"
-        lista("Classe", g, "Classe do SPDA (nível de proteção)", regras.CLASSES, p["classe"])
+        lista("Classe", g, "Nível de proteção (NP), a antiga classe do SPDA", regras.CLASSES, p["classe"])
         lista("Metodo", g, "Método de captação", regras.METODOS, p["metodo"])
         lista("MaterialCondutor", g, "Material da captação e das descidas (o nome não é Material, que o nível do BIM lê como material dele)", list(regras.MATERIAIS), p["material"])
         lista("BarraChata", g, "Barra chata da captação e das descidas, no SPDA de alumínio",
@@ -105,7 +108,7 @@ class SPDA:
         propriedade("App::PropertyFloat", "Resistividade", a, "Resistividade do solo [Ω·m]", p["resistividade"])
         propriedade("App::PropertyString", "BEP", a, "Posição do BEP no terreno (x|y [mm]), vazio se não houver")
         r = "Risco"
-        propriedade("App::PropertyFloat", "Ng", r, "Densidade de descargas atmosféricas [raios/km²/ano]", p["ng"])
+        propriedade("App::PropertyFloat", "Ng", r, "Densidade de descargas atmosféricas [raios/km²/ano]: a do município, NBR 5419-2:2026, anexo F", p["ng"])
         lista("Localizacao", r, "Localização da estrutura (fator Cd)", list(regras.LOCALIZACAO), p["local"])
         s = "Resultado"
         propriedade("App::PropertyInteger", "Descidas", s, "Quantidade de descidas", 0, True)
@@ -223,6 +226,6 @@ def create_spda(doc=None, **valores):
     for chave, valor in valores.items():
         if hasattr(obj, chave):
             setattr(obj, chave, valor)
-    obj.Label = f"SPDA classe {obj.Classe}"
+    obj.Label = f"SPDA NP {obj.Classe}"
     doc.recompute()
     return obj

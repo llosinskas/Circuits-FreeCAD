@@ -178,7 +178,7 @@ def classificar(doc, obj, _profundidade=0):
     if tipo == "SubidaVertical":
         return _dados_da_subida(doc, obj)
     if tipo == "SPDA":
-        return "equipamento", {"descricao": f"SPDA classe {_texto(obj.Classe)}, {_texto(obj.Metodo).lower()}",
+        return "equipamento", {"descricao": f"SPDA NP {_texto(obj.Classe)}, {_texto(obj.Metodo).lower()}",
                                "pavimento": _pavimento(doc, obj)}
     if hasattr(obj, "TipoBandeja"):
         return "bandeja", _dados_da_bandeja(doc, obj)

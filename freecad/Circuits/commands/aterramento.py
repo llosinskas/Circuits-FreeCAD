@@ -1,4 +1,4 @@
-"""Comandos de SPDA e aterramento: projeto do SPDA (NBR 5419), condutor de cobre nu e cálculo da
+"""Comandos de SPDA e aterramento: projeto do SPDA (NBR 5419:2026), condutor de cobre nu e cálculo da
 resistência das hastes."""
 import FreeCAD as App
 import FreeCADGui as Gui
@@ -77,7 +77,7 @@ class ProjetoSPDA:
         return recursos(
             "spda.svg",
             TITULO_SPDA,
-            "SPDA externo pela NBR 5419: selecione o contorno da cobertura (ou o edifício) e escolha a classe, o "
+            "SPDA externo pela NBR 5419:2026: selecione o contorno da cobertura (ou o edifício) e escolha o nível de proteção, o "
             "método de captação (malha ou captores pela esfera rolante), o material e o aterramento. Gera a "
             "captação, os terminais aéreos, as descidas, o anel com hastes e caixas de inspeção, em planta e em "
             "3D, com Nd, materiais e memorial. Com um SPDA selecionado, edita",
@@ -157,7 +157,7 @@ class CondutorSPDA:
             "condutor_spda.svg",
             "Condutor SPDA",
             "Marca as linhas selecionadas como condutores do SPDA (captação, descida, anel de aterramento ou "
-            "ligação ao BEP), com material e seção (a mínima da NBR 5419-3 sugerida), tipo de linha por função, "
+            "ligação ao BEP), com material e seção (a mínima da NBR 5419-3:2026 sugerida), tipo de linha por função, "
             "3D (o alumínio em barra chata) e materiais, conexões e fixação nos quantitativos",
         )
 

@@ -122,7 +122,7 @@ class TestDimensionar(unittest.TestCase):
 
     def test_resumo(self):
         linhas = s.resumo(s.dimensionar(RETANGULO, 9000, 0))
-        self.assertTrue(linhas[0].startswith("Classe III: esfera rolante de 45 m"))
+        self.assertTrue(linhas[0].startswith("Nível de proteção III (NP III): esfera rolante de 45 m"))
         self.assertIn("Cd = 0,5", linhas[1])
 
 

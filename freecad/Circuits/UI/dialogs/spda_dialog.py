@@ -1,4 +1,4 @@
-"""Janela do projeto do SPDA (NBR 5419): classe, método de captação, material, cotas, aterramento e
+"""Janela do projeto do SPDA (NBR 5419:2026): nível de proteção, método de captação, material, cotas, aterramento e
 risco, com a prévia de tudo o que será gerado (``core.spda.dimensionar``)."""
 from freecad.Circuits.core import spda as regras
 from freecad.Circuits.core import termotecnica
@@ -10,6 +10,7 @@ DESCRICAO_CLASSE = {
     "III": "III - residências, comércio, escritórios, indústrias comuns",
     "IV": "IV - estruturas de risco baixo (galpões, depósitos de material incombustível)",
 }
+NOMES_DOS_MATERIAIS = {m: termotecnica.nome_do_material(m) for m in regras.MATERIAIS}
 
 
 def _combo(opcoes, atual, rotulos=None):
@@ -42,10 +43,10 @@ class SPDADialog(QtWidgets.QDialog):
         self.setMinimumWidth(560)
         raiz = QtWidgets.QVBoxLayout(self)
         ajuda = QtWidgets.QLabel(
-            "SPDA externo pela NBR 5419-3: captação em malha ou por captores (esfera rolante), descidas nos cantos e "
+            "SPDA externo pela NBR 5419-3:2026: captação em malha ou por captores (esfera rolante), descidas nos cantos e "
             "a cada 10 a 20 m, anel de aterramento com hastes e caixas de inspeção, na cobertura e no terreno. "
-            "A frequência de descargas (Nd) segue a NBR 5419-2; a análise de risco completa e a classe são do "
-            "projetista.")
+            "A frequência de descargas (Nd) segue a NBR 5419-2:2026; a análise de risco completa e o nível de "
+            "proteção são do projetista.")
         ajuda.setWordWrap(True)
         raiz.addWidget(ajuda)
         abas = QtWidgets.QTabWidget()
@@ -55,7 +56,7 @@ class SPDADialog(QtWidgets.QDialog):
         f = QtWidgets.QFormLayout(pagina)
         self.classe = _combo(regras.CLASSES, atual.get("Classe", p["classe"]), DESCRICAO_CLASSE)
         self.metodo = _combo(regras.METODOS, atual.get("Metodo", p["metodo"]))
-        self.material = _combo(list(regras.MATERIAIS), atual.get("MaterialCondutor", p["material"]))
+        self.material = _combo(list(regras.MATERIAIS), atual.get("MaterialCondutor", p["material"]), NOMES_DOS_MATERIAIS)
         self.barra = _combo(termotecnica.NOMES_DAS_BARRAS, atual.get("BarraChata", p["barra"]))
         self.barra.setToolTip("No alumínio, a captação e as descidas são em barra chata até o conector de medição; "
                               "dali ao anel, cabo de cobre (o alumínio não pode ser enterrado).")
@@ -65,7 +66,7 @@ class SPDADialog(QtWidgets.QDialog):
         self.cobertura.setToolTip("Cota absoluta da cobertura, onde fica a captação.")
         self.base = _numero(atual.get("CotaBase", 0.0) / 1000.0, -100.0, 500.0, sufixo=" m")
         self.base.setToolTip("Cota absoluta do terreno, onde ficam as caixas de inspeção e o anel.")
-        f.addRow("Classe do SPDA", self.classe)
+        f.addRow("Nível de proteção (NP)", self.classe)
         f.addRow("Método de captação", self.metodo)
         f.addRow("Material (captação e descidas)", self.material)
         f.addRow("Barra chata (alumínio)", self.barra)
@@ -95,7 +96,7 @@ class SPDADialog(QtWidgets.QDialog):
         self.afastamento = _numero(atual.get("AfastamentoAnel", p["afastamento_anel"]) / 1000.0, 0.5, 10.0, 2, " m")
         self.profundidade = _numero(atual.get("ProfundidadeAnel", p["profundidade_anel"]) / 1000.0, 0.5, 3.0, 2, " m")
         self.resistividade = _numero(atual.get("Resistividade", p["resistividade"]), 1.0, 20000.0, 0, " Ω·m")
-        self.resistividade.setToolTip("Resistividade do solo: define o comprimento mínimo do eletrodo nas classes I e II.")
+        self.resistividade.setToolTip("Resistividade do solo: define o comprimento mínimo do eletrodo nos NP I e II.")
         f.addRow(self.hastes)
         f.addRow("Comprimento da haste", self.haste)
         f.addRow("Anel a partir da fachada", self.afastamento)
@@ -106,7 +107,8 @@ class SPDADialog(QtWidgets.QDialog):
         pagina = QtWidgets.QWidget()
         f = QtWidgets.QFormLayout(pagina)
         self.ng = _numero(atual.get("Ng", p["ng"]), 0.1, 60.0, 1, " raios/km²/ano")
-        self.ng.setToolTip("Densidade de descargas atmosféricas para a terra no local (mapa do INPE / NBR 5419-2).")
+        self.ng.setToolTip("Densidade de descargas atmosféricas para a terra: o valor do município no "
+                           "anexo F da NBR 5419-2:2026. Os mapas de antes (2015, INPE) não valem mais.")
         self.local = _combo(list(regras.LOCALIZACAO), atual.get("Localizacao", p["local"]))
         f.addRow("Densidade de descargas (Ng)", self.ng)
         f.addRow("Localização", self.local)
@@ -167,7 +169,7 @@ class CondutorSPDADialog(QtWidgets.QDialog):
         layout = QtWidgets.QVBoxLayout(self)
         form = QtWidgets.QFormLayout()
         self.funcao = _combo(regras.FUNCOES_CONDUTOR, funcao)
-        self.material = _combo(list(regras.MATERIAIS), material)
+        self.material = _combo(list(regras.MATERIAIS), material, NOMES_DOS_MATERIAIS)
         self.secao = QtWidgets.QComboBox()
         self.secao.addItems(regras.SECOES_CONDUTOR)
         form.addRow("Função:", self.funcao)

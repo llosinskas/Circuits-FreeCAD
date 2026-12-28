@@ -115,6 +115,7 @@ def relatorio(resultado):
     linhas += [
         f"Cabo de cobre nu entre as hastes: {r['cabo_entre_hastes']:.1f} m",
         "",
-        "Resistividade típica: meça o solo (método de Wenner) e confira o valor máximo com a NBR 5410 e a NBR 5419.",
+        "Resistividade típica: meça o solo (método de Wenner) e confira o valor máximo com a NBR 5410.",
+        "No SPDA, a NBR 5419:2026 verifica o eletrodo e a continuidade, não um valor de resistência.",
     ]
     return "\n".join(linhas)

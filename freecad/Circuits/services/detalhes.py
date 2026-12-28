@@ -181,7 +181,7 @@ def levantar(doc):
         itens.append(_item("spda_descida", "spda_descida", descidas, f"{descidas} descida(s)", dados))
     if do_spda:
         for chave in regras.detalhes_do_spda(do_spda["material"]):
-            itens.append(_item(chave, chave, 1, f"SPDA em {do_spda['material'].lower()}", do_spda))
+            itens.append(_item(chave, chave, 1, f"SPDA em {spda.termotecnica.nome_do_material(do_spda['material']).lower()}", do_spda))
     # os que outros botões já desenharam
     for obj in doc.Objects:
         if obj.Name.startswith("Detalhes_verticais") or obj.Label.startswith("Detalhes_verticais"):

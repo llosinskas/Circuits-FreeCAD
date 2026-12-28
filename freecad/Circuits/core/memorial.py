@@ -26,7 +26,7 @@ from freecad.Circuits.core.simbolos import ILUM, TUE, TUG
 
 NORMAS = [
     "ABNT NBR 5410:2004 — Instalações elétricas de baixa tensão",
-    "ABNT NBR 5419 — Proteção contra descargas atmosféricas (DPS e equipotencialização)",
+    "ABNT NBR 5419:2026 (partes 1 a 4) — Proteção contra descargas atmosféricas",
     "IEC 60364-5-52, anexo G — Queda de tensão",
     "IEC 60909-0 — Correntes de curto-circuito em sistemas trifásicos",
     "ABNT NBR ISO/CIE 8995-1 — Iluminação de ambientes de trabalho (e a antiga NBR 5413 nas residências)",
@@ -48,7 +48,8 @@ LIMITACOES = [
     "Luminotécnico pelo método dos lúmens, com fator de utilização de uma curva genérica (luminária direta, "
     "refletâncias claras) quando o do catálogo não foi informado; não verifica uniformidade nem ofuscamento.",
     "Aterramento por hastes em linha (fórmula de Dwight e fator λ da IEEE 142); a resistividade do solo deve "
-    "ser medida (método de Wenner) e a resistência máxima conferida com a NBR 5410 e a NBR 5419.",
+    "ser medida (método de Wenner) e a resistência máxima conferida com a NBR 5410 e a concessionária. No SPDA, a "
+    "NBR 5419:2026 verifica a geometria do eletrodo e a continuidade, não um valor de resistência.",
     "Valores de catálogo genéricos (disjuntores, DR, contatores, eletrodutos e cabos): confira com o fabricante.",
 ]
 
@@ -460,6 +461,17 @@ def _secao_luminotecnico(dados):
 RESISTIVIDADE_ADOTADA = 100.0  # Ω·m, quando o cálculo não foi gravado
 
 
+PRESCRICOES_SPDA = [
+    "Anel de aterramento inteiro em contato com o solo; hastes só como complemento do anel.",
+    "Condutores de captação e descida a pelo menos 10 cm de superfícies de madeira, vidro ou polímeros, com espaçadores.",
+    "O eletroduto de PVC da descida é só proteção mecânica: não isola contra a tensão de toque.",
+    "DPS classe I na entrada da instalação, na equipotencialização para descargas atmosféricas.",
+    "O SPDA precisa de um plano de inspeção e manutenção documentado. A verificação é pela continuidade elétrica dos "
+    "condutores; não é preciso medir a resistência de aterramento para comprovar a eficácia.",
+    "Em áreas abertas, o SPDA não protege as pessoas: siga a NBR 16785 (abrigo antes da tempestade).",
+]
+
+
 def _secao_spda(dados):
     """SPDA externo (NBR 5419): frequência de descargas, captação, descidas e aterramento.
 
@@ -476,24 +488,26 @@ def _secao_spda(dados):
         if len(lista) > 1:
             blocos.append(("subtitulo", f"SPDA {indice}"))
         blocos.append(("paragrafo",
-                       f"SPDA externo classe {classe} (NBR 5419-3), com captação por "
+                       f"SPDA externo para o nível de proteção {classe} (NP {classe}, NBR 5419-3:2026), com captação por "
                        f"{'malha' if d['metodo'] == regras_spda.MALHA_CAPTACAO else 'captores tipo Franklin'} em "
                        f"{regras_spda.descricao_do_condutor(regras_spda.CAPTACAO, d['material'], s['captacao'])}, "
                        "descidas em "
                        f"{regras_spda.descricao_do_condutor(regras_spda.DESCIDA, d['material'], s['descida'])}"
                        + (f" até o conector bimetálico a {br(r['transicao'] / 1000.0)} m do piso e em cabo de cobre "
                           "nu dali ao anel (o alumínio não pode ser enterrado)," if r["descida_cobre_m"] else "")
-                       + f" e eletrodo de aterramento em anel de {s['aterramento_material'].lower()} "
+                       + f" e eletrodo de aterramento em anel de {regras_spda.termotecnica.nome_do_material(s['aterramento_material']).lower()} "
                        f"{s['aterramento']} mm², a {br(d['afastamento_anel'] / 1000.0)} m da fachada e "
-                       f"{br(d['profundidade_anel'] / 1000.0)} m de profundidade. A classe é escolha do projetista, "
-                       "pela análise de risco da NBR 5419-2."))
+                       f"{br(d['profundidade_anel'] / 1000.0)} m de profundidade. O nível de proteção é escolha do "
+                       "projetista, pela análise de risco da NBR 5419-2:2026."))
         h, l, w = r["altura"], max(r["comprimento"], r["largura"]), min(r["comprimento"], r["largura"])
         blocos += [
-            ("subtitulo", "Frequência de descargas na estrutura (NBR 5419-2, anexo A)"),
+            ("subtitulo", "Frequência de descargas na estrutura (NBR 5419-2:2026)"),
             ("formula", f"Ad = L·W + 2·3H·(L + W) + π·(3H)² = {br(l)}·{br(w)} + 2·3·{br(h)}·({br(l)} + {br(w)}) + "
                         f"π·(3·{br(h)})² = {br(r['ad'], 0)} m²"),
             ("formula", f"Nd = Ng·Ad·Cd·10⁻⁶ = {br(d['ng'], 1)}·{br(r['ad'], 0)}·{br_g(r['cd'])}·10⁻⁶ = "
                         f"{br(r['nd'], 4)} descargas/ano"),
+            ("paragrafo", f"Ng = {br(d['ng'], 1)} descargas/km²/ano, informado pelo projetista: use só o valor do município "
+                          "no anexo F da NBR 5419-2:2026 (os mapas anteriores não valem mais)."),
         ]
         linhas = [["Raio da esfera rolante", f"{br_g(regras_spda.RAIO_ESFERA[classe])} m"],
                   ["Malha de captação", f"{br_g(regras_spda.MALHA[classe])} × {br_g(regras_spda.MALHA[classe])} m"],
@@ -511,7 +525,7 @@ def _secao_spda(dados):
                    ["Anel de aterramento", f"{br(r['anel_m'], 1)} m"],
                    ["Hastes", f"{len(r['hastes'])} de {br(d['comprimento_haste'] / 1000.0, 1)} m"],
                    ["Caixas de inspeção", str(len(r["descidas"]))]]
-        blocos += [("subtitulo", "Captação, descidas e aterramento (NBR 5419-3)"),
+        blocos += [("subtitulo", "Captação, descidas e aterramento (NBR 5419-3:2026)"),
                    ("tabela", ["Item", "Valor"], linhas, [3, 1.6])]
         ok = r["re"] >= r["l1"]
         blocos.append(("formula", f"re = √(A/π) = √({br(r['area_anel'], 1)}/π) = {br(r['re'])} m "
@@ -519,8 +533,12 @@ def _secao_spda(dados):
                                   f"{'ATENDE' if ok else 'NÃO ATENDE sem eletrodos adicionais'}"))
         if not ok:
             blocos.append(("aviso", f"Eletrodos verticais de pelo menos {br(r['comprimento_haste_minimo'] / 1000.0)} m "
-                                    "em cada descida, (l1 − re)/2 (5.4.2.2)."))
+                                    "em cada descida, (l1 − re)/2."))
         avisos += r["avisos"]
+    aluminio = any(regras_spda.termotecnica.eh_aluminio(r["dados"]["material"]) for r in lista)
+    blocos += [("subtitulo", "Prescrições de execução e inspeção (NBR 5419-3:2026)"),
+               ("lista", PRESCRICOES_SPDA + (["Barras de alumínio em liga com condutividade de pelo menos 50 % IACS."]
+                                             if aluminio else []))]
     return "SPDA - proteção contra descargas atmosféricas", blocos, avisos
 
 

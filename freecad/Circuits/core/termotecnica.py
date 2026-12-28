@@ -41,6 +41,7 @@ PRODUTOS = {
     "785": ("Curva horizontal 90° de barra chata", "3/4\" x 1/4\" x 300 mm em alumínio sem furos"),
     "5735": ("Cabo de cobre nu", "35 mm²"), "5750": ("Cabo de cobre nu", "50 mm²"),
     "5770": ("Cabo de cobre nu", "70 mm²"),
+    "5650": ("Cabo de aço cobreado", "7 fios, 50 mm²"), "5670": ("Cabo de aço cobreado", "7 fios, 70 mm²"),
     "5738": ("Cordoalha de aço galvanizado", "Ø 3/8\" (51 mm²)"),
     "5776": ("Cordoalha de aço galvanizado", "Ø 7/16\" (74 mm²)"),
     "723": ("Grampo para conexão entre barras chatas", "alumínio, até 28 mm de largura"),
@@ -93,7 +94,8 @@ PRODUTOS = {
 MASTROS = ((3000.0, "470", ("452",), 10), (4000.0, "474", ("454",), 10), (5000.0, "475", ("453",), 10),
            (6000.0, "471", ("451",), 10), (7000.0, "490", ("450", "415"), 16), (8000.0, "491", ("450", "415"), 16),
            (9000.0, "500", ("451", "415"), 16), (10000.0, "501", ("451", "412"), 16))
-_CABOS = {"cobre": ((35, "5735"), (50, "5750"), (70, "5770")), "aço": ((50, "5738"), (70, "5776"))}
+# O catálogo não tem o aço cobreado de 35 mm² (admitido na captação desde a NBR 5419:2026)
+_CABOS = {"aço cobreado": ((35, None), (50, "5650"), (70, "5670")), "cobre": ((35, "5735"), (50, "5750"), (70, "5770")), "aço": ((50, "5738"), (74, "5776"))}
 FUROS_POR_PU, CONEXOES_POR_PASTA, FIXACOES_POR_EPOXI, FIXACOES_POR_PU_ADESIVO = 40, 100, 40, 20
 
 
@@ -103,6 +105,17 @@ def tel(codigo):
 
 def eh_aluminio(material):
     return str(material).lower().startswith("alum")
+
+
+def eh_aco_zincado(material):
+    """Aço com zinco (galvanizado); o aço cobreado usa as peças do cobre."""
+    nome = str(material).lower()
+    return nome.startswith("aço") and "cobreado" not in nome
+
+
+def nome_do_material(material):
+    """Nome da NBR 5419:2026 ("Aço zincado a quente"); os projetos guardam o antigo, galvanizado a fogo."""
+    return "Aço zincado a quente" if eh_aco_zincado(material) else str(material)
 
 
 def secao_da_barra(nome):
@@ -146,7 +159,7 @@ def codigo_da_presilha(material, secao, parafuso_grosso=False):
         return "740"
     if float(secao) > 50:
         return "747" if parafuso_grosso else "746"
-    if parafuso_grosso or str(material).lower().startswith("aço"):
+    if parafuso_grosso or eh_aco_zincado(material):
         return "745"
     return "744"
 
@@ -230,7 +243,7 @@ def codigo_da_medicao(material):
     """Conector da medição na descida: bimetálico na barra de alumínio (onde começa o cabo de cobre)."""
     if eh_aluminio(material):
         return "722"
-    return "565" if str(material).lower().startswith("aço") else "560"
+    return "565" if eh_aco_zincado(material) else "560"
 
 
 def kit_da_protecao(quantidade):

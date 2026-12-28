@@ -1,7 +1,7 @@
-"""SPDA externo pela NBR 5419-3:2015 (e a frequência de descargas da NBR 5419-2), sem FreeCAD.
+"""SPDA externo pela NBR 5419-3:2026 (e a frequência de descargas da NBR 5419-2), sem FreeCAD.
 
 A partir do contorno da cobertura (polígono em planta), das cotas da cobertura e do terreno e da
-classe do SPDA (I a IV), ``dimensionar`` monta tudo o que o projeto precisa:
+nível de proteção (NP I a IV, a antiga classe do SPDA, chave ``classe``), ``dimensionar`` monta tudo o que o projeto precisa:
 
 - **captação**: em malha (condutores no perímetro e malha de ``MALHA`` m dentro dele) ou por
   captores tipo Franklin posicionados pela esfera rolante (raio ``RAIO_ESFERA``), ligados ao
@@ -22,39 +22,43 @@ import math
 
 from freecad.Circuits.core import termotecnica
 
+NORMA = "NBR 5419:2026"
 CLASSES = ("I", "II", "III", "IV")
-RAIO_ESFERA = {"I": 20.0, "II": 30.0, "III": 45.0, "IV": 60.0}  # m (Tabela 2)
-MALHA = {"I": 5.0, "II": 10.0, "III": 15.0, "IV": 20.0}  # lado da malha de captação [m] (Tabela 2)
-ESPACAMENTO_DESCIDAS = {"I": 10.0, "II": 10.0, "III": 15.0, "IV": 20.0}  # m (Tabela 4)
+RAIO_ESFERA = {"I": 20.0, "II": 30.0, "III": 45.0, "IV": 60.0}  # m
+MALHA = {"I": 5.0, "II": 10.0, "III": 15.0, "IV": 20.0}  # lado da malha de captação [m]
+ESPACAMENTO_DESCIDAS = {"I": 10.0, "II": 10.0, "III": 15.0, "IV": 20.0}  # m
 MALHA_CAPTACAO, CAPTORES = "Malha de captação", "Captores (esfera rolante)"
 METODOS = (MALHA_CAPTACAO, CAPTORES)
 CAPTACAO, DESCIDA, ANEL, EQUIPOTENCIALIZACAO = "Captação", "Descida", "Anel de aterramento", "Equipotencialização"
 FUNCOES_CONDUTOR = (CAPTACAO, DESCIDA, ANEL, EQUIPOTENCIALIZACAO)
 _CHAVE_DA_FUNCAO = {CAPTACAO: "captacao", DESCIDA: "descida", ANEL: "aterramento"}
-SECOES_CONDUTOR = ["16", "25", "35", "50", "70", "80", "95", "120"]  # mm²
-# Seções mínimas [mm²]: captação e descidas (Tabela 6) e aterramento (Tabela 7), cabo encordoado
+SECOES_CONDUTOR = ["16", "25", "35", "50", "70", "74", "80", "95", "120"]  # mm²
+# Seções mínimas [mm²]: captação e descidas (Tabela 7) e aterramento (Tabela 8), cabo encordoado
+# (alumínio em fita); a chave é o nome gravado nos projetos (``termotecnica.nome_do_material`` dá o da norma)
 MATERIAIS = {
     "Cobre": {"captacao": 35, "descida": 35, "aterramento": 50, "aterramento_material": "Cobre nu"},
     "Alumínio": {"captacao": 70, "descida": 70, "aterramento": 50, "aterramento_material": "Cobre nu"},
-    "Aço galvanizado a fogo": {"captacao": 50, "descida": 50, "aterramento": 80,
+    "Aço cobreado": {"captacao": 35, "descida": 35, "aterramento": 50, "aterramento_material": "Aço cobreado"},
+    "Aço galvanizado a fogo": {"captacao": 50, "descida": 50, "aterramento": 74,
                                "aterramento_material": "Aço galvanizado a fogo"},
 }
-LOCALIZACAO = {  # fator de localização Cd (NBR 5419-2, Tabela A.1)
+LOCALIZACAO = {  # fator de localização Cd (NBR 5419-2, anexo A)
     "Cercada por objetos mais altos": 0.25,
     "Cercada por objetos da mesma altura ou mais baixos": 0.5,
     "Isolada, sem outros objetos perto": 1.0,
     "Isolada no topo de uma colina ou morro": 2.0,
 }
 LOCAL_PADRAO = "Cercada por objetos da mesma altura ou mais baixos"
-AFASTAMENTO_ANEL_MM = 1000.0  # o anel fica a pelo menos 1 m da fachada (5.4.2.2)
+AFASTAMENTO_ANEL_MM = 1000.0  # o anel fica a pelo menos 1 m da fachada
 PROFUNDIDADE_ANEL_MM = 500.0  # e a pelo menos 0,5 m de profundidade
 COMPRIMENTO_HASTE_MM = 2400.0
 ESPACAMENTO_MINICAPTORES_MM = 5000.0  # terminais aéreos ao longo da borda (regra da bancada)
 ALTURA_MINICAPTOR_MM = 300.0
+ALTURA_SEM_VENTO_MM = 1000.0  # acima disto, o captor vertical pede o dimensionamento ao vento (NBR 6123)
 ALTURA_CAPTOR_MM = 3000.0  # mastro do captor acima da cobertura
 ANGULO_CANTO = 30.0  # graus: vértices com desvio maior são cantos (recebem descida e terminal aéreo)
 FIXADOR_A_CADA_MM = 1000.0  # na horizontal
-FIXADOR_VERTICAL_MM = 1500.0  # na vertical ou inclinado (5.5.2)
+FIXADOR_VERTICAL_MM = 1500.0  # na vertical ou inclinado
 ALTURA_TRANSICAO_MM = 2500.0  # conector de medição: o eletroduto de 3 m vai dele até 0,5 m no solo
 PROTECAO_DESCIDA_MM = 2500.0  # proteção mecânica da descida até esta altura do terreno
 PERDA_CABO = 0.10
@@ -270,8 +274,8 @@ def frequencia_de_descargas(ng, ad_m2, cd):
 
 
 def comprimento_minimo_eletrodo(classe, resistividade):
-    """Comprimento mínimo l1 [m] do eletrodo pela classe e pela resistividade do solo [Ω·m] (Figura 3:
-    5 m nas classes III e IV; nas I e II, cresce com a resistividade acima de cerca de 500 e 800 Ω·m)."""
+    """Comprimento mínimo l1 [m] do eletrodo pelo nível de proteção e pela resistividade do solo [Ω·m]
+    (5 m nos NP III e IV; nos I e II, cresce com a resistividade acima de cerca de 500 e 800 Ω·m)."""
     rho = float(resistividade)
     if classe == "I":
         return max(5.0, 0.03 * rho - 10.0)
@@ -356,7 +360,7 @@ def dimensionar(poligono, cota_cobertura, cota_base, dados=None, bep=None):
     """
     d = dict(PADROES, **(dados or {}))
     if d["classe"] not in CLASSES:
-        raise ValueError(f"Classe do SPDA desconhecida: {d['classe']}.")
+        raise ValueError(f"Nível de proteção desconhecido: {d['classe']}.")
     contorno = normalizar(poligono)
     altura_mm = float(cota_cobertura) - float(cota_base)
     if altura_mm <= 0:
@@ -392,22 +396,27 @@ def dimensionar(poligono, cota_cobertura, cota_base, dados=None, bep=None):
     re = math.sqrt(area_anel / math.pi)
     l1 = comprimento_minimo_eletrodo(classe, d["resistividade"])
     haste_minima = 0.0
-    if re < l1:  # 5.4.2.2: eletrodos verticais de (l1 − re)/2 em cada descida
+    if re < l1:  # eletrodos verticais de (l1 − re)/2 em cada descida
         haste_minima = (l1 - re) / 2.0 * 1000.0
         if not d["hastes"] or float(d["comprimento_haste"]) < haste_minima:
             avisos.append(f"O raio equivalente do anel ({_br(re)} m) é menor que l1 = {_br(l1)} m: use hastes de "
-                          f"pelo menos {_br(haste_minima / 1000.0)} m em cada descida (5.4.2.2).")
+                          f"pelo menos {_br(haste_minima / 1000.0)} m em cada descida.")
     ligacao_bep = []
     if bep is not None:
         p = mais_perto_na_borda(bep, anel)
         ligacao_bep = [(p[0], p[1], float(bep[0]), float(bep[1]))]
     else:
-        avisos.append("Sem BEP na planta: ligue o anel de aterramento ao BEP da edificação (equipotencialização, 6.2).")
+        avisos.append("Sem BEP na planta: ligue o anel de aterramento ao BEP da edificação (equipotencialização).")
     if d["metodo"] == CAPTORES and float(d["altura_captor"]) >= RAIO_ESFERA[classe] * 1000.0:
         avisos.append("O mastro do captor é mais alto que o raio da esfera rolante: confira a proteção lateral.")
+    if lista_captores and float(d["altura_captor"]) > ALTURA_SEM_VENTO_MM:
+        avisos.append("Mastro do captor com mais de 1 m: faça o dimensionamento mecânico ao vento (NBR 6123).")
+    if termotecnica.eh_aco_zincado(d["material"]):
+        avisos.append("O aço zincado a quente não pode ser usado na passagem do concreto para o solo (corrosão): nesse "
+                      "trecho, use cobre, aço cobreado ou aço inox.")
     if altura_mm / 1000.0 > RAIO_ESFERA[classe]:
-        avisos.append(f"A estrutura passa de {RAIO_ESFERA[classe]:g} m (raio da esfera da classe {classe}): "
-                      "proteja também as fachadas contra descargas laterais (5.2.3).")
+        avisos.append(f"A estrutura passa de {RAIO_ESFERA[classe]:g} m (raio da esfera do NP {classe}): "
+                      "proteja também as fachadas contra descargas laterais.")
 
     captacao_m = sum(math.dist((x1, y1), (x2, y2)) for x1, y1, x2, y2 in captacao) / 1000.0
     transicao = altura_da_transicao(altura_mm)
@@ -439,7 +448,7 @@ def resumo(r):
     d, s = r["dados"], r["secoes"]
     condutor = "barra chata" if eh_barra(CAPTACAO, d["material"]) else "cabo"
     linhas = [
-        f"Classe {d['classe']}: esfera rolante de {RAIO_ESFERA[d['classe']]:g} m, malha de "
+        f"Nível de proteção {d['classe']} (NP {d['classe']}): esfera rolante de {RAIO_ESFERA[d['classe']]:g} m, malha de "
         f"{MALHA[d['classe']]:g} × {MALHA[d['classe']]:g} m, descidas a cada {ESPACAMENTO_DESCIDAS[d['classe']]:g} m",
         f"Estrutura {_br(r['comprimento'], 1)} × {_br(r['largura'], 1)} m, altura {_br(r['altura'])} m; "
         f"Ad = {_br(r['ad'], 0)} m², Nd = {_br(r['nd'], 4)} descargas/ano (Ng = {_br(d['ng'], 1)}, "
@@ -459,7 +468,8 @@ def resumo(r):
             "piso) ao anel" if r["descida_cobre_m"] else ""),
         f"Fixação: {d['fixacao']}, a cada {FIXADOR_A_CADA_MM / 1000.0:g} m na cobertura e "
         f"{_br(FIXADOR_VERTICAL_MM / 1000.0, 1)} m na fachada",
-        f"Anel de aterramento: {_br(r['anel_m'], 1)} m em {s['aterramento_material'].lower()} {s['aterramento']} mm², "
+        f"Anel de aterramento: {_br(r['anel_m'], 1)} m em "
+        f"{termotecnica.nome_do_material(s['aterramento_material']).lower()} {s['aterramento']} mm², "
         f"re = {_br(r['re'])} m ≥ l1 = {_br(r['l1'])} m" if r["re"] >= r["l1"] else
         f"Anel de aterramento: {_br(r['anel_m'], 1)} m, re = {_br(r['re'])} m < l1 = {_br(r['l1'])} m",
         f"Hastes: {len(r['hastes'])} de {_br(d['comprimento_haste'] / 1000.0, 1)} m; caixas de inspeção: "
@@ -573,12 +583,12 @@ def desenho_2d(r, altura_texto=150.0):
         terreno["linhas"] += [(x - 110, y - 110, x + 110, y + 110), (x - 110, y + 110, x + 110, y - 110)]
     d, s = r["dados"], r["secoes"]
     xs, ys = [p[0] for p in r["contorno"]], [p[1] for p in r["contorno"]]
-    nota = (f"SPDA classe {d['classe']} - {d['metodo'].lower()} - "
+    nota = (f"SPDA NP {d['classe']} - {d['metodo'].lower()} - "
             f"{descricao_do_condutor(CAPTACAO, d['material'], s['captacao'])}; "
             f"{len(r['descidas'])} descidas")
     cobertura["textos"].append((min(xs), max(ys) + 3 * altura_texto, nota, altura_texto * 1.2, 0.0))
     terreno["textos"].append((min(xs), max(ys) + float(d["afastamento_anel"]) + 3 * altura_texto,
-                              f"Anel de aterramento {s['aterramento_material'].lower()} {s['aterramento']} mm² a "
+                              f"Anel de aterramento {termotecnica.nome_do_material(s['aterramento_material']).lower()} {s['aterramento']} mm² a "
                               f"{_br(float(d['profundidade_anel']) / 1000.0)} m; hastes de "
                               f"{_br(float(d['comprimento_haste']) / 1000.0, 1)} m", altura_texto * 1.2, 0.0))
     return {"cobertura": cobertura, "terreno": terreno}
@@ -591,7 +601,7 @@ def _item(item, especificacao, quantidade, unidade="un"):
 def _cabo_em_metros(item, material, secao, metros):
     """Linha do cabo em metros, com as perdas e o código, se a família tem a seção."""
     codigo = termotecnica.codigo_do_cabo(material, secao)
-    return _item(f"{item} ({material.lower()})", f"{_br(float(secao), 0)} mm², " + (
+    return _item(f"{item} ({termotecnica.nome_do_material(material).lower()})", f"{_br(float(secao), 0)} mm², " + (
         f"{termotecnica.tel(codigo)}, " if codigo else "") + f"inclui {PERDA_CABO:.0%} de perdas",
         round(metros * (1 + PERDA_CABO), 1), "m")
 
@@ -656,7 +666,7 @@ def materiais(r):
 
 # --- componentes desenhados à mão: condutores marcados e símbolos da planta ----------------------------
 
-SECAO_EQUIPOTENCIALIZACAO = 16  # cobre, ligação ao BEP (NBR 5419-3, Tabela 8)
+SECAO_EQUIPOTENCIALIZACAO = 16  # cobre, ligação ao BEP (NBR 5419-3)
 # Tipo de linha na planta, como nos eletrodutos: na cobertura cheia, na fachada traço e ponto, enterrado tracejada
 ESTILOS_CONDUTOR = {CAPTACAO: "Solid", DESCIDA: "Dashdot", ANEL: "Dashed", EQUIPOTENCIALIZACAO: "Dotted"}
 PADROES_LEGENDA_CONDUTOR = {CAPTACAO: None, DESCIDA: ((0.16, 0.06), (0.02, 0.06)), ANEL: ((0.1, 0.06),),
@@ -677,7 +687,7 @@ ESPECIFICACAO_DO_SIMBOLO = {
 
 
 def secao_padrao(funcao, material="Cobre"):
-    """Seção mínima [mm²] do condutor pela função e pelo material (``MATERIAIS``, NBR 5419-3 Tabelas 6 e 7)."""
+    """Seção mínima [mm²] do condutor pela função e pelo material (``MATERIAIS``, NBR 5419-3 Tabelas 7 e 8)."""
     if funcao == EQUIPOTENCIALIZACAO:
         return SECAO_EQUIPOTENCIALIZACAO
     return MATERIAIS.get(material, MATERIAIS["Cobre"])[_CHAVE_DA_FUNCAO.get(funcao, "captacao")]
@@ -701,7 +711,7 @@ def descricao_do_condutor(funcao, material, secao):
     """'barra chata de alumínio 7/8" x 1/8" (70 mm²)' ou 'cobre 35 mm²'."""
     if eh_barra(funcao, material):
         return f"barra chata de alumínio {termotecnica.barra(secao)['nome']}"
-    return f"{material_do_condutor(funcao, material).lower()} {_br(float(secao), 0)} mm²"
+    return f"{termotecnica.nome_do_material(material_do_condutor(funcao, material)).lower()} {_br(float(secao), 0)} mm²"
 
 
 def cor_do_condutor(funcao, material, planta=False):
@@ -715,7 +725,7 @@ def avisos_do_condutor(funcao, material, secao):
     """Aviso se a seção está abaixo da mínima da norma para a função e o material."""
     minima = secao_padrao(funcao, material)
     if float(secao) + 1e-9 < minima:
-        return [f"{funcao} em {material.lower()} de {secao} mm²: abaixo dos {minima} mm² mínimos da NBR 5419-3"]
+        return [f"{funcao} em {termotecnica.nome_do_material(material).lower()} de {secao} mm²: abaixo dos {minima} mm² mínimos da NBR 5419-3:2026"]
     if eh_barra(funcao, material) and float(secao) not in [float(b) for b in termotecnica.BARRAS]:
         return [f"Não há barra chata de alumínio de {secao} mm²: use " + " ou ".join(termotecnica.NOMES_DAS_BARRAS)
                 + "; o quantitativo e o 3D usam a que atende"]

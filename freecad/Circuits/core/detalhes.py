@@ -31,21 +31,21 @@ CATALOGO = {
     "bep": ("Barramento de equipotencialização principal", "Ligações ao BEP: aterramento, PE do quadro geral, "
             "tubulações metálicas, SPDA e telecomunicações", 5, "NBR 5410 6.4.2"),
     "spda_captor": ("Captor Franklin", "Captor no mastro sobre a cobertura, com a base e o cabo de captação",
-                    25, "NBR 5419-3"),
+                    25, "NBR 5419-3:2026"),
     "spda_terminal": ("Terminal aéreo", "Terminal aéreo (minicaptor) na platibanda com o cabo de captação", 10,
-                      "NBR 5419-3"),
+                      "NBR 5419-3:2026"),
     "spda_descida": ("Descida do SPDA", "Descida pela fachada com fixadores, conector de medição, proteção "
-                     "mecânica, caixa de inspeção e anel", 50, "NBR 5419-3"),
+                     "mecânica, caixa de inspeção e anel", 50, "NBR 5419-3:2026"),
     "spda_fixacao": ("Fixação do condutor do SPDA", "Corte e planta de um ponto de fixação, com o parafuso, a bucha, "
-                     "a arruela, a vedação ou o isolador", 2, "NBR 5419-3 5.5.2"),
+                     "a arruela, a vedação ou o isolador", 2, "NBR 5419-3:2026"),
     "spda_emenda": ("Emenda da barra chata", "Emenda entre duas barras chatas de alumínio, em planta e corte", 2,
-                    "NBR 5419-3 5.5.3"),
+                    "NBR 5419-3:2026"),
     "spda_conexao": ("Conexões da captação", "Cruzamento e derivação em T dos condutores, com o grampo", 2,
-                     "NBR 5419-3 5.5.3"),
+                     "NBR 5419-3:2026"),
     "spda_curva": ("Curvas da barra chata", "Canto da cobertura e passagem da cobertura para a fachada", 5,
-                   "NBR 5419-3 5.5"),
+                   "NBR 5419-3:2026"),
     "spda_transicao": ("Conector de medição e proteção da descida", "Caixa de inspeção suspensa com o conector de "
-                       "medição e o eletroduto até o solo", 10, "NBR 5419-3 5.3.6"),
+                       "medição e o eletroduto até o solo", 10, "NBR 5419-3:2026"),
 }
 ORDEM = list(CATALOGO)
 # detalhes que outros botões já desenham: marca do grupo -> (título, escala)
@@ -327,7 +327,7 @@ def _condutor(dados):
         codigo = tel.codigo_da_barra(secao, modo)
         return True, material, secao, modo, f"Barra chata de alumínio {tel.barra(secao)['medida']}, {tel.tel(codigo)}"
     codigo = tel.codigo_do_cabo(material, secao)
-    return False, material, secao, modo, f"Condutor de {material.lower()} {secao:.0f} mm²" + (
+    return False, material, secao, modo, f"Condutor de {tel.nome_do_material(material).lower()} {secao:.0f} mm²" + (
         f", {tel.tel(codigo)}" if codigo else "")
 
 

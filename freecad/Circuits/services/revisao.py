@@ -5,6 +5,7 @@ import FreeCAD as App
 from freecad.Circuits.core import revisao as regras
 from freecad.Circuits.core import simbolos
 from freecad.Circuits.core.simbolos import com_secoes
+from freecad.Circuits.core.termotecnica import nome_do_material
 from freecad.Circuits.objects.switch import secoes_do
 from freecad.Circuits.services import identificacao, pavimentos
 from freecad.Circuits.services.planilhas import limpar_planilha
@@ -117,7 +118,7 @@ def componentes(doc):
                                        f"{_mm(obj.Aba):.0f} mm", _mm(obj.AlturaBandeja)))
             elif hasattr(obj, "Points") and hasattr(obj, "FuncaoSPDA"):
                 lista.append(_de_linha(doc, obj, "SPDA", f"Condutor de {str(obj.FuncaoSPDA).lower()} "
-                                       f"{obj.SecaoSPDA} mm² ({str(obj.MaterialSPDA).lower()})"))
+                                       f"{obj.SecaoSPDA} mm² ({nome_do_material(obj.MaterialSPDA).lower()})"))
             elif hasattr(obj, "Points") and hasattr(obj, "SecaoAterramento"):
                 lista.append(_de_linha(doc, obj, "Aterramento", f"Cabo de cobre nu {obj.SecaoAterramento} mm²"))
             elif tipo == "ColunaMedicao":
@@ -131,7 +132,7 @@ def componentes(doc):
                          if tipo == "SubidaVertical" else None)
                 lista.append(c)
             elif tipo == "SPDA":
-                c = _base(doc, obj, "SPDA", f"SPDA classe {obj.Classe} ({str(obj.Metodo).lower()})")
+                c = _base(doc, obj, "SPDA", f"SPDA NP {obj.Classe} ({str(obj.Metodo).lower()})")
                 c.update(descricao=obj.Label)
                 lista.append(c)
             elif hasattr(obj, "componente_biblioteca"):
