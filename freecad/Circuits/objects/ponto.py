@@ -183,17 +183,18 @@ COTA_FUNDO, COTA_TEXTO = 1.0, 2.0  # mm acima do piso: o fundo branco da luz enc
 COR_DO_FUNDO = (1.0, 1.0, 1.0)
 
 
-def _angulo_na_planta(obj):
+def angulo_na_planta(obj):
+    """Rotação do símbolo na planta [graus]."""
     eixo = obj.Placement.Rotation.multVec(App.Vector(1, 0, 0))
     return math.degrees(math.atan2(eixo.y, eixo.x))
 
 
 def forma_da_luz(obj, tamanho):
-    """Luz de teto (``core.simbolos.geometria_luz``) com os dados do ponto dentro do círculo, sobre um
+    """Luminária (``core.simbolos.geometria_luz``) com os dados do ponto dentro do círculo, sobre um
     fundo branco: o eletroduto chega ao centro da caixa e passaria por cima do texto."""
     circulo, *linhas = simbolos.geometria_luz(
-        tamanho * simbolos.ampliacao("luz_teto"), simbolos.texto_da_potencia(obj.Potencia), obj.Circuito,
-        getattr(obj, "Comando", ""), _angulo_na_planta(obj))
+        tamanho * simbolos.ampliacao(obj.Simbolo), simbolos.texto_da_potencia(obj.Potencia), obj.Circuito,
+        getattr(obj, "Comando", ""), angulo_na_planta(obj), obj.Simbolo)
     disco = Part.Face(Part.Wire(_aresta(circulo)))
     disco.translate(App.Vector(0, 0, COTA_FUNDO))
     tracos = [_aresta(linha) for linha in linhas]
@@ -203,9 +204,9 @@ def forma_da_luz(obj, tamanho):
 
 
 def pintar_fundo(obj):
-    """Fundo branco e vértices discretos na luz de teto, para o texto dela ser legível."""
+    """Fundo branco e vértices discretos nas luminárias, para o texto delas ser legível."""
     vista = getattr(obj, "ViewObject", None)
-    if vista is None or str(getattr(obj, "Simbolo", "")) != "luz_teto":
+    if vista is None or str(getattr(obj, "Simbolo", "")) not in simbolos.LUZES:
         return
     if any(abs(a - b) > 0.005 for a, b in zip(vista.ShapeColor, COR_DO_FUNDO)):
         vista.ShapeColor = COR_DO_FUNDO
@@ -328,7 +329,7 @@ class PontoEletrico:
         tamanho = tamanho_do_ponto(obj)
         if tamanho <= 0:
             return
-        if obj.Simbolo == "luz_teto":
+        if obj.Simbolo in simbolos.LUZES:
             obj.Shape = forma_da_luz(obj, tamanho)
         else:
             obj.Shape = forma_do_simbolo(obj.Simbolo, tamanho, com_vertice=True)

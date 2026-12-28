@@ -99,7 +99,7 @@ class IdentificarPontos:
         return recursos(
             "identificar_pontos.svg",
             "Identificar pontos",
-            "Escreve o circuito, o comando e a potência em cada símbolo (na luz de teto, dentro do círculo) e os cabos, "
+            "Escreve o circuito, o comando e a potência em cada símbolo (nas luminárias, dentro do círculo) e os cabos, "
             "com a seção e o circuito, em cada eletroduto. Repetir refaz",
         )
 

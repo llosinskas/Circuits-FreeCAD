@@ -125,7 +125,7 @@ class TestFolhasServico(unittest.TestCase):
         """O SVG segue a ordem dos objetos: o eletroduto não pode passar por cima do texto da luz de teto."""
         def objeto(nome, **props):
             return types.SimpleNamespace(Name=nome, TypeId="Part::FeaturePython", **props)
-        luz, tomada, eletroduto = objeto("L", Simbolo="luz_teto"), objeto("T", Simbolo="tomada_baixa"), objeto("E")
+        luz, tomada, eletroduto = objeto("L", Simbolo="arandela"), objeto("T", Simbolo="tomada_baixa"), objeto("E")
         with mock.patch.object(self.s, "_eh_3d_da_bancada", return_value=False), \
                 mock.patch.object(self.s, "_eh_grupo", return_value=False), \
                 mock.patch.object(self.s, "_visivel", return_value=True):

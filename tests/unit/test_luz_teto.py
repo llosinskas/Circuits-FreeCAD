@@ -65,9 +65,56 @@ class TestGeometriaDaLuz(unittest.TestCase):
     def test_texto_da_potencia(self):
         self.assertEqual([simbolos.texto_da_potencia(v) for v in (100.0, 12.5, 0, 9.999)], ["100", "12,5", "", "10"])
 
-    def test_so_a_luz_de_teto_e_ampliada(self):
-        self.assertEqual(simbolos.ampliacao("luz_teto"), 2.0)
-        self.assertEqual({simbolos.ampliacao(s) for s in simbolos.CATALOGO if s != "luz_teto"}, {1.0})
+    def test_so_as_luminarias_sao_ampliadas(self):
+        luzes = {s for s, dados in simbolos.CATALOGO.items() if dados["categoria"] == simbolos.ILUMINACAO}
+        self.assertEqual(set(simbolos.LUZES), luzes)
+        self.assertEqual({simbolos.ampliacao(s) for s in luzes}, {2.0})
+        self.assertEqual({simbolos.ampliacao(s) for s in simbolos.CATALOGO if s not in luzes}, {1.0})
+
+
+class TestOutrasLuminarias(unittest.TestCase):
+    """O mesmo círculo com os dados, dentro do contorno de cada tipo."""
+
+    def dentro(self, simbolo, *dados, angulo=0.0):
+        """Traços que não são do contorno, a partir do centro do círculo."""
+        com = simbolos.geometria_luz(400.0, *dados, angulo=angulo, simbolo=simbolo)
+        cx, cy = com[0][1:3]
+        fora = len(simbolos.geometria_luz(400.0, angulo=angulo, simbolo=simbolo))
+        return [(t, x1 - cx, y1 - cy, x2 - cx, y2 - cy) for t, x1, y1, x2, y2 in com[fora:]]
+
+    def test_cada_uma_tem_um_contorno_diferente(self):
+        self.assertEqual(len({str(simbolos.geometria_luz(400.0, simbolo=s)) for s in simbolos.LUZES}), 5)
+
+    def test_os_dados_sao_os_mesmos_e_ficam_de_pe(self):
+        referencia = pontos(self.dentro("luz_teto", "100", "12", "a"))
+        self.assertTrue(referencia)
+        for simbolo in simbolos.LUZES:
+            girado = pontos(self.dentro(simbolo, "100", "12", "a", angulo=90))
+            for (x, y), (gx, gy) in zip(referencia, girado):
+                self.assertAlmostEqual(-gy, x)
+                self.assertAlmostEqual(gx, y)
+
+    def test_a_arandela_encosta_na_parede(self):
+        desenho = simbolos.geometria_luz(400.0, simbolo="arandela")
+        xmin, ymin, xmax, ymax = simbolos.limites_de(desenho)
+        self.assertEqual(ymin, 0.0)  # todo do lado do ambiente (+y)
+        self.assertEqual(desenho[0], ("circulo", 0.0, simbolos.centro_da_luz("arandela", 400.0)[1], 200.0))
+        self.assertGreater(simbolos.centro_da_luz("arandela", 400.0)[1], 200.0)
+        self.assertEqual(simbolos.centro_da_luz("embutida", 400.0), (0.0, 0.0))
+
+    def test_o_contorno_nao_entra_no_circulo(self):
+        for simbolo in simbolos.LUZES:
+            circulo, *linhas = simbolos.geometria_luz(400.0, simbolo=simbolo)
+            contorno = [l for l in linhas if l[1:] not in ((-200.0, circulo[2], 200.0, circulo[2]),)]
+            for _, x1, y1, x2, y2 in contorno:
+                for i in range(21):
+                    x, y = x1 + (x2 - x1) * i / 20, y1 + (y2 - y1) * i / 20
+                    self.assertGreaterEqual(math.hypot(x - circulo[1], y - circulo[2]), 200.0 - 1e-6, simbolo)
+
+    def test_borda_direita_para_a_fiacao(self):
+        self.assertEqual(simbolos.borda_da_luz("luz_teto", 400.0), 200.0)
+        self.assertGreater(simbolos.borda_da_luz("fluorescente", 400.0), 300.0)
+        self.assertAlmostEqual(simbolos.borda_da_luz("fluorescente", 400.0, 90.0), 200.0)
 
 
 if __name__ == "__main__":

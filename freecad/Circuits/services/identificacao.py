@@ -260,14 +260,14 @@ def _remover_anotacao(doc):
 
 
 def _identificacao_no_simbolo(obj):
-    """Luz de teto: a potência, o circuito e o comando estão dentro do círculo (``core.simbolos.geometria_luz``)."""
-    return _tipo(obj) == "Ponto" and obj.Simbolo == "luz_teto"
+    """Luminárias: a potência, o circuito e o comando estão dentro do círculo (``core.simbolos.geometria_luz``)."""
+    return _tipo(obj) == "Ponto" and obj.Simbolo in simbolos.LUZES
 
 
 def anotar(doc):
     """Recria os textos de identificação ao lado de cada símbolo da planta: circuito, comando e potência.
 
-    A luz de teto não leva texto: os dados estão dentro do símbolo, que é redesenhado (o de projetos
+    As luminárias não levam texto: os dados estão dentro do símbolo, que é redesenhado (o de projetos
     antigos passa ao desenho novo). Os cabos ficam no eletroduto (``services.roteamento.identificar_fios``).
     Os textos ficam na pasta Circuitos do pavimento do símbolo, marcados pela propriedade
     ``identificacao_de``; os de símbolos fora de um pavimento, no grupo ``Identificacao_pontos``.

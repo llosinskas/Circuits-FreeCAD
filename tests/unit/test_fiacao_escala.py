@@ -46,6 +46,7 @@ class TestServicos(unittest.TestCase):
         for nome in RECARREGAR:
             sys.modules.pop(nome, None)
         self.cabos = importlib.import_module("freecad.Circuits.services.cabos")
+        self.cabos.angulo_na_planta = lambda obj: 0.0
         self.escala = importlib.import_module("freecad.Circuits.services.escala")
 
     def tearDown(self):

@@ -29,6 +29,7 @@ import FreeCAD as App
 import Part
 
 from freecad.Circuits.core import detalhe_quadro
+from freecad.Circuits.core.simbolos import LUZES
 from freecad.Circuits.core import folhas as regras
 from freecad.Circuits.services import parametros as servico_parametros
 from freecad.Circuits.services import pavimentos
@@ -456,8 +457,8 @@ def _eh_3d_da_bancada(obj):
 
 def objetos_2d(fontes):
     """Objetos desenháveis dentro das fontes (grupos abertos recursivamente), sem as subpastas 3D,
-    os objetos 3D da bancada, as folhas e os escondidos. A luz de teto fica por último: o SVG segue a ordem, e o
-    fundo branco dela encobre o eletroduto que chega ao centro."""
+    os objetos 3D da bancada, as folhas e os escondidos. As luminárias ficam por último: o SVG segue a ordem, e o
+    fundo branco delas encobre o eletroduto que chega ao centro."""
     vistos, resultado = set(), []
 
     def visitar(obj):
@@ -475,7 +476,7 @@ def objetos_2d(fontes):
 
     for fonte in fontes:
         visitar(fonte)
-    return sorted(resultado, key=lambda obj: getattr(obj, "Simbolo", "") == "luz_teto")
+    return sorted(resultado, key=lambda obj: getattr(obj, "Simbolo", "") in LUZES)
 
 
 def _get_svg():

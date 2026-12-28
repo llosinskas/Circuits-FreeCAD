@@ -129,6 +129,8 @@ def _ponto(legenda, dica, categoria, tipo, potencia, fp, tensao, ligacao, altura
     }
 
 
+_DADOS_NA_LUZ = ": potência (VA) em cima, circuito e comando embaixo"
+
 # A ordem deste dicionário é a ordem dos botões nas barras.
 CATALOGO = {
     "tomada_baixa": _ponto("Tomada baixa", "Tomada a 0,30 m do piso", TOMADA, TUG, 100, 0.8, 127, "F+N", 300),
@@ -139,11 +141,11 @@ CATALOGO = {
     "ar_condicionado": _ponto("Ar-condicionado", "Ponto para ar-condicionado, em circuito exclusivo", ENERGIA, TUE, 1500, 0.9, 220, "F+F", 2200),
     "ventilador": _ponto("Ventilador", "Ponto para ventilador de teto", ENERGIA, ILUM, 100, 0.8, 127, "F+N", 2800, (100.0, 100.0, 50.0)),
     "ponto_forca": _ponto("Ponto de força", "Ponto de força para equipamento de uso específico", ENERGIA, TUE, 1000, 0.9, 220, "F+F", 300),
-    "luz_teto": _ponto("Luz de teto", "Ponto de luz no teto: potência (VA) em cima, circuito e comando embaixo", ILUMINACAO, ILUM, 100, 1.0, 127, "F+N", 2800, (100.0, 100.0, 50.0)),
-    "arandela": _ponto("Arandela", "Ponto de luz na parede", ILUMINACAO, ILUM, 100, 1.0, 127, "F+N", 2100),
-    "fluorescente": _ponto("Luminária tubular", "Luminária tubular (fluorescente ou LED) no teto", ILUMINACAO, ILUM, 40, 0.9, 127, "F+N", 2800, (1200.0, 100.0, 50.0)),
-    "embutida": _ponto("Luz embutida", "Luminária embutida ou spot no forro", ILUMINACAO, ILUM, 20, 1.0, 127, "F+N", 2800, (100.0, 100.0, 50.0)),
-    "emergencia": _ponto("Luz de emergência", "Luminária de emergência autônoma", ILUMINACAO, ILUM, 30, 0.9, 127, "F+N", 2300),
+    "luz_teto": _ponto("Luz de teto", "Ponto de luz no teto" + _DADOS_NA_LUZ, ILUMINACAO, ILUM, 100, 1.0, 127, "F+N", 2800, (100.0, 100.0, 50.0)),
+    "arandela": _ponto("Arandela", "Ponto de luz na parede" + _DADOS_NA_LUZ, ILUMINACAO, ILUM, 100, 1.0, 127, "F+N", 2100),
+    "fluorescente": _ponto("Luminária tubular", "Luminária tubular (fluorescente ou LED) no teto" + _DADOS_NA_LUZ, ILUMINACAO, ILUM, 40, 0.9, 127, "F+N", 2800, (1200.0, 100.0, 50.0)),
+    "embutida": _ponto("Luz embutida", "Luminária embutida ou spot no forro" + _DADOS_NA_LUZ, ILUMINACAO, ILUM, 20, 1.0, 127, "F+N", 2800, (100.0, 100.0, 50.0)),
+    "emergencia": _ponto("Luz de emergência", "Luminária de emergência autônoma" + _DADOS_NA_LUZ, ILUMINACAO, ILUM, 30, 0.9, 127, "F+N", 2300),
 }
 
 
@@ -310,19 +312,10 @@ def _unitario(simbolo):
             ("linha", -0.4, -0.4, 0.4, 0.4),
             ("linha", -0.4, 0.4, 0.4, -0.4),
         ]
-    if simbolo == "luz_teto":
-        return [("circulo", 0, 0, 0.5), ("linha", -0.5, 0, 0.5, 0), ("linha", 0, 0, 0, -0.5)]  # na planta, geometria_luz
-    if simbolo == "arandela":
-        return [("arco", 0, 0, 0.5, 0, 180), ("linha", -0.5, 0, 0.5, 0), ("linha", 0, 0, 0, 0.5)]
-    if simbolo == "fluorescente":
-        return _retangulo(-0.6, -0.15, 0.6, 0.15) + [("linha", -0.6, 0, 0.6, 0)]
-    if simbolo == "embutida":
-        return _retangulo(-0.4, -0.4, 0.4, 0.4) + [("circulo", 0, 0, 0.28)]
-    if simbolo == "emergencia":
-        return _retangulo(-0.5, -0.28, 0.5, 0.28) + [
-            ("linha", -0.5, -0.28, 0.5, 0.28),
-            ("linha", -0.5, 0.28, 0.5, -0.28),
-        ]
+    if simbolo in LUZES:  # sem os dados do ponto: na planta, geometria_luz com eles
+        circulo, *linhas = geometria_luz(1.0, simbolo=simbolo)
+        cx, cy, raio = circulo[1:]
+        return [circulo] + linhas + [("linha", cx, cy, cx, cy - raio)]
     if simbolo == "quadro_distribuicao":
         # Retângulo com a diagonal e a metade de baixo hachurada.
         hachura = [("linha", x, -0.25, x, -0.25 + (0.6 - x) * 0.5 / 1.2) for x in (-0.4, -0.2, 0.0, 0.2, 0.4)]
@@ -587,8 +580,9 @@ def texto_em_tracos(texto, altura):
     return (max(0.0, x - _ESPACO_LETRAS) * altura if letras else 0.0), linhas
 
 
-# --- luz de teto: círculo com a potência, o circuito e o comando dentro -----------------------------
+# --- luminárias: círculo com a potência, o circuito e o comando dentro ------------------------------
 
+LUZES = ("luz_teto", "arandela", "fluorescente", "embutida", "emergencia")
 AMPLIACAO_LUZ = 2.0  # diâmetro do círculo / Tamanho: 8 mm em 1:50, para o texto de dentro ser legível
 # Campos do texto em raios: (x do meio, y da base, altura, meia largura disponível)
 _CAMPO_POTENCIA = (0.0, 0.17, 0.5, 0.62)
@@ -597,9 +591,47 @@ _CAMPO_COMANDO = (0.36, -0.6, 0.5, 0.26)
 _CAMPO_CIRCUITO_SOZINHO = (0.0, -0.67, 0.5, 0.62)
 
 
+_HASTE_DA_ARANDELA = 0.25  # raios, da parede ao círculo
+
+
+def _contorno_da_luz(simbolo):
+    """Linhas de cada tipo em volta do círculo, em raios, a partir do ponto de inserção."""
+    def simetricas(*linhas):
+        """Cada linha e a espelhada nos dois eixos, sem repetir."""
+        todas = [("linha", sx * x1, sy * y1, sx * x2, sy * y2) for x1, y1, x2, y2 in linhas for sx in (1, -1) for sy in (1, -1)]
+        return list(dict.fromkeys(todas))
+    if simbolo == "arandela":  # presa à parede por uma haste
+        return [("linha", -0.6, 0.0, 0.6, 0.0), ("linha", 0.0, 0.0, 0.0, _HASTE_DA_ARANDELA)]
+    if simbolo == "embutida":  # dentro do quadrado do forro
+        return _retangulo(-1.0, -1.0, 1.0, 1.0)
+    if simbolo == "fluorescente":  # no meio da barra da luminária
+        meia, ponta = 0.35, 1.7
+        return simetricas((math.sqrt(1 - meia ** 2), meia, ponta, meia)) + [
+            ("linha", ponta, -meia, ponta, meia), ("linha", -ponta, -meia, -ponta, meia)]
+    if simbolo == "emergencia":  # no retângulo com as diagonais
+        lado = 1.35
+        diagonal = math.hypot(lado, 1.0)
+        return _retangulo(-lado, -1.0, lado, 1.0) + simetricas((lado / diagonal, 1.0 / diagonal, lado, 1.0))
+    return []
+
+
+def centro_da_luz(simbolo, diametro):
+    """(x, y) do centro do círculo no sistema do símbolo: o ponto de inserção ou, na arandela, afastado da parede."""
+    return (0.0, (1.0 + _HASTE_DA_ARANDELA) * diametro / 2.0) if simbolo == "arandela" else (0.0, 0.0)
+
+
+def borda_da_luz(simbolo, diametro, angulo=0.0):
+    """Distância do centro do círculo à borda direita do desenho na planta, com o símbolo girado ``angulo`` graus."""
+    raio, (cx, cy) = diametro / 2.0, centro_da_luz(simbolo, diametro)
+    cosseno, seno = math.cos(math.radians(angulo)), math.sin(math.radians(angulo))
+    pontos = [(x * raio - cx, y * raio - cy) for _, x1, y1, x2, y2 in _contorno_da_luz(simbolo) for x, y in ((x1, y1), (x2, y2))]
+    na_altura = [x * cosseno - y * seno for x, y in pontos]
+    return max([raio] + na_altura)
+
+
 def ampliacao(simbolo):
-    """Quantas vezes o desenho na planta é maior que o ``Tamanho`` do ponto (a luz de teto leva texto dentro)."""
-    return AMPLIACAO_LUZ if simbolo == "luz_teto" else 1.0
+    """Quantas vezes o desenho na planta é maior que o ``Tamanho`` do ponto (as luminárias levam texto dentro)."""
+    return AMPLIACAO_LUZ if simbolo in LUZES else 1.0
 
 
 def texto_da_potencia(potencia_va):
@@ -607,14 +639,16 @@ def texto_da_potencia(potencia_va):
     return f"{round(float(potencia_va or 0), 1):g}".replace(".", ",") if potencia_va else ""
 
 
-def geometria_luz(diametro, potencia="", circuito="", comando="", angulo=0.0):
-    """Luz de teto: círculo dividido, com a potência em cima e, embaixo, o circuito e a letra do comando.
+def geometria_luz(diametro, potencia="", circuito="", comando="", angulo=0.0, simbolo="luz_teto"):
+    """Luminária: círculo dividido, com a potência em cima e, embaixo, o circuito e a letra do comando.
 
     Args:
         potencia, circuito, comando: textos; sem comando, o circuito fica no meio.
-        angulo: rotação do símbolo na planta [graus]: o desenho gira ao contrário e fica de pé.
+        angulo: rotação do símbolo na planta [graus]: o círculo dividido e os textos giram ao contrário e
+            ficam de pé; o contorno do tipo acompanha o símbolo.
+        simbolo: um de ``LUZES``.
     Returns:
-        Primitivas; a primeira é o círculo.
+        Primitivas: o círculo, a linha do meio, o contorno do tipo e os dados.
     """
     raio = diametro / 2.0
     potencia, circuito, comando = (str(t or "").strip() for t in (potencia, circuito, comando))
@@ -635,7 +669,10 @@ def geometria_luz(diametro, potencia="", circuito="", comando="", angulo=0.0):
     if angulo:
         linhas = [("linha", x1 * cosseno + y1 * seno, y1 * cosseno - x1 * seno, x2 * cosseno + y2 * seno,
                    y2 * cosseno - x2 * seno) for _, x1, y1, x2, y2 in linhas]
-    return [("circulo", 0, 0, raio)] + linhas
+    cx, cy = centro_da_luz(simbolo, diametro)
+    linhas = [("linha", x1 + cx, y1 + cy, x2 + cx, y2 + cy) for _, x1, y1, x2, y2 in linhas]
+    contorno = [("linha", *(v * raio for v in linha[1:])) for linha in _contorno_da_luz(simbolo)]
+    return [("circulo", cx, cy, raio), linhas[0]] + contorno + linhas[1:]
 
 
 def limites_de(primitivas):

@@ -10,8 +10,9 @@ import math
 import FreeCAD as App
 import Part
 
-from freecad.Circuits.core.simbolos import COR_INTERRUPTOR, FIXACOES, MAXIMO_SECOES, geometria_interruptor, sigla_interruptor
-from freecad.Circuits.objects.ponto import acompanhar_cota, cor_e_a_padrao, pintar
+from freecad.Circuits.core.simbolos import (COR_INTERRUPTOR, FIXACOES, LUZES, MAXIMO_SECOES, ampliacao, centro_da_luz,
+                                             geometria_interruptor, sigla_interruptor)
+from freecad.Circuits.objects.ponto import acompanhar_cota, cor_e_a_padrao, pintar, tamanho_do_ponto
 
 try:
     import FreeCADGui as Gui
@@ -44,7 +45,12 @@ def _angulo(obj):
 
 
 def centro_do_simbolo(obj):
-    """Centro do desenho, na planta: o do círculo no interruptor fixado pela linha; senão, o ponto de inserção."""
+    """Centro do desenho, na planta: o do círculo no interruptor fixado pela linha e na arandela;
+    senão, o ponto de inserção."""
+    simbolo = str(getattr(obj, "Simbolo", ""))
+    if simbolo in LUZES:
+        x, y = centro_da_luz(simbolo, tamanho_do_ponto(obj) * ampliacao(simbolo))
+        return obj.Placement.multVec(App.Vector(x, y, 0)) if x or y else obj.Placement.Base
     if not fixado_pela_linha(obj):
         return obj.Placement.Base
     escala = float(getattr(obj, "Escala", 1.0) or 1.0)

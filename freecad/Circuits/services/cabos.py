@@ -3,9 +3,9 @@ import FreeCAD as App
 import Part
 
 from freecad.Circuits.core import identificacao
-from freecad.Circuits.core.simbolos import CATALOGO, COMANDO, SEM_CARGA, ampliacao
+from freecad.Circuits.core.simbolos import CATALOGO, COMANDO, LUZES, SEM_CARGA, ampliacao, borda_da_luz
 from freecad.Circuits.core.simbologia import fiacao, lista_de_condutores
-from freecad.Circuits.objects.ponto import tamanho_do_ponto
+from freecad.Circuits.objects.ponto import angulo_na_planta, tamanho_do_ponto
 from freecad.Circuits.objects.switch import centro_do_simbolo, lado_do_ambiente, secoes_do
 from freecad.Circuits.services import pavimentos
 from freecad.Circuits.services.documento import create_group
@@ -93,9 +93,11 @@ def condutores_do_ponto(obj):
 
 
 def recuo_do_simbolo(obj):
-    """Distância do centro à borda da luz de teto, onde a fiação dela começa: o texto fica dentro do círculo."""
+    """Distância do centro do círculo à borda da luminária, onde a fiação dela começa: os dados ficam dentro."""
     simbolo = getattr(obj, "Simbolo", "")
-    return tamanho_do_ponto(obj) * ampliacao(simbolo) / 2 if ampliacao(simbolo) > 1 else 0.0
+    if simbolo not in LUZES:
+        return 0.0
+    return borda_da_luz(simbolo, tamanho_do_ponto(obj) * ampliacao(simbolo), angulo_na_planta(obj))
 
 
 def listar_pontos_com_fiacao(doc):

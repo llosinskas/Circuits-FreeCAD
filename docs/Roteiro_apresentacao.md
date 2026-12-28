@@ -171,7 +171,7 @@ Em cada parte: **objetivo**, **prepare antes**, **roteiro** (o que clicar e o qu
 1. Selecione as luzes da casa: **Circuitos ▾ > Definir circuito** → circuito 1.
 2. Tomadas da sala e dos quartos: circuito 2; cozinha e área de serviço: circuito 3; chuveiro: circuito 4.
 3. **Ligar interruptor**: selecione um interruptor e as luzes dele, e mostre a letra de comando gravada nos dois.
-4. **Identificar pontos**: o circuito, o comando e a potência aparecem em cada símbolo (na luz de teto, dentro do círculo); os cabos e a bitola, nos eletrodutos, depois da fiação automática.
+4. **Identificar pontos**: o circuito, o comando e a potência aparecem em cada símbolo (nas luminárias, dentro do círculo); os cabos e a bitola, nos eletrodutos, depois da fiação automática.
 5. Mude o circuito de um ponto com **Definir circuito**: a identificação se atualiza sozinha.
 6. **Fios e rotas ▾ > Fiação**: as marcas da NBR 5444 em cada ponto (fase, neutro com bolinha, retorno com bandeirinha, terra com barra em T). Mostre a legenda com as marcas usadas.
 
