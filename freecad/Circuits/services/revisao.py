@@ -4,6 +4,7 @@ import FreeCAD as App
 
 from freecad.Circuits.core import revisao as regras
 from freecad.Circuits.core import simbolos
+from freecad.Circuits.core.caixa_combinada import caixa_de
 from freecad.Circuits.core.simbolos import com_secoes
 from freecad.Circuits.core.termotecnica import nome_do_material
 from freecad.Circuits.objects.switch import secoes_do
@@ -73,6 +74,8 @@ def _do_ponto(doc, obj):
             c["quadro_sem_planilha"] = not str(getattr(obj, "Planilha", "") or "").strip()
     else:
         c.update(potencia=float(obj.Potencia), carga=True, editaveis=tuple(regras.EDITAVEIS))
+        if caixa_de(obj) is not None:  # na caixa do interruptor: a posição e a altura são as dele
+            c.update(ponto=None, editaveis=tuple(e for e in regras.EDITAVEIS if e != "altura"))
     c["opcoes"] = {"tensao": list(obj.getEnumerationsOfProperty("Tensao")),
                    "ligacao": list(obj.getEnumerationsOfProperty("Ligacao"))}
     return c

@@ -228,6 +228,8 @@ def analisar(doc):
     """{nome do pavimento: resultado de ``core.pecas_eletroduto.analisar``}, com as saídas das eletrocalhas."""
     caixas = {}
     for caixa in rede.listar_caixas(doc):
+        if caixa.get("na_caixa"):
+            continue  # tomada na caixa do interruptor: uma caixa só
         caixas.setdefault(caixa["pavimento"], []).append(
             {chave: caixa.get(chave) for chave in ("x", "y", "altura", "altura_caixa", "posicao", "nome")})
     caminhos_ = {}

@@ -48,6 +48,7 @@ CLASSE_DO_SIMBOLO = {
     "gerador": ("Electric Generator", "ENGINEGENERATOR"),
     "qta": ("Electric Distribution Board", "SWITCHBOARD"),
     "campainha": ("Alarm", "BELL"),
+    "cigarra": ("Alarm", "USERDEFINED"),
     "botao_campainha": ("Switching Device", "MOMENTARYSWITCH"),
     "fotocelula": ("Sensor", "LIGHTSENSOR"),
     "caixa_passagem": ("Junction Box", "POWER"),

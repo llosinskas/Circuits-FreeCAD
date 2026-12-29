@@ -4,6 +4,7 @@ import math
 import FreeCAD as App
 import Part
 
+from freecad.Circuits.core.caixa_combinada import caixa_de
 from freecad.Circuits.core.simbolos import (ATERRAMENTO, CATALOGO, ENERGIA, PASSAGEM, QUADRO, SPDA, TOMADA,
                                             caixa_local, posicao_da_caixa)
 from freecad.Circuits.objects.switch import fixado_pela_linha
@@ -31,6 +32,7 @@ def listar_alvos(doc):
     objetos = [
         obj for obj in doc.Objects
         if hasattr(obj, "Proxy") and hasattr(obj.Proxy, "Type") and obj.Proxy.Type in TIPOS_COM_CAIXA
+        and caixa_de(obj) is None  # a tomada na caixa do interruptor não tem caixa própria
     ]
     tomadas = [obj for obj in listar_tomadas(doc) if obj not in objetos]
     return objetos, tomadas

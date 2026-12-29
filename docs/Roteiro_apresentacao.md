@@ -113,7 +113,7 @@ Em cada parte: **objetivo**, **prepare antes**, **roteiro** (o que clicar e o qu
    - **ESC** encerra.
 2. Coloque tomadas na sala, uma tomada média na cozinha e uma de piso.
 3. **Energia ▾ > Chuveiro** no banheiro; **Iluminação ▾ > Luz de teto** nos ambientes.
-4. **Comandos ▾ > Interruptor simples**, **paralelo** e **intermed.**; mencione botão de campainha e fotocélula.
+4. **Comandos ▾ > Interruptor simples**, **paralelo** e **intermed.**, e **Interruptor + tomada** (as duas peças na mesma caixa, em circuitos diferentes); mencione botão de campainha, cigarra e fotocélula.
 5. Selecione um ponto e mostre o painel de propriedades: potência, tensão, ligação, circuito, comando, altura 3D.
 6. Selecione três tomadas desalinhadas: **Alinhar** (atalho A, L; o primeiro selecionado é a referência) e **Distribuir** (A, D).
 7. **Escala dos símbolos**: mostre que ajusta o tamanho de todos de uma vez.

@@ -13,7 +13,8 @@ import os
 import FreeCAD as App
 import Part
 
-from freecad.Circuits.core import simbolos
+from freecad.Circuits.core import caixa_combinada, simbolos
+from freecad.Circuits.core.caixa_combinada import caixa_de, tomadas_do_ponto
 from freecad.Circuits.core.circuitos import OPCOES_DR
 from freecad.Circuits.core.pavimentos import cota_de_desenho
 from freecad.Circuits.core.simbologia import tamanho_efetivo
@@ -148,6 +149,50 @@ def acompanhar_altura(obj, prop, anterior=None):
             if fora or "tomada_piso" in (anterior, obj.Simbolo):
                 obj.Altura3D = float(simbolos.CATALOGO[obj.Simbolo]["altura_mm"])
         _trocar_nomes(obj, anterior)
+
+
+# --- tomada na mesma caixa de um interruptor ---------------------------------------------------------
+
+def por_na_caixa(obj, interruptor, quantidade=1):
+    """Liga a tomada à caixa do interruptor: ela passa a seguir a posição e a altura dele."""
+    if not hasattr(obj, "NaCaixaDe"):
+        obj.addProperty("App::PropertyLink", "NaCaixaDe", "Caixa combinada", "Interruptor que divide a caixa com a tomada")
+        obj.addProperty("App::PropertyIntegerConstraint", "QtdTomadas", "Caixa combinada", "Quantidade de tomadas na caixa")
+        obj.QtdTomadas = (1, 1, caixa_combinada.MAXIMO_TOMADAS, 1)
+        obj.addProperty("App::PropertyPlacement", "PosicaoCaixa", "Caixa combinada", "Última posição da caixa")
+        obj.setEditorMode("PosicaoCaixa", 2)
+    obj.QtdTomadas = int(quantidade)
+    obj.Placement = interruptor.Placement
+    obj.PosicaoCaixa = interruptor.Placement
+    obj.NaCaixaDe = interruptor
+
+
+def _mesmo_lugar(a, b):
+    return (max(abs(a.Base.x - b.Base.x), abs(a.Base.y - b.Base.y), abs(a.Base.z - b.Base.z)) < 1e-6
+            and max(abs(p - q) for p, q in zip(a.Rotation.Q, b.Rotation.Q)) < 1e-9)
+
+
+def acompanhar_caixa(obj):
+    """Mantém a tomada na posição, na altura e no pavimento do interruptor da mesma caixa.
+
+    Se só a tomada foi movida (Mover do Draft, Alinhar), a caixa inteira vai com ela.
+    """
+    caixa = caixa_de(obj)
+    if caixa is None:
+        return
+    if not _mesmo_lugar(obj.Placement, obj.PosicaoCaixa) and _mesmo_lugar(caixa.Placement, obj.PosicaoCaixa):
+        caixa.Placement = obj.Placement
+        caixa.Proxy.execute(caixa)  # a sigla fica de pé se a caixa girou
+        caixa.Placement = obj.Placement  # gravar a forma fora do recálculo leva o objeto para a origem
+        caixa.purgeTouched()
+    if _mm(obj.CotaPiso) != _mm(caixa.CotaPiso):
+        obj.CotaPiso = _mm(caixa.CotaPiso)
+    if not _mesmo_lugar(obj.Placement, caixa.Placement):
+        obj.Placement = caixa.Placement
+    if not _mesmo_lugar(obj.PosicaoCaixa, caixa.Placement):
+        obj.PosicaoCaixa = caixa.Placement
+    if _mm(obj.Altura3D) != _mm(caixa.Altura3D):
+        obj.Altura3D = _mm(caixa.Altura3D)
 
 
 def icone_do_simbolo(simbolo):
@@ -321,16 +366,27 @@ class PontoEletrico:
         if not getattr(self, "_criando", False):
             acompanhar_tensao(obj, prop)
             acompanhar_altura(obj, prop, getattr(self, "_simbolo_anterior", None))
+            if prop == "NaCaixaDe":  # na caixa combinada, a altura é a do interruptor
+                obj.setEditorMode("Altura3D", 1 if caixa_de(obj) is not None else 0)
+            if prop in ("QtdTomadas", "Tamanho", "Escala") and caixa_de(obj) is not None \
+                    and "Restore" not in getattr(obj, "State", ()):
+                obj.NaCaixaDe.touch()  # o interruptor é desenhado na frente das tomadas
+                from freecad.Circuits.objects.switch import ajustar_largura  # aqui, porque ele usa este módulo
+                ajustar_largura(obj.NaCaixaDe)
             if prop == "Simbolo" and "Restore" not in getattr(obj, "State", ()):
                 pintar_fundo(obj)
 
     def execute(self, obj):
         """Gera o símbolo 2D, no plano do próprio objeto."""
+        acompanhar_caixa(obj)
         tamanho = tamanho_do_ponto(obj)
         if tamanho <= 0:
             return
         if obj.Simbolo in simbolos.LUZES:
             obj.Shape = forma_da_luz(obj, tamanho)
+        elif tomadas_do_ponto(obj) > 1:
+            obj.Shape = forma_das_primitivas(
+                caixa_combinada.geometria_tomadas(obj.Simbolo, tamanho, tomadas_do_ponto(obj)), com_vertice=True)
         else:
             obj.Shape = forma_do_simbolo(obj.Simbolo, tamanho, com_vertice=True)
 
@@ -364,6 +420,13 @@ class ViewProviderPontoEletrico:
     def updateData(self, fp, prop):
         if prop == "Simbolo" and hasattr(fp.ViewObject, "signalChangeIcon"):
             fp.ViewObject.signalChangeIcon()  # a tomada muda de baixa para alta: o ícone da árvore acompanha
+
+    def onDelete(self, vobj, subelementos):
+        """Apagada a tomada, o interruptor da mesma caixa volta ao desenho sozinho."""
+        caixa = caixa_de(vobj.Object)
+        if caixa is not None:
+            caixa.touch()
+        return True
 
     def onChanged(self, vp, prop):
         pass

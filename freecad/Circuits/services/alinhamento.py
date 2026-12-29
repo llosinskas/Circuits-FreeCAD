@@ -3,6 +3,7 @@ import FreeCAD as App
 import numpy as np
 
 from freecad.Circuits.core import alinhamento
+from freecad.Circuits.core.caixa_combinada import principais
 from freecad.Circuits.services.tomadas import listar_tomadas
 from freecad.Circuits.services.transacao import transacao
 
@@ -37,7 +38,7 @@ def posicoes_dos_simbolos(doc, exceto=None):
 
 def _mover(doc, objetos, calcular, nome):
     """Aplica ``calcular`` às posições dos objetos, em uma única operação de desfazer."""
-    objetos = [obj for obj in objetos if hasattr(obj, "Placement")]
+    objetos = principais(obj for obj in objetos if hasattr(obj, "Placement"))
     posicoes = [(obj.Placement.Base.x, obj.Placement.Base.y) for obj in objetos]
     novas = calcular(posicoes)
     movidos = 0

@@ -162,6 +162,8 @@ def _gerar_de_caixa_a_caixa(doc, desenhar, cortes):
 
     caixas, caminhos, objetos = {}, {}, {}
     for caixa in rede.listar_caixas(doc):
+        if caixa.get("na_caixa"):
+            continue  # tomada na caixa do interruptor: uma caixa só
         try:
             volume = caixas_3d.volume(doc, doc.getObject(caixa["id"]))
         except Exception as e:

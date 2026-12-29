@@ -4,6 +4,7 @@ import FreeCAD as App
 
 from freecad.Circuits.core import circuitos as calculo
 from freecad.Circuits.core import identificacao, simbolos
+from freecad.Circuits.core.caixa_combinada import caixa_de, tomadas_da_caixa
 from freecad.Circuits.core.simbologia import tamanho_efetivo
 from freecad.Circuits.objects.ponto import DICA_DR
 from freecad.Circuits.objects.switch import centro_do_simbolo, lado_do_ambiente, secoes_do
@@ -264,6 +265,40 @@ def _identificacao_no_simbolo(obj):
     return _tipo(obj) == "Ponto" and obj.Simbolo in simbolos.LUZES
 
 
+def _parede_a_direita(obj):
+    return obj.Placement.Rotation.multVec(App.Vector(1, 0, 0)).x < -0.5
+
+
+def ao_lado_da_caixa(obj, tamanho):
+    """(lugar, alinhamento) do texto da caixa combinada: fora do desenho das peças e da parede."""
+    caixas = [o.Shape.BoundBox for o in [obj] + tomadas_da_caixa(obj)]
+    if lado_do_ambiente(obj) > 0:  # parede embaixo: à direita das peças
+        return App.Vector(max(c.XMax for c in caixas) + tamanho * 0.2, max(c.YMax for c in caixas) - tamanho * 0.45,
+                          obj.Placement.Base.z), "Left"
+    y = min(c.YMin for c in caixas) - tamanho * 0.6
+    if _parede_a_direita(obj):
+        return App.Vector(max(c.XMax for c in caixas) - tamanho * 0.2, y, obj.Placement.Base.z), "Right"
+    return App.Vector(min(c.XMin for c in caixas) + tamanho * 0.2, y, obj.Placement.Base.z), "Left"
+
+
+def lugar_da_fiacao(obj, altura):
+    """Início da fiação desenhada de uma peça da caixa combinada, livre das peças e do texto; None fora dela.
+
+    A do interruptor fica mais perto; a das tomadas, depois dela.
+    """
+    dono = caixa_de(obj) or obj
+    if not tomadas_da_caixa(dono):
+        return None
+    ordem, tamanho = 0 if obj.Name == dono.Name else 1, _tamanho(dono)
+    caixas = [o.Shape.BoundBox for o in [dono] + tomadas_da_caixa(dono)]
+    x = min(c.XMin for c in caixas) - (altura if _parede_a_direita(dono) else 0)
+    if lado_do_ambiente(dono) > 0:  # parede embaixo: em cima das peças
+        y = max(c.YMax for c in caixas) + (0.7 + ordem) * tamanho
+    else:  # embaixo das duas linhas do texto
+        y = min(c.YMin for c in caixas) - (1.8 + ordem) * tamanho
+    return App.Vector(x, y - 0.95 * altura, dono.Placement.Base.z)  # as marcas são desenhadas acima do início
+
+
 def anotar(doc):
     """Recria os textos de identificação ao lado de cada símbolo da planta: circuito, comando e potência.
 
@@ -281,8 +316,10 @@ def anotar(doc):
         if _identificacao_no_simbolo(obj):
             obj.touch()
             no_simbolo += 1
+        elif caixa_de(obj) is not None:  # no texto do interruptor da mesma caixa
+            continue
         elif texto_do_objeto(obj):
-            alvos.append((obj, [texto_do_objeto(obj)]))
+            alvos.append((obj, [t for t in map(texto_do_objeto, [obj] + tomadas_da_caixa(obj)) if t]))
     if not alvos:
         doc.recompute()
         return no_simbolo
@@ -297,7 +334,11 @@ def anotar(doc):
             posicao = App.Vector(base.x + tamanho * 0.7, base.y - tamanho * 0.05, base.z)
         elif lado_do_ambiente(obj) < 0:  # a sigla do tipo fica logo embaixo do círculo
             posicao = App.Vector(base.x + tamanho * 0.45, base.y - tamanho * 1.1, base.z)
+        if tomadas_da_caixa(obj):
+            posicao, alinhamento = ao_lado_da_caixa(obj, tamanho)
         anotacao = Draft.make_text(linhas, placement=App.Placement(posicao, App.Rotation()), height=tamanho * 0.45)
+        if tomadas_da_caixa(obj) and anotacao.ViewObject is not None:
+            anotacao.ViewObject.Justification = alinhamento
         anotacao.addProperty("App::PropertyString", "identificacao_de", "Identificação", "Símbolo identificado por este texto")
         anotacao.identificacao_de = obj.Name
         grupo = pavimentos.pasta_do_pavimento(doc, obj, "circuitos")

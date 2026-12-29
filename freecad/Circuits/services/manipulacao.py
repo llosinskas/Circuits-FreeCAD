@@ -1,11 +1,13 @@
 """Mover e girar os objetos selecionados pela Vista GPU, num passo do Desfazer."""
 import FreeCAD as App
 
+from freecad.Circuits.core.caixa_combinada import principais
 from freecad.Circuits.services.transacao import transacao
 
 
 def moveis(objetos):
     """Os que têm posição própria: sem os presos a uma face e sem quem já vai junto com a peça que o contém."""
+    objetos = principais(objetos)  # a tomada da caixa combinada vai com o interruptor
     nomes = {obj.Name for obj in objetos}
     saida = []
     for obj in objetos:

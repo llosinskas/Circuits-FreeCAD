@@ -18,7 +18,7 @@ exportador leva como sólido; o símbolo 2D vira anotação. ``atualizar_documen
 import FreeCAD as App
 
 from freecad.Circuits.core import bim as regras
-from freecad.Circuits.core import simbolos
+from freecad.Circuits.core import caixa_combinada, simbolos
 from freecad.Circuits.core.tables.eletrodutos import DIAMETROS_EXTERNOS
 from freecad.Circuits.objects.switch import secoes_do
 from freecad.Circuits.services import pavimentos
@@ -90,7 +90,9 @@ def _dados_do_ponto(doc, obj):
 
 
 def _dados_do_interruptor(doc, obj):
-    return {"tipo": _texto(getattr(obj, "Tipo", "Simples")), "secoes": secoes_do(obj), "circuito": _texto(getattr(obj, "Circuito", "")),
+    tipo, tomadas = _texto(getattr(obj, "Tipo", "Simples")), caixa_combinada.quantas_tomadas(obj)
+    return {"descricao": caixa_combinada.descricao(tipo, secoes_do(obj), tomadas) if tomadas else "",
+            "tipo": _texto(getattr(obj, "Tipo", "Simples")), "secoes": secoes_do(obj), "circuito": _texto(getattr(obj, "Circuito", "")),
             "comando": _texto(getattr(obj, "Comando", "")), "pavimento": _pavimento(doc, obj),
             "altura_mm": _mm(getattr(obj, "Altura3D", None)), "quadro": _texto(getattr(obj, "Quadro", ""))}
 

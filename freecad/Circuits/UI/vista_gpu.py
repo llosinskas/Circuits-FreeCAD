@@ -493,7 +493,7 @@ class Janela(QtWidgets.QWidget):
         self._havia_ferramenta = ferramenta
         modo = ComponentInsertionMode._active_instance
         obj = modo.obj if ferramenta and modo is not None and modo.is_active else None
-        partes = _com_o_que_tem_dentro(obj) if obj is not None else []
+        partes = _com_o_que_tem_dentro(obj) + modo.acompanhantes if obj is not None else []
         nomes = tuple(o.Name for o in partes)
         if nomes != self._na_mao:
             self._sujos |= set(self._na_mao) | set(nomes)

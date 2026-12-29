@@ -93,7 +93,8 @@ PROJECT_TOOLS = [
 ]
 ROOM_TOOLS = ["AmbientesNasParedes", "SeparadorAmbiente", "GerarAmbientes", "PontosAutomaticos"]
 OUTLET_TOOLS = ["Ponto_tomada_baixa", "Ponto_tomada_media", "Ponto_tomada_alta", "Ponto_tomada_piso"]
-POWER_TOOLS = ["Ponto_chuveiro", "Ponto_ar_condicionado", "Ponto_ventilador", "Ponto_ponto_forca", "Ponto_campainha"]
+POWER_TOOLS = ["Ponto_chuveiro", "Ponto_ar_condicionado", "Ponto_ventilador", "Ponto_ponto_forca", "Ponto_campainha",
+               "Ponto_cigarra"]
 LIGHTING_TOOLS = [
     "Ponto_luz_teto",
     "Ponto_arandela",
@@ -108,6 +109,7 @@ SWITCH_TOOLS = [
     "InsertSwitch3",
     "InsertSwitchParalelo",
     "InsertSwitchIntermediario",
+    "InsertCaixaCombinada",
     "Ponto_botao_campainha",
     "Ponto_fotocelula",
 ]
@@ -184,10 +186,10 @@ GROUPS = {
     "Grupo_Projeto": ("Projeto", "Novo projeto, parâmetros, pavimentos e níveis do BIM, cotas e importação de DWG, DXF e do QElectroTech", PROJECT_TOOLS),
     "Grupo_Ambientes": ("Ambientes", "Ambientes nas paredes (como o Room do Revit), separador, ambientes dos espaços e pontos automáticos pela NBR 5410", ROOM_TOOLS),
     "Grupo_Tomadas": ("Tomadas", "Tomadas baixa, média, alta e de piso", OUTLET_TOOLS),
-    "Grupo_Energia": ("Energia", "Chuveiro, ar-condicionado, ventilador, ponto de força e campainha", POWER_TOOLS),
+    "Grupo_Energia": ("Energia", "Chuveiro, ar-condicionado, ventilador, ponto de força, campainha e cigarra", POWER_TOOLS),
     "Grupo_Iluminacao": ("Iluminação", "Luz de teto, arandela, tubular, embutida, de emergência e o luminotécnico", LIGHTING_TOOLS),
     "Grupo_Interruptores": (
-        "Comandos", "Interruptor simples, de 2 e 3 seções, paralelo e intermediário, botão de campainha e fotocélula", SWITCH_TOOLS
+        "Comandos", "Interruptor simples, de 2 e 3 seções, paralelo e intermediário, interruptor com tomada, botão de campainha e fotocélula", SWITCH_TOOLS
     ),
     "Grupo_Circuitos": ("Circuitos", "Definir o circuito dos pontos, ligar interruptores, conferir os circuitos com linhas e identificar os pontos", CIRCUIT_TOOLS),
     "Grupo_Aterramento": (
@@ -350,6 +352,7 @@ class CircuitsWorkbench(gui.Workbench):
             aterramento,
             bandejas,
             bim,
+            caixa_combinada,
             centro_medicao,
             folhas,
             identificacao,

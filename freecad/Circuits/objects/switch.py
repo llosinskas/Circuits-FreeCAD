@@ -10,8 +10,10 @@ import math
 import FreeCAD as App
 import Part
 
-from freecad.Circuits.core.simbolos import (COR_INTERRUPTOR, FIXACOES, LUZES, MAXIMO_SECOES, ampliacao, centro_da_luz,
-                                             geometria_interruptor, sigla_interruptor)
+from freecad.Circuits.core import caixa_combinada
+from freecad.Circuits.core.caixa_combinada import caixa_de, quantas_tomadas, tomadas_da_caixa, tomadas_do_ponto
+from freecad.Circuits.core.simbolos import (CENTRO_DO_BOTAO, COR_INTERRUPTOR, FIXACOES, LUZES, MAXIMO_SECOES, ampliacao,
+                                             centro_da_luz, geometria_interruptor, sigla_interruptor)
 from freecad.Circuits.objects.ponto import acompanhar_cota, cor_e_a_padrao, pintar, tamanho_do_ponto
 
 try:
@@ -34,6 +36,19 @@ def secoes_do(obj):
     return max(1, int(getattr(obj, "Secoes", 1) or 1))
 
 
+def distancia_da_parede(obj):
+    """Quanto as tomadas da mesma caixa, desenhadas atrás do interruptor, o afastam da parede [mm]."""
+    return max((caixa_combinada.comprimento_das_tomadas(tamanho_do_ponto(t), tomadas_do_ponto(t))
+                for t in tomadas_da_caixa(obj)), default=0.0)
+
+
+def ajustar_largura(obj):
+    """Caixa 4x2 ou 4x4 pelo número de módulos; a largura que o usuário escolheu fica."""
+    certa = caixa_combinada.largura_da_caixa(secoes_do(obj), quantas_tomadas(obj))
+    if float(obj.CaixaLargura) in (60.0, 100.0) and float(obj.CaixaLargura) != certa:
+        obj.CaixaLargura = certa
+
+
 def fixado_pela_linha(obj):
     return str(getattr(obj, "Fixacao", "")) == "Linha"
 
@@ -45,23 +60,26 @@ def _angulo(obj):
 
 
 def centro_do_simbolo(obj):
-    """Centro do desenho, na planta: o do círculo no interruptor fixado pela linha e na arandela;
-    senão, o ponto de inserção."""
+    """Centro do desenho, na planta: o do círculo no interruptor fixado pela linha e na arandela,
+    o do quadrado no botão de campainha; senão, o ponto de inserção."""
     simbolo = str(getattr(obj, "Simbolo", ""))
     if simbolo in LUZES:
         x, y = centro_da_luz(simbolo, tamanho_do_ponto(obj) * ampliacao(simbolo))
         return obj.Placement.multVec(App.Vector(x, y, 0)) if x or y else obj.Placement.Base
+    if simbolo == "botao_campainha":
+        return obj.Placement.multVec(App.Vector(CENTRO_DO_BOTAO * tamanho_do_ponto(obj), 0, 0))
     if not fixado_pela_linha(obj):
         return obj.Placement.Base
     escala = float(getattr(obj, "Escala", 1.0) or 1.0)
-    distancia = (float(obj.RaioSimbolo) + float(obj.LinhaComprimento)) * (escala if escala > 0 else 1.0)
-    return obj.Placement.multVec(App.Vector(distancia, 0, 0))
+    escala = escala if escala > 0 else 1.0
+    distancia = (float(obj.RaioSimbolo) + float(obj.LinhaComprimento)) * escala
+    return obj.Placement.multVec(App.Vector(distancia + distancia_da_parede(obj), 0, 0))
 
 
 def lado_do_ambiente(obj):
-    """1 se o interruptor fixado pela linha está virado para cima na planta (parede embaixo dele), -1 se
+    """1 se o interruptor fixado pela linha (ou o botão de campainha) está virado para cima na planta (parede embaixo dele), -1 se
     para baixo, 0 nos outros casos. Diz de que lado do símbolo os textos não caem na parede."""
-    if not fixado_pela_linha(obj):
+    if not fixado_pela_linha(obj) and getattr(obj, "Simbolo", "") != "botao_campainha":
         return 0
     y = obj.Placement.Rotation.multVec(App.Vector(1, 0, 0)).y
     return 1 if y > 0.5 else -1 if y < -0.5 else 0
@@ -203,6 +221,8 @@ class Switch:
         formas = geometria_interruptor(tipo, secoes=secoes_do(obj), fixacao=fixacao, raio=raio, linha=linha)
         if getattr(obj, "MostrarTipo", True):
             formas += sigla_interruptor(tipo, fixacao=fixacao, angulo=_angulo(obj), raio=raio, linha=linha)
+        if fixacao == "Linha":
+            formas = caixa_combinada.interruptor_na_frente(formas, distancia_da_parede(obj))
         for forma in formas:
             if forma[0] == "circulo":
                 edges.append(Part.makeCircle(forma[3], App.Vector(forma[1], forma[2], 0), App.Vector(0, 0, 1)))
@@ -217,9 +237,7 @@ class Switch:
         """Mantém o símbolo 2D do interruptor na cota do piso do pavimento e na cor automática."""
         acompanhar_cota(fp, prop)
         if prop == "Secoes" and hasattr(fp, "CaixaLargura") and "Restore" not in getattr(fp, "State", ()):
-            de, para = (60.0, 100.0) if secoes_do(fp) > 3 else (100.0, 60.0)  # caixa 4x4 ou 4x2; outra medida fica
-            if float(fp.CaixaLargura) == de:
-                fp.CaixaLargura = para
+            ajustar_largura(fp)
         if prop == "CorAutomatica" and not getattr(self, "_criando", False) and "Restore" not in getattr(fp, "State", ()):
             pintar_interruptor(fp)
 

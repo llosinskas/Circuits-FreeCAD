@@ -394,7 +394,7 @@ class ComponentInsertionMode:
     TOLERANCIA_PIXELS = 10  # alcance do alinhamento automático, em pixels da tela
 
     def __init__(self, obj, ao_fixar=None, plano_z0=False, referencias=None, cota=None,
-                 alvos_snap=None, passo_grade=100.0):
+                 alvos_snap=None, passo_grade=100.0, acompanhantes=()):
         """
         Args:
             obj: objeto que acompanha o cursor.
@@ -408,8 +408,10 @@ class ComponentInsertionMode:
             alvos_snap: dict ``{'vertices', 'meios', 'segmentos'}``; quando None,
                 coleta automaticamente das geometrias visíveis do documento.
             passo_grade: passo da grade [mm] quando ligada pela tecla G.
+            acompanhantes: objetos que seguem o ``obj`` e são apagados com ele (as tomadas da caixa combinada).
         """
         self.obj = obj
+        self.acompanhantes = list(acompanhantes)
         self.ao_fixar = ao_fixar
         self.plano_z0 = plano_z0
         self.cota = cota
@@ -418,7 +420,7 @@ class ComponentInsertionMode:
             try:
                 from freecad.Circuits.services import alinhamento as alinhamento_servico
                 self.alvos_snap = alinhamento_servico.alvos_de_snap(
-                    getattr(obj, "Document", None), exceto=obj, cota=cota
+                    getattr(obj, "Document", None), exceto=[obj, *self.acompanhantes], cota=cota
                 )
             except Exception:
                 self.alvos_snap = {"vertices": [], "meios": [], "segmentos": []}
@@ -444,6 +446,11 @@ class ComponentInsertionMode:
         if rotacao is not None and hasattr(obj, "Placement"):
             posicao = obj.Placement
             posicao.Rotation = rotacao
+            self._por(posicao)
+
+    def _por(self, posicao):
+        """Põe o objeto, e o que vai junto com ele, na posição."""
+        for obj in [self.obj, *self.acompanhantes]:
             obj.Placement = posicao
 
     def _instalar_filtro(self):
@@ -577,7 +584,7 @@ class ComponentInsertionMode:
         # No FreeCAD, precisamos ler, alterar e reatribuir o Placement
         pl = self.obj.Placement
         pl.Base = pnt
-        self.obj.Placement = pl
+        self._por(pl)
         # Força a atualização da interface visual sem recomputar todo o documento
         self.obj.touch()
 
@@ -651,7 +658,7 @@ class ComponentInsertionMode:
             return
         pl = self.obj.Placement
         pl.Rotation = App.Rotation(App.Vector(0, 0, 1), graus).multiply(pl.Rotation)
-        self.obj.Placement = pl
+        self._por(pl)
         self.view.redraw()
         self._avisar(f"Girado {graus:g}°.")
 
@@ -693,7 +700,7 @@ class ComponentInsertionMode:
             if self.obj and hasattr(self.obj, "Placement"):
                 pl = self.obj.Placement
                 pl.Rotation = App.Rotation(App.Vector(0, 0, 1), angulo)
-                self.obj.Placement = pl
+                self._por(pl)
                 self.view.redraw()
                 self._avisar(f"Orientado para {angulo:g}°.")
         elif tecla == "ESCAPE":
@@ -709,7 +716,8 @@ class ComponentInsertionMode:
         try:
             if self.obj and self.obj.Document:
                 documento = self.obj.Document
-                apagar(documento, self.obj.Name)
+                for nome in [o.Name for o in self.acompanhantes] + [self.obj.Name]:
+                    apagar(documento, nome)
                 documento.recompute()
         except Exception:
             pass  # o objeto já foi apagado pelo usuário

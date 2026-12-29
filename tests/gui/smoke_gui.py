@@ -187,13 +187,26 @@ def scenario(doc):
         "Ponto_chuveiro", "Ponto_ar_condicionado", "Ponto_ventilador", "Ponto_ponto_forca",
         "Ponto_luz_teto", "Ponto_arandela", "Ponto_fluorescente", "Ponto_embutida", "Ponto_emergencia",
         "Ponto_quadro_distribuicao", "Ponto_quadro_comando", "Ponto_quadro_medicao", "Ponto_medicao_agrupada",
-        "Ponto_campainha", "Ponto_botao_campainha", "Ponto_fotocelula", "Ponto_caixa_passagem",
+        "Ponto_campainha", "Ponto_cigarra", "Ponto_botao_campainha", "Ponto_fotocelula", "Ponto_caixa_passagem",
         "Ponto_haste_aterramento", "Ponto_caixa_inspecao", "Ponto_bep",
     ]
     interruptores = ["InsertSwitch", "InsertSwitchParalelo", "InsertSwitchIntermediario"]
     for name in ["InsertTugs", "InsertLighting", "InsertOutlet"] + interruptores + pontos:
         run(name)
         stop_insertion_mode()
+    # Interruptor e tomada na mesma caixa: a tomada segue o interruptor e fica no circuito dela.
+    dialogo_caixa = locate("freecad.Circuits.UI.dialogs.caixa_combinada_dialog:CaixaCombinadaDialog")
+    dialogo_caixa.exec_ = lambda self: 1
+    Gui.Selection.clearSelection()
+    antes = {o.Name for o in doc.Objects}
+    run("InsertCaixaCombinada")
+    stop_insertion_mode()
+    na_caixa = [o for o in doc.Objects if o.Name not in antes and getattr(o, "NaCaixaDe", None) is not None]
+    for tomada in na_caixa:
+        tomada.NaCaixaDe.Placement.Base = App.Vector(2500, 0, 0)
+    doc.recompute()
+    result["steps"]["caixa_combinada"] = [
+        [o.Simbolo, o.Circuito, o.NaCaixaDe.Circuito, o.Placement.Base.x, float(o.NaCaixaDe.CaixaLargura)] for o in na_caixa]
     # Circuitos exclusivos para os pontos de uso específico, como manda a norma.
     for numero, obj in enumerate((o for o in doc.Objects if getattr(o, "Simbolo", "") in
                                   ("chuveiro", "ar_condicionado", "ponto_forca")), start=10):

@@ -78,14 +78,19 @@ O [Guia de uso](docs/Guia_de_uso.md) mostra este caminho passo a passo, com o qu
 | Botão | Símbolos |
 |---|---|
 | Tomadas | Tomada baixa, média, alta, de piso |
-| Energia | Chuveiro, ar-condicionado, ventilador, ponto de força, campainha |
+| Energia | Chuveiro, ar-condicionado, ventilador, ponto de força, campainha, cigarra |
 | Iluminação | Luz de teto, arandela, luminária tubular, luz embutida, luz de emergência |
-| Comandos | Interruptor simples, de 2 e 3 seções, paralelo, four-way (intermediário), botão de campainha, fotocélula |
+| Comandos | Interruptor simples, de 2 e 3 seções, paralelo, four-way (intermediário), interruptor + tomada na mesma caixa, botão de campainha, fotocélula |
 | Eletrodutos (barra *Infraestrutura*) | Caixa de passagem (além das ferramentas de eletroduto, altura e descidas) |
 | Aterramento | Haste de aterramento, caixa de inspeção, BEP |
 | Quadros | Quadro de distribuição (QD), de comando (QC), de medição (QM), medição agrupada (CM), grupo gerador (GMG) e quadro de transferência (QTA) |
 
-- **Campainha:** o botão de campainha funciona como um interruptor: selecione o botão e a campainha e use **Ligar interruptor**. A **fotocélula** também: ligue-a às luminárias que ela acende ao anoitecer.
+- **Interruptor + tomada:** as peças da mesma caixa são desenhadas uma na frente da outra: da parede para o ambiente, as tomadas (1 a 3) e o interruptor (1 a 6 seções), até 6 módulos.
+  - **Inserir:** sem seleção, o botão abre a janela e insere a caixa com o mouse. A tomada e o interruptor têm cada um o seu circuito.
+  - **Mudar:** selecione a caixa e clique de novo; com 0 tomadas, fica só o interruptor.
+  - **Juntar:** selecione um interruptor e uma tomada que já estão na planta e clique no botão. A tomada vai para a caixa do interruptor, na altura dele.
+  - A caixa anda, gira e muda de pavimento inteira. No 3D, na fiação automática e no quantitativo ela é uma caixa só (4x2 até 3 módulos, 4x4 acima).
+- **Campainha e cigarra:** o botão de campainha, preso à parede por uma linha como os interruptores, comanda as duas: selecione o botão e a campainha (ou a cigarra) e use **Ligar interruptor**. A **fotocélula** também: ligue-a às luminárias que ela acende ao anoitecer.
 - **Caixa de passagem:** é um nó da rede de eletrodutos, encaixado por **Conectar às caixas**; não tem carga nem circuito.
 - A **tomada TUG antiga** saiu da barra; use as tomadas baixa, média, alta e de piso. Ela continua em **Elétrica > Outros**, e as já desenhadas continuam funcionando.
 

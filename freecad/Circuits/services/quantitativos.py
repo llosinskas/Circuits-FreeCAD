@@ -2,13 +2,14 @@
 import datetime
 import os
 
+from freecad.Circuits.core import caixa_combinada
 from freecad.Circuits.core import exportar as gravacao
 from freecad.Circuits.core import quantitativos as regras
 from freecad.Circuits.core import verticais as regras_verticais
 from freecad.Circuits.core import quadro as regras_quadro
 from freecad.Circuits.core import spda as regras_spda
-from freecad.Circuits.core.simbolos import (ATERRAMENTO, CATALOGO, COMANDO, PASSAGEM, QUADRO, SPDA, caixa_do_interruptor,
-                                            com_secoes)
+from freecad.Circuits.core.caixa_combinada import caixa_de, quantas_tomadas, tomadas_do_ponto
+from freecad.Circuits.core.simbolos import ATERRAMENTO, CATALOGO, COMANDO, PASSAGEM, QUADRO, SPDA, com_secoes
 from freecad.Circuits.objects.switch import secoes_do
 from freecad.Circuits.services import (bandejas, centro_medicao, eletrodutos_planta, pavimentos, planilhas, rede,
                                        verticais)
@@ -69,9 +70,16 @@ def coletar_pontos(doc):
         tipo = _tipo(obj)
         if tipo == "Ponto" and obj.Simbolo in CATALOGO:
             dados = _ponto(obj)
+            quantidade = tomadas_do_ponto(obj)
+            if caixa_de(obj) is not None:
+                dados["caixa"] = None  # contada no interruptor
+            if quantidade > 1:
+                dados["especificacao"] = f"{obj.Tensao}, {float(obj.Potencia) / quantidade:.0f} VA"
+                extra = dict(dados, caixa=None, pavimento=nome_do_pavimento(doc, obj))
+                pontos += [dict(extra) for _ in range(quantidade - 1)]
         elif tipo == "Switch":
             dados = {"grupo": "Interruptores", "item": "Interruptor", "especificacao": com_secoes(str(obj.Tipo), secoes_do(obj)),
-                     "caixa": caixa_do_interruptor(secoes_do(obj))}
+                     "caixa": caixa_combinada.caixa(secoes_do(obj), quantas_tomadas(obj))}
         elif tipo == "Outlet":
             dados = {"grupo": "Pontos", "item": "Tomada (antiga)", "especificacao": str(obj.Tensao), "caixa": "4x2"}
         elif tipo == "Lighting":

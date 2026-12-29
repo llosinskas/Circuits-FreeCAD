@@ -6,6 +6,7 @@ from freecad.Circuits.core import quantitativos as tabelas
 from freecad.Circuits.core import rede as regras
 from freecad.Circuits.core import quadro as regras_quadro
 from freecad.Circuits.core.circuitos import SECAO_MINIMA
+from freecad.Circuits.core.caixa_combinada import caixa_de
 from freecad.Circuits.core.simbolos import (ATERRAMENTO, CATALOGO, COMANDO, ILUM, LIGACOES, PASSAGEM, QUADRO, SPDA,
                                             posicao_da_caixa)
 from freecad.Circuits.services import pavimentos, planilhas
@@ -114,6 +115,8 @@ def _caixa(doc, obj):
             base.update(tipo="interruptor", circuito=str(obj.Circuito).strip(),
                         comando=str(getattr(obj, "Comando", "")).strip())
             return base
+        if caixa_de(obj) is not None:  # a caixa é a do interruptor
+            base["na_caixa"] = obj.NaCaixaDe.Name
         base.update(
             tipo="ponto", circuito=str(obj.Circuito).strip(), comando=str(getattr(obj, "Comando", "")).strip(),
             quadro=str(getattr(obj, "Quadro", "")).strip(), fases=LIGACOES.get(obj.Ligacao, 1),

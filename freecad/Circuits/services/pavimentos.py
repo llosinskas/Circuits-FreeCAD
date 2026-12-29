@@ -522,9 +522,11 @@ def mover(doc, objetos, pavimento):
     Returns:
         Quantidade de símbolos movidos; objetos que não são símbolos são ignorados.
     """
+    from freecad.Circuits.core.caixa_combinada import principais, tomadas_da_caixa
     movidos = 0
     with transacao(doc, "Mover para pavimento"):
-        for obj in objetos:
+        # a caixa combinada muda inteira de pavimento: o interruptor e as tomadas dele
+        for obj in [o for dono in principais(objetos) for o in [dono] + tomadas_da_caixa(dono)]:
             if hasattr(obj, "desenho_importado"):
                 _mover_desenho(doc, obj, pavimento)
                 movidos += 1

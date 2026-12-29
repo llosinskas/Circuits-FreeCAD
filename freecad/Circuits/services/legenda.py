@@ -2,7 +2,7 @@
 import Draft
 import FreeCAD as App
 
-from freecad.Circuits.core import simbolos
+from freecad.Circuits.core import caixa_combinada, simbolos
 from freecad.Circuits.objects.ponto import TAMANHO_PADRAO, forma_das_primitivas
 from freecad.Circuits.objects.switch import secoes_do
 from freecad.Circuits.services.estilo import COR_SKETCH, pintar_linha
@@ -104,6 +104,9 @@ def itens_da_legenda(doc, tamanho=TAMANHO_PADRAO):
                       + simbolos.sigla_interruptor(tipo, tamanho), f"{legenda} - {dica}",
                       _cor_do_primeiro(o for o in doc.Objects if str(getattr(o, "Tipo", "")) == tipo and secoes_do(o) == secoes
                                        and getattr(getattr(o, "Proxy", None), "Type", "") == "Switch")))
+    combinados = [o for o in doc.Objects if getattr(getattr(o, "Proxy", None), "Type", "") == "Switch" and caixa_combinada.tomadas_da_caixa(o)]
+    if combinados:
+        itens.append((*caixa_combinada.item_de_legenda(tamanho), _cor_do_primeiro(combinados)))
     for volts in sorted(tensoes_usadas(doc)):
         itens += _com_cor(simbolos.itens_de_legenda_tensao([volts], tamanho), simbolos.cor_da_tensao(volts))
     return (itens + _itens_de_eletrodutos(doc, tamanho) + _itens_de_spda(doc, tamanho)

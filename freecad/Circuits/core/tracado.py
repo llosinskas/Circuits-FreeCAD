@@ -207,7 +207,8 @@ def tracar(caixas, linhas=(), tolerancia=TOLERANCIA_MM):
         {'trechos': [... com 'quadro' = id do quadro], 'ja_ligadas': [ids], 'avisos': [textos]}.
     """
     quadros = [c for c in caixas if c.get("tipo") == QUADRO]
-    pontos = [c for c in caixas if c.get("tipo") != QUADRO]
+    # a tomada na caixa do interruptor não ganha eletroduto próprio: o dele leva os dois circuitos
+    pontos = [c for c in caixas if c.get("tipo") != QUADRO and not c.get("na_caixa")]
     if not quadros:
         return {"trechos": [], "ja_ligadas": [],
                 "avisos": ["sem quadro de distribuição na planta: insira o símbolo do quadro e trace de novo"]

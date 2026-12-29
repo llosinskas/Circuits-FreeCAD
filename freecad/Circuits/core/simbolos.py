@@ -84,6 +84,7 @@ def _faixa(volts):
 
 # Tomadas de parede: (abaixo de [mm do piso], símbolo). Os limites ficam no meio das alturas usuais (0,30, 1,30 e 2,00 m).
 TOMADAS_POR_ALTURA = ((800.0, "tomada_baixa"), (1650.0, "tomada_media"), (float("inf"), "tomada_alta"))
+CENTRO_DO_BOTAO = 0.55  # do botão de campainha à parede / tamanho do símbolo
 TOMADAS_DE_PAREDE = tuple(simbolo for _, simbolo in TOMADAS_POR_ALTURA)
 
 
@@ -180,9 +181,11 @@ CATALOGO.update({
 
 CATALOGO.update({
     # Campainha e comando automático de iluminação
-    "campainha": _ponto("Campainha", "Campainha ou cigarra, comandada por botão", ENERGIA, ILUM, 20, 1.0, 127, "F+N",
+    "campainha": _ponto("Campainha", "Campainha (sino), comandada por botão", ENERGIA, ILUM, 20, 1.0, 127, "F+N",
                         2200),
-    "botao_campainha": _ponto("Botão de campainha", "Botão (pulsador) que comanda a campainha", COMANDO, ILUM, 0,
+    "cigarra": _ponto("Cigarra", "Cigarra da campainha (som de zumbido), comandada por botão", ENERGIA, ILUM, 20, 1.0,
+                      127, "F+N", 2200),
+    "botao_campainha": _ponto("Botão de campainha", "Botão (pulsador) que comanda a campainha ou a cigarra", COMANDO, ILUM, 0,
                               1.0, 127, "F+N", 1300),
     "fotocelula": _ponto("Fotocélula", "Relé fotoelétrico que liga a iluminação ao anoitecer", COMANDO, ILUM, 0,
                          1.0, 127, "F+N", 2500),
@@ -346,9 +349,12 @@ def _unitario(simbolo):
     if simbolo == "campainha":
         # Sino: cúpula com a base e o badalo embaixo.
         return [("arco", 0, 0, 0.45, 0, 180), ("linha", -0.5, 0, 0.5, 0), ("circulo", 0, -0.14, 0.1)]
+    if simbolo == "cigarra":
+        # Cúpula apoiada na parede, virada para o ambiente (+x), com as ondas do zumbido no lugar do badalo.
+        return [("linha", 0, -0.5, 0, 0.5)] + [("arco", 0, 0, raio, -90, 90) for raio in (0.45, 0.3, 0.15)]
     if simbolo == "botao_campainha":
-        # Quadrado com o botão no meio.
-        return _retangulo(-0.35, -0.35, 0.35, 0.35) + [("circulo", 0, 0, 0.14)]
+        # Quadrado com o botão no meio, preso à parede pela linha, como os interruptores.
+        return [("linha", 0, 0, 0.2, 0), ("circulo", CENTRO_DO_BOTAO, 0, 0.14)] + _retangulo(0.2, -0.35, 0.9, 0.35)
     if simbolo == "fotocelula":
         # Célula com duas setas de luz chegando.
         raios = []
@@ -697,13 +703,15 @@ def limites(simbolo, tamanho=1.0):
 def posicao_da_caixa(simbolo):
     """Onde fica o volume 3D da caixa em relação ao ponto de inserção.
 
-    - 'parede': tomadas de parede. O ponto de inserção é a face da parede (onde
+    - 'parede': tomadas de parede, cigarra e botão de campainha. O ponto de inserção é a face da parede (onde
       o traço do triângulo encosta) e a caixa entra na parede, para trás do
       triângulo, que aponta para o ambiente (+x do símbolo).
     - 'piso': tomada de piso, com o topo da caixa no piso.
     - 'centro': os outros símbolos, com a caixa centrada no ponto.
     """
     dados = CATALOGO.get(simbolo)
+    if simbolo in ("cigarra", "botao_campainha"):
+        return "parede"
     if dados is None or dados["categoria"] != TOMADA:
         return "centro"
     return "piso" if simbolo == "tomada_piso" else "parede"

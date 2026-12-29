@@ -9,7 +9,7 @@ from tests import ROOT
 COMANDOS = pathlib.Path(ROOT) / "freecad" / "Circuits" / "commands"
 REGISTRO = re.compile(r"Gui\.addCommand\(([^\n]+)\)\n")
 INTERATIVOS = {"InsertSwitch", "InsertSwitchParalelo", "InsertSwitchIntermediario", "InsertLighting", "InsertOutlet",
-               "InsertTugs", "InsertComponent", "InsertEquipaments"}
+               "InsertTugs", "InsertCaixaCombinada", "InsertComponent", "InsertEquipaments"}
 
 
 def _fontes():

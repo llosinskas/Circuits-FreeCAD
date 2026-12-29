@@ -13,6 +13,7 @@ from freecad.Circuits.core import centro_medicao as regras_centro
 from freecad.Circuits.core import curto as regras_curto
 from freecad.Circuits.core import ocupacao as regras_ocupacao
 from freecad.Circuits.core import parametros as regras_parametros
+from freecad.Circuits.core.caixa_combinada import tomadas_do_ponto
 from freecad.Circuits.core.simbolos import CATALOGO, PASSAGEM
 from freecad.Circuits.services import parametros as servico_parametros
 from freecad.Circuits.services import pavimentos
@@ -36,14 +37,15 @@ def _projeto(doc):
 def _contagem(doc):
     contagem = {}
 
-    def somar(nome):
-        contagem[nome] = contagem.get(nome, 0) + 1
+    def somar(nome, quantidade=1):
+        contagem[nome] = contagem.get(nome, 0) + quantidade
 
     for obj in doc.Objects:
         tipo = _tipo(obj)
         if tipo == "Ponto":
             dados = CATALOGO.get(getattr(obj, "Simbolo", ""), {})
-            somar("Caixas de passagem" if dados.get("categoria") == PASSAGEM else str(dados.get("legenda", "Ponto")))
+            somar("Caixas de passagem" if dados.get("categoria") == PASSAGEM else str(dados.get("legenda", "Ponto")),
+                  tomadas_do_ponto(obj))
         elif tipo in ("Switch",):
             somar("Interruptores")
         elif tipo in ("Outlet", "Lighting"):
