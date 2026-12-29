@@ -52,8 +52,11 @@ class TestServico(unittest.TestCase):
         for nome in RECARREGAR:
             sys.modules.pop(nome, None)
         self.servico = importlib.import_module("freecad.Circuits.services.notas")
+        self.sem_eletrodutos = mock.patch.object(self.servico, "nota_dos_eletrodutos", return_value="")
+        self.sem_eletrodutos.start()
 
     def tearDown(self):
+        self.sem_eletrodutos.stop()
         for nome in RECARREGAR:
             sys.modules.pop(nome, None)
         self.patch.stop()
@@ -89,6 +92,35 @@ class TestServico(unittest.TestCase):
         self.assertEqual(self.servico.gerar_notas(doc), 2)
         textos = [chamada.args[0] for chamada in sys.modules["Draft"].make_text.call_args_list]
         self.assertEqual(textos, ["NOTAS", ["1 - Nota um"], ["2 - Nota dois"]])
+
+    def _com_nota(self, texto):
+        return mock.patch.object(self.servico, "nota_dos_eletrodutos", return_value=texto)
+
+    def test_nota_dos_eletrodutos_depois_das_do_usuario(self):
+        doc = mock.MagicMock()
+        doc.Objects = [PlanilhaFalsa({"A3": "Nota um"})]
+        doc.getObject.return_value = None
+        with self._com_nota("Eletrodutos X."):
+            self.assertEqual(self.servico.gerar_notas(doc), 2)
+        textos = [chamada.args[0] for chamada in sys.modules["Draft"].make_text.call_args_list]
+        self.assertEqual(textos[1:], [["1 - Nota um"], ["2 - Eletrodutos X."]])
+        self.assertEqual(doc.addObject.return_value.nota_eletrodutos, "Eletrodutos X.")
+
+    def test_atualizar_so_refaz_se_a_nota_mudou(self):
+        doc = mock.MagicMock()
+        doc.Objects = []
+        with self._com_nota("Nova"), mock.patch.object(self.servico, "gerar_notas") as gerar:
+            doc.getObject.return_value = None
+            self.servico.atualizar(doc)
+            gerar.assert_not_called()  # sem o quadro de notas, só cria se pedido
+            self.servico.atualizar(doc, criar=True)
+            self.assertEqual(gerar.call_count, 1)
+            doc.getObject.return_value = mock.Mock(nota_eletrodutos="Nova")
+            self.servico.atualizar(doc, criar=True)
+            self.assertEqual(gerar.call_count, 1)
+            doc.getObject.return_value = mock.Mock(nota_eletrodutos="Antiga")
+            self.servico.atualizar(doc)
+            self.assertEqual(gerar.call_count, 2)
 
     def test_planilha_vazia_nao_desenha(self):
         doc = mock.MagicMock()

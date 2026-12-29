@@ -459,6 +459,20 @@ def lugar_da_fiacao(obj, altura):
     return App.Vector(x, y - 0.95 * altura, dono.Placement.Base.z)  # as marcas são desenhadas acima do início
 
 
+def por_fundo_nos_antigos(doc):
+    """Marca para redesenhar os símbolos de projetos antigos, sem o fundo branco que encobre o eletroduto.
+
+    Returns:
+        Quantidade de símbolos marcados.
+    """
+    antigos = [obj for obj in listar_simbolos(doc)
+               if getattr(getattr(obj, "Proxy", None), "Type", "") in ("Ponto", "Switch") and hasattr(obj, "Shape")
+               and not obj.Shape.Faces and (not hasattr(obj, "Simbolo") or simbolos.fundos(simbolos.geometria(obj.Simbolo)))]
+    for obj in antigos:
+        obj.touch()
+    return len(antigos)
+
+
 def anotar(doc):
     """Recria os textos de identificação ao lado de cada símbolo da planta: circuito, comando e potência.
 
@@ -471,6 +485,7 @@ def anotar(doc):
         Quantidade de símbolos identificados.
     """
     _remover_anotacao(doc)
+    por_fundo_nos_antigos(doc)
     alvos, no_simbolo = [], 0
     for obj in listar_simbolos(doc):
         if _identificacao_no_simbolo(obj):

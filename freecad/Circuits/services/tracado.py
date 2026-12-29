@@ -6,7 +6,7 @@ import FreeCAD as App
 
 from freecad.Circuits.core import pecas_eletroduto as regras_pecas
 from freecad.Circuits.core import tracado as regras
-from freecad.Circuits.services import eletrodutos, eletrodutos_planta, pavimentos, rede, roteamento
+from freecad.Circuits.services import eletrodutos, eletrodutos_planta, parametros, pavimentos, rede, roteamento
 
 MARCA = "tracado_automatico"
 INSTALACAO = {regras.TETO: regras_pecas.TETO, regras.PISO: regras_pecas.PISO}
@@ -50,7 +50,7 @@ def _rotulo(doc, ident):
     return obj.Label if obj is not None else "rede"
 
 
-def _criar_eletroduto(doc, trecho, z, pav, diametro, tipo, material):
+def _criar_eletroduto(doc, trecho, z, pav, diametro, tipo, material, do_projeto):
     pontos = [App.Vector(x, y, z) for x, y in trecho["pontos"]]
     obj = Draft.make_wire(pontos, closed=False, face=False)
     obj.Label = f"Eletroduto {_rotulo(doc, trecho['de'])} - {_rotulo(doc, trecho['ate'])}"
@@ -58,13 +58,18 @@ def _criar_eletroduto(doc, trecho, z, pav, diametro, tipo, material):
     setattr(obj, MARCA, f"{trecho['de'] or 'rede'} -> {trecho['ate']}")
     eletrodutos._preparar_caminho(obj)  # já com Diametro e Altura3D: vai para a pasta Eletrodutos
     pavimentos.arquivar(doc, obj, pav)
+    if material is None:
+        material = do_projeto["eletroduto_piso" if INSTALACAO[trecho["instalacao"]] == regras_pecas.PISO
+                              else "eletroduto_teto"]
     eletrodutos_planta.marcar(doc, [obj], diametro, tipo, material, INSTALACAO[trecho["instalacao"]], pavimento=pav)
     return obj
 
 
-def tracar(doc, nomes_pavimentos=None, diametro="3/4", tipo="Flexível", material="PVC", ajustar_diametros=True,
+def tracar(doc, nomes_pavimentos=None, diametro="3/4", tipo="Flexível", material=None, ajustar_diametros=True,
            fios=True):
     """Fiação automática dos pavimentos dados (ou de todos com pontos).
+
+    ``material``: None usa os do projeto (parâmetros ``eletroduto_teto`` e ``eletroduto_piso``).
 
     Refaz os eletrodutos da fiação automática anterior desses pavimentos; os desenhados à mão ficam
     e entram na árvore (``core.tracado``). Depois: caixas de passagem nas derivações, diâmetro e siglas
@@ -81,6 +86,7 @@ def tracar(doc, nomes_pavimentos=None, diametro="3/4", tipo="Flexível", materia
 
 def _tracar(doc, nomes_pavimentos, diametro, tipo, material, ajustar_diametros, fios):
     caixas = rede.listar_caixas(doc)
+    do_projeto = parametros.ler(doc)
     nomes = set(nomes_pavimentos) if nomes_pavimentos else {c["pavimento"] for c in caixas}
     avisos = []
     if "" in nomes:
@@ -101,7 +107,7 @@ def _tracar(doc, nomes_pavimentos, diametro, tipo, material, ajustar_diametros, 
         ja_ligadas += len(resultado["ja_ligadas"])
         z = pavimentos.elevacao(pav)
         for trecho in resultado["trechos"]:
-            criados.append(_criar_eletroduto(doc, trecho, z, pav, diametro, tipo, material))
+            criados.append(_criar_eletroduto(doc, trecho, z, pav, diametro, tipo, material, do_projeto))
             trechos.append(trecho)
     doc.recompute()
     saida = {"eletrodutos": [o.Name for o in criados], "resumo": regras.resumo(trechos), "removidos": removidos,

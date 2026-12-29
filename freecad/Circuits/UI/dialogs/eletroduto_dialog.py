@@ -32,10 +32,12 @@ class EletrodutoDialog(QtWidgets.QDialog):
         self.tipo = combo(regras.TIPOS, atual.get("tipo", "Flexível"))
         self.tipo.setToolTip("Rígido: curvas pré-fabricadas, luvas e buchas. Flexível: dobra no lugar.")
         layout.addRow("Tipo:", self.tipo)
-        self.material = combo(regras.MATERIAIS, atual.get("material", "PVC"))
+        self.material = QtWidgets.QComboBox()
+        self.material.setToolTip("Os materiais em que existe o tipo escolhido.")
+        self._listar_materiais(atual.get("material", "PVC"))
         layout.addRow("Material:", self.material)
         self.instalacao = combo(regras.INSTALACOES, atual.get("instalacao", regras.TETO))
-        self.instalacao.setToolTip("Piso: tracejado na planta. Aparente: conduletes nas derivações e abraçadeiras.")
+        self.instalacao.setToolTip("Piso: pontilhado na planta. Aparente: conduletes nas derivações e abraçadeiras.")
         layout.addRow("Instalação:", self.instalacao)
 
         self.altura = QtWidgets.QDoubleSpinBox()
@@ -48,6 +50,14 @@ class EletrodutoDialog(QtWidgets.QDialog):
             lambda texto: self.altura.setValue(regras.ALTURA_PADRAO[texto] / 1000.0))
         layout.addRow("Altura [m]:", self.altura)
 
+        self.aviso = QtWidgets.QLabel()
+        self.aviso.setWordWrap(True)
+        layout.addRow(self.aviso)
+        self.tipo.currentTextChanged.connect(lambda _: self._listar_materiais(self.material.currentData()))
+        for campo in (self.material, self.instalacao):
+            campo.currentIndexChanged.connect(self._avisar)
+        self._avisar()
+
         botoes = QtWidgets.QHBoxLayout()
         btn_ok = QtWidgets.QPushButton("Aplicar")
         btn_ok.setDefault(True)
@@ -59,10 +69,22 @@ class EletrodutoDialog(QtWidgets.QDialog):
         layout.addRow(botoes)
         self.setLayout(layout)
 
+    def _listar_materiais(self, escolhido):
+        """Materiais do tipo atual, com o escolhido mantido se existir nele."""
+        tipo = self.tipo.currentText()
+        self.material.clear()
+        for material in regras.materiais_do_tipo(tipo):
+            self.material.addItem(regras.nome_na_janela(tipo, material), material)
+        self.material.setCurrentIndex(max(0, self.material.findData(escolhido)))
+
+    def _avisar(self, *_):
+        self.aviso.setText(regras.aviso_do_material(self.tipo.currentText(), self.material.currentData(),
+                                                    self.instalacao.currentText()))
+
     def get_dados(self):
         """``diametro``, ``tipo``, ``material``, ``instalacao`` e ``altura`` [mm]."""
         return {
             "diametro": self.diametro.currentText(), "tipo": self.tipo.currentText(),
-            "material": self.material.currentText(), "instalacao": self.instalacao.currentText(),
+            "material": self.material.currentData(), "instalacao": self.instalacao.currentText(),
             "altura": round(self.altura.value() * 1000.0, 1),
         }

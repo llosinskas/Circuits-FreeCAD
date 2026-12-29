@@ -4,6 +4,7 @@ import os
 
 from freecad.Circuits.core import caixa_combinada
 from freecad.Circuits.core import exportar as gravacao
+from freecad.Circuits.core import pecas_eletroduto
 from freecad.Circuits.core import quantitativos as regras
 from freecad.Circuits.core import verticais as regras_verticais
 from freecad.Circuits.core import quadro as regras_quadro
@@ -95,12 +96,12 @@ def coletar_pontos(doc):
 
 
 def coletar_eletrodutos(doc):
-    """(diâmetro, comprimento [mm]) de cada caminho de eletroduto: os que têm a propriedade Diametro."""
-    return [(diametro, comprimento) for _, diametro, comprimento in _eletrodutos(doc)]
+    """(especificação, comprimento [mm]) de cada caminho de eletroduto: os que têm a propriedade Diametro."""
+    return [(especificacao, comprimento) for _, _, especificacao, comprimento in _eletrodutos(doc)]
 
 
 def _eletrodutos(doc):
-    """(pavimento, diâmetro, comprimento [mm]) de cada caminho de eletroduto."""
+    """(pavimento, diâmetro, especificação com o material, comprimento [mm]) de cada caminho de eletroduto."""
     eletrodutos = []
     for obj in doc.Objects:
         if not hasattr(obj, "Diametro") or not hasattr(obj, "Shape"):
@@ -111,8 +112,16 @@ def _eletrodutos(doc):
             comprimento = obj.Shape.Length
         except Exception:
             continue
-        eletrodutos.append((nome_do_pavimento(doc, obj), str(obj.Diametro), float(comprimento)))
+        diametro = str(obj.Diametro)
+        especificacao = pecas_eletroduto.especificacao(
+            {"diametro": diametro, "tipo": str(getattr(obj, "Tipo", "") or "Flexível"),
+             "material": str(getattr(obj, "Material", "") or "PVC")}) if hasattr(obj, "Material") else diametro
+        eletrodutos.append((nome_do_pavimento(doc, obj), diametro, especificacao, float(comprimento)))
     return eletrodutos
+
+
+def _com_material(doc, verticais_):
+    return regras.com_material(verticais_, [(e, d, pav) for pav, d, e, _ in _eletrodutos(doc)])
 
 
 def coletar_aterramento(doc):
@@ -284,8 +293,8 @@ def levantar_por_pavimento(doc, fiacao=None):
 
     for ponto in coletar_pontos(doc):
         de(ponto.get("pavimento", ""))["pontos"].append(ponto)
-    for pavimento, diametro, comprimento in _eletrodutos(doc):
-        de(pavimento)["eletrodutos"].append((diametro, comprimento))
+    for pavimento, _, especificacao, comprimento in _eletrodutos(doc):
+        de(pavimento)["eletrodutos"].append((especificacao, comprimento))
     prumadas_eletroduto, prumadas_eletrocalha = _prumadas(doc)
     subidas_eletroduto, subidas_componentes = _subidas(doc)
     for pavimento, itens in (_componentes_por_quadro(doc) + _bandejas(doc) + _pecas_eletrodutos(doc)
@@ -302,8 +311,8 @@ def levantar_por_pavimento(doc, fiacao=None):
     for pavimento, fios in _alimentadores(doc):
         _somar_fios(de(pavimento)["fios"], fios)
     # as verticais até as caixas, as mudanças de altura entre eletrodutos e as prumadas (no pavimento de baixo)
-    for vertical in (fiacao["verticais"] + fiacao.get("transicoes", []) + prumadas_eletroduto + _saidas_verticais(doc)
-                     + subidas_eletroduto):
+    for vertical in _com_material(doc, fiacao["verticais"] + fiacao.get("transicoes", []) + prumadas_eletroduto
+                                  + _saidas_verticais(doc) + subidas_eletroduto):
         de(vertical.get("pavimento", ""))["verticais"].append(vertical)
 
     resultado = []
@@ -340,8 +349,8 @@ def levantar(doc):
     linhas = regras.montar(
         coletar_pontos(doc), coletar_eletrodutos(doc), componentes,
         fios=fios,
-        verticais=(fiacao["verticais"] + fiacao.get("transicoes", []) + prumadas_eletroduto + _saidas_verticais(doc)
-                   + subidas_eletroduto),
+        verticais=_com_material(doc, fiacao["verticais"] + fiacao.get("transicoes", []) + prumadas_eletroduto
+                                + _saidas_verticais(doc) + subidas_eletroduto),
         aterramento=condutores,
     )
     return linhas, fiacao

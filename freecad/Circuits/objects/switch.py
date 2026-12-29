@@ -8,14 +8,14 @@ e armazena propriedades para geração posterior da caixa 3D.
 import math
 
 import FreeCAD as App
-import Part
 
 from freecad.Circuits.core import caixa_combinada
 from freecad.Circuits.core.caixa_combinada import caixa_de, quantas_tomadas, tomadas_da_caixa, tomadas_do_ponto
 from freecad.Circuits.core.simbolos import (COR_INTERRUPTOR, FIXACOES, LUZES, MAXIMO_SECOES, SINAIS, ampliacao,
                                              centro_da_luz, geometria_interruptor, sigla_interruptor)
 from freecad.Circuits.core.simbolos import textos_do_sinal as lugares_do_sinal
-from freecad.Circuits.objects.ponto import acompanhar_cota, cor_e_a_padrao, pintar, tamanho_do_ponto
+from freecad.Circuits.objects.ponto import (acompanhar_cota, cor_e_a_padrao, forma_das_primitivas, pintar, pintar_fundo,
+                                            tamanho_do_ponto)
 
 try:
     import FreeCADGui as Gui
@@ -226,22 +226,14 @@ class Switch:
             linha *= escala
         if raio <= 0:
             return
-        edges = []
         tipo, fixacao = str(getattr(obj, "Tipo", "Simples")), str(getattr(obj, "Fixacao", "Centro"))
         formas = geometria_interruptor(tipo, secoes=secoes_do(obj), fixacao=fixacao, raio=raio, linha=linha)
         if getattr(obj, "MostrarTipo", True):
             formas += sigla_interruptor(tipo, fixacao=fixacao, angulo=_angulo(obj), raio=raio, linha=linha)
         if fixacao == "Linha":
             formas = caixa_combinada.interruptor_na_frente(formas, distancia_da_parede(obj))
-        for forma in formas:
-            if forma[0] == "circulo":
-                edges.append(Part.makeCircle(forma[3], App.Vector(forma[1], forma[2], 0), App.Vector(0, 0, 1)))
-            else:
-                edges.append(Part.makeLine(App.Vector(forma[1], forma[2], 0), App.Vector(forma[3], forma[4], 0)))
-
-        # Vértice no ponto de inserção (a caixa), onde o snap do Draft prende o eletroduto.
-        compound = Part.makeCompound(edges + [Part.Vertex(App.Vector(0, 0, 0))])
-        obj.Shape = compound
+        # com o vértice no ponto de inserção (a caixa), onde o snap do Draft prende o eletroduto
+        obj.Shape = forma_das_primitivas(formas, com_vertice=True, com_fundo=True)
 
     def onChanged(self, fp, prop):
         """Mantém o símbolo 2D do interruptor na cota do piso do pavimento e na cor automática."""
@@ -254,6 +246,7 @@ class Switch:
     def onDocumentRestored(self, obj):
         """Acrescenta propriedades criadas em versões mais novas da bancada (como CotaPiso)."""
         self._add_properties(obj)
+        pintar_fundo(obj)
         pintar_interruptor(obj, ao_abrir=True)
 
     def dumps(self):
@@ -314,7 +307,7 @@ def create_switch(name="Interruptor", placement=None):
 
     if GUI_AVAILABLE:
         ViewProviderSwitch(obj.ViewObject)
-        obj.ViewObject.PointSize = 1  # os vértices borrariam a sigla do tipo
+        pintar_fundo(obj)  # e vértices discretos: borrariam a sigla do tipo
         pintar_interruptor(obj)
 
     if placement:

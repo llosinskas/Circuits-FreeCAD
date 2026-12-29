@@ -1,6 +1,6 @@
 """Janela da subida vertical: tipo (eletroduto, eletrocalha ou busway), de qual pavimento a qual
 pavimento, alturas de saída e de chegada e as medidas do tipo, com a prévia do trecho."""
-from freecad.Circuits.core import bandejas
+from freecad.Circuits.core import bandejas, pecas_eletroduto
 from freecad.Circuits.core import subidas as regras
 from freecad.Circuits.qt import QtWidgets
 
@@ -70,7 +70,9 @@ class SubidaDialog(QtWidgets.QDialog):
         campos = QtWidgets.QFormLayout(pagina)
         self.diametro = _combo(regras.DIAMETROS, atual["DiametroEletroduto"], {d: f'{d}"' for d in regras.DIAMETROS})
         self.tipo_eletroduto = _combo(regras.TIPOS_ELETRODUTO, atual["TipoEletroduto"])
-        self.material = _combo(regras.MATERIAIS, atual["MaterialEletroduto"])
+        self.material = QtWidgets.QComboBox()
+        self._listar_materiais(atual["MaterialEletroduto"])
+        self.tipo_eletroduto.currentIndexChanged.connect(lambda _: self._listar_materiais(self.material.currentData()))
         self.quantidade = QtWidgets.QSpinBox()
         self.quantidade.setRange(1, 20)
         self.quantidade.setValue(int(atual["Quantidade"]))
@@ -115,6 +117,16 @@ class SubidaDialog(QtWidgets.QDialog):
         for campo in (self.saida, self.chegada, self.quantidade):
             campo.valueChanged.connect(self.atualizar_previa)
         self.atualizar_previa()
+
+    def _listar_materiais(self, escolhido):
+        """Materiais do tipo de eletroduto atual, com o escolhido mantido se existir nele."""
+        tipo = self.tipo_eletroduto.currentData()
+        self.material.blockSignals(True)  # a prévia só no fim, com a lista cheia
+        self.material.clear()
+        for material in pecas_eletroduto.materiais_do_tipo(tipo):
+            self.material.addItem(pecas_eletroduto.nome_na_janela(tipo, material), material)
+        self.material.setCurrentIndex(max(0, self.material.findData(escolhido)))
+        self.material.blockSignals(False)
 
     def get_dados(self):
         return {

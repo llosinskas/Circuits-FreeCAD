@@ -324,11 +324,13 @@ Depois de gravar, gere o Unifilar de novo para atualizar as fases no diagrama.
 ## Eletrodutos, fios e verticais
 
 1. Desenhe os eletrodutos com **Eletrodutos > Eletroduto** (sem nada selecionado, abre a ferramenta de linha). O snap do Draft pode prender no ponto de inserção de cada símbolo (a caixa).
-2. Selecione as linhas e clique de novo em **Eletroduto**. No formulário, escolha diâmetro, tipo (flexível ou rígido), material (PVC ou aço), instalação (teto ou parede, piso ou aparente) e altura. A bancada, como nas eletrocalhas:
+2. Selecione as linhas e clique de novo em **Eletroduto**. No formulário, escolha diâmetro, tipo (flexível ou rígido), material (no flexível: PVC normal, PVC reforçado, PEAD ou aço; no rígido: PVC, aço galvanizado ou alumínio; a janela avisa quando o material não é o usual para o lugar), instalação (teto ou parede, piso ou aparente) e altura. A bancada, como nas eletrocalhas:
    - guarda as linhas na pasta *Eletrodutos* do pavimento e muda o tipo de linha pela instalação (NBR 5444): teto ou parede com linha cheia, piso com linha pontilhada, aparente com traço e ponto; a espessura cresce com o diâmetro. O tipo acompanha a altura: ao baixar um eletroduto para o piso (**Mudar altura**), ele fica pontilhado; ao trocar a *Instalacao* no painel de propriedades, a altura vai para a padrão dela. A legenda explica os tipos usados;
    - junta a ponta solta a até 30 cm de outro eletroduto (no vértice, ou no meio do trecho, como derivação) e puxa para a caixa os vértices a até 30 cm dela;
    - cria uma **caixa de passagem** em cada derivação embutida sem caixa; no aparente, a derivação leva condulete;
-   - escreve o diâmetro (`Ø3/4"`) em cada eletroduto e a sigla das curvas e conduletes (C90, C45, CT, CX), e avisa das pontas soltas.
+   - escreve o diâmetro (`Ø3/4"`) em cada eletroduto, com o material nos que são diferentes do mais usado (`Ø3/4" PEAD`), e a sigla das curvas e conduletes (C90, C45, CT, CX), e avisa das pontas soltas.
+
+   **Nas folhas**, o eletroduto que mais se repete no projeto sai do desenho e vai para as notas (*Eletrodutos sem indicação na planta: PVC flexível reforçado Ø3/4".*); a planta mostra só os diferentes. **Folhas do projeto** e **Atualizar folhas** cuidam disso. Para a planta mostrar todos, ponha `N` em *Eletroduto mais usado nas notas*, nos **Parâmetros do projeto**, onde também se escolhe o material da **Fiação automática** no teto e no piso. Os símbolos têm fundo branco e ficam por cima da linha do eletroduto.
 
    **Conectar às caixas** continua servindo para encaixar nas caixas os eletrodutos já marcados, todos de uma vez.
 

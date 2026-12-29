@@ -212,20 +212,37 @@ def _aresta(primitiva):
     return Part.makeCircle(primitiva[3], centro, eixo, primitiva[4], primitiva[5])
 
 
-def forma_das_primitivas(primitivas, com_vertice=False):
+def forma_das_primitivas(primitivas, com_vertice=False, com_fundo=False):
     """Compound com as arestas das primitivas de ``core.simbolos``, no plano Z=0.
 
     Com ``com_vertice``, inclui um vértice no ponto de inserção (a caixa), onde o
-    snap do Draft prende o eletroduto ao desenhar.
+    snap do Draft prende o eletroduto ao desenhar. Com ``com_fundo``, os traços ficam um pouco
+    acima do piso, sobre o fundo branco dos contornos fechados (``core.simbolos.fundos``): o
+    eletroduto passa por baixo do símbolo.
     """
     formas = [_aresta(p) for p in primitivas]
+    if com_fundo:
+        for forma in formas:
+            forma.translate(App.Vector(0, 0, COTA_TEXTO))
+        formas = [_face(fundo) for fundo in simbolos.fundos(primitivas)] + formas
     if com_vertice:
         formas.append(Part.Vertex(App.Vector(0, 0, 0)))
     return Part.makeCompound(formas)
 
 
-COTA_FUNDO, COTA_TEXTO = 1.0, 2.0  # mm acima do piso: o fundo branco da luz encobre o eletroduto, e o texto fica sobre ele
+COTA_FUNDO, COTA_TEXTO = 1.0, 2.0  # mm acima do piso: o fundo branco encobre o eletroduto, e os traços ficam sobre ele
 COR_DO_FUNDO = (1.0, 1.0, 1.0)
+
+
+def _face(fundo):
+    """Face branca de um contorno de ``core.simbolos.fundos``, acima da linha do eletroduto."""
+    if fundo[0] == "circulo":
+        fio = Part.Wire(_aresta(fundo))
+    else:
+        fio = Part.makePolygon([App.Vector(x, y, 0) for x, y in fundo[1] + fundo[1][:1]])
+    face = Part.Face(fio)
+    face.translate(App.Vector(0, 0, COTA_FUNDO))
+    return face
 
 
 def angulo_na_planta(obj):
@@ -240,8 +257,7 @@ def forma_da_luz(obj, tamanho):
     circulo, *linhas = simbolos.geometria_luz(
         tamanho * simbolos.ampliacao(obj.Simbolo), simbolos.texto_da_potencia(obj.Potencia), obj.Circuito,
         getattr(obj, "Comando", ""), angulo_na_planta(obj), obj.Simbolo)
-    disco = Part.Face(Part.Wire(_aresta(circulo)))
-    disco.translate(App.Vector(0, 0, COTA_FUNDO))
+    disco = _face(circulo)
     tracos = [_aresta(linha) for linha in linhas]
     for traco in tracos:
         traco.translate(App.Vector(0, 0, COTA_TEXTO))
@@ -249,9 +265,9 @@ def forma_da_luz(obj, tamanho):
 
 
 def pintar_fundo(obj):
-    """Fundo branco e vértices discretos nas luminárias, para o texto delas ser legível."""
+    """Fundo branco e vértices discretos nos símbolos, que encobrem a linha do eletroduto."""
     vista = getattr(obj, "ViewObject", None)
-    if vista is None or str(getattr(obj, "Simbolo", "")) not in simbolos.LUZES:
+    if vista is None:
         return
     if any(abs(a - b) > 0.005 for a, b in zip(vista.ShapeColor, COR_DO_FUNDO)):
         vista.ShapeColor = COR_DO_FUNDO
@@ -266,7 +282,7 @@ def pintar_fundo(obj):
 
 def forma_do_simbolo(simbolo, tamanho, com_vertice=False):
     """Compound com as arestas do símbolo do catálogo (veja ``forma_das_primitivas``)."""
-    return forma_das_primitivas(simbolos.geometria(simbolo, tamanho), com_vertice)
+    return forma_das_primitivas(simbolos.geometria(simbolo, tamanho), com_vertice, com_fundo=com_vertice)
 
 
 class PontoEletrico:
@@ -373,8 +389,6 @@ class PontoEletrico:
                 obj.NaCaixaDe.touch()  # o interruptor é desenhado na frente das tomadas
                 from freecad.Circuits.objects.switch import ajustar_largura  # aqui, porque ele usa este módulo
                 ajustar_largura(obj.NaCaixaDe)
-            if prop == "Simbolo" and "Restore" not in getattr(obj, "State", ()):
-                pintar_fundo(obj)
 
     def execute(self, obj):
         """Gera o símbolo 2D, no plano do próprio objeto."""
@@ -386,7 +400,7 @@ class PontoEletrico:
             obj.Shape = forma_da_luz(obj, tamanho)
         elif tomadas_do_ponto(obj) > 1:
             obj.Shape = forma_das_primitivas(
-                caixa_combinada.geometria_tomadas(obj.Simbolo, tamanho, tomadas_do_ponto(obj)), com_vertice=True)
+                caixa_combinada.geometria_tomadas(obj.Simbolo, tamanho, tomadas_do_ponto(obj)), com_vertice=True, com_fundo=True)
         else:
             obj.Shape = forma_do_simbolo(obj.Simbolo, tamanho, com_vertice=True)
 

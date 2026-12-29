@@ -175,7 +175,7 @@ Coloque o quadro de distribuição com **Quadros ▾ > Quadro de distribuição*
 **À mão:**
 
 1. Com nada selecionado, **Eletrodutos ▾ > Eletroduto** abre a ferramenta de linha. Desenhe do quadro até as caixas. O **snap de ligação** prende a ponta direto na caixa do símbolo quando o cursor passa sobre ele; se ele atrapalhar, desligue no botão **Snap nos componentes**, na barra *Snap* (dá para clicar no meio da linha).
-2. Selecione as linhas desenhadas e clique de novo em **Eletroduto**. Escolha diâmetro, tipo (flexível ou rígido), material, instalação e altura. A bancada:
+2. Selecione as linhas desenhadas e clique de novo em **Eletroduto**. Escolha diâmetro, tipo (flexível ou rígido), material (PVC normal, reforçado, PEAD, aço, alumínio), instalação e altura. A bancada:
    - junta as pontas próximas e prende os vértices nas caixas;
    - cria caixas de passagem nas derivações embutidas;
    - escreve o diâmetro (`Ø3/4"`) e as siglas das curvas e conduletes;
@@ -409,7 +409,7 @@ O luminotécnico fica em **Iluminação ▾ > Luminotécnico** (com o retângulo
 
 ## 11. Documentos e folhas finais
 
-1. **Documentos ▾ > Legenda** e **Notas:** desenham a legenda dos símbolos usados e as notas numeradas.
+1. **Documentos ▾ > Legenda** e **Notas:** desenham a legenda dos símbolos usados e as notas numeradas. O eletroduto que mais se repete entra sozinho nas notas, e a planta impressa mostra só os diferentes.
 2. **Documentos ▾ > Quantitativos:** grava a lista de materiais em CSV, XLSX e PDF, no total e por pavimento. **Planilha quantitativos** põe a mesma lista numa planilha dentro do projeto (pasta *Planilhas*); clique de novo para atualizar.
    - **Revisão de componentes:** cria a planilha com todos os componentes e a coluna *Verificação* (sem circuito, sem comando, fora de pavimento, símbolos sobrepostos...). Corrija nas colunas em amarelo e clique de novo: *Sim* leva as mudanças aos objetos.
 3. **Modelo 3D ▾ > Modelo 3D completo:** gera as caixas, os eletrodutos e as eletrocalhas em 3D (necessário para os cortes).

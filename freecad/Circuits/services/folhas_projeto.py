@@ -3,7 +3,8 @@ detalhes (``services.detalhes``) e quantitativos. As folhas montadas pela bancad
 (``detalhes.MARCA_CONTEUDO``) e, no clique seguinte, apagadas e montadas de novo, na ordem; as feitas à mão não
 mudam (vistas postas à mão numa folha da bancada se perdem)."""
 from freecad.Circuits.core import folhas as regras
-from freecad.Circuits.services import detalhes, folhas, pavimentos, quantitativos
+from freecad.Circuits.services import detalhes, folhas, identificacao, pavimentos, quantitativos
+from freecad.Circuits.services import notas as notas_do_projeto
 from freecad.Circuits.services import parametros as servico_parametros
 
 MARCAS_DIAGRAMAS = ("quadro_origem", "multifilar_de", "diagrama_gerador", "legenda_unifilar")
@@ -63,6 +64,10 @@ def _montar(doc, formato, plantas, com_diagramas, com_detalhes, com_quantitativo
         if prefixos and str(getattr(folha, detalhes.MARCA_CONTEUDO, "")).startswith(prefixos):
             detalhes.apagar_folha(doc, folha)
     folhas.renumerar(doc)
+    if plantas:  # o eletroduto mais repetido vai para as notas; a planta mostra só os diferentes
+        notas_do_projeto.atualizar(doc, criar=True)
+        if identificacao.por_fundo_nos_antigos(doc):
+            doc.recompute()
     legenda, notas = _por_nome(doc, "Legenda_simbolos"), _por_nome(doc, "Notas_projeto")
     if plantas:
         for pav in pavimentos_com_desenho(doc):

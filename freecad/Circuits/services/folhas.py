@@ -33,7 +33,7 @@ from freecad.Circuits.core.simbolos import LUZES
 from freecad.Circuits.core import folhas as regras
 from freecad.Circuits.core import tabelas_folha
 from freecad.Circuits.services import parametros as servico_parametros
-from freecad.Circuits.services import pavimentos
+from freecad.Circuits.services import eletrodutos_planta, identificacao, notas, pavimentos
 from freecad.Circuits.services.visibilidade_3d import escondido_pelo_botao
 
 PREFERENCIAS = "User parameter:BaseApp/Preferences/Mod/Circuits"
@@ -53,6 +53,7 @@ ESPESSURA = "EspessuraLinha"  # na folha e em cada desenho dela [mm no papel]; 0
 CAMPOS_COPIADOS = ("Obra", "Cliente", "Desenho", "Responsavel", "Registro", "Revisao")
 ENTRELINHA = 1.1  # da base de uma linha do texto à da seguinte, em alturas do texto (a do Draft some na folha)
 ALTURA_DA_LINHA = 0.75  # da linha da planilha, na tabela dividida (30 px dão 6 mm: mais itens por folha)
+SIMBOLOS = ("Ponto", "Switch", "Outlet", "Lighting")
 MARCAS_3D = ("pasta_3d", "descida_3d", "saida_3d", "prumada_3d", "conexoes_3d_de")
 
 
@@ -481,10 +482,20 @@ def _eh_3d_da_bancada(obj):
     return any(hasattr(obj, marca) for marca in MARCAS_3D) or obj.Name.endswith("_3D")
 
 
+def _camada(obj):
+    """Ordem de pintura: linhas (eletrodutos, paredes), símbolos, textos e fiação, luminárias. O fundo branco dos
+    símbolos encobre o eletroduto que chega à caixa, e o texto da luz fica dentro dela."""
+    if getattr(obj, "Simbolo", "") in LUZES:
+        return 3
+    if hasattr(obj, "Text") or hasattr(obj, "Condutores"):
+        return 2
+    simbolo = getattr(getattr(obj, "Proxy", None), "Type", "") in SIMBOLOS or getattr(obj, "tipo", "") == "tomada"
+    return 1 if simbolo or hasattr(obj, "Simbolo") else 0
+
+
 def objetos_2d(fontes):
     """Objetos desenháveis dentro das fontes (grupos abertos recursivamente), sem as subpastas 3D,
-    os objetos 3D da bancada, as folhas e os escondidos. As luminárias ficam por último: o SVG segue a ordem, e o
-    fundo branco delas encobre o eletroduto que chega ao centro."""
+    os objetos 3D da bancada, as folhas e os escondidos, na ordem de pintura do SVG (``_camada``)."""
     vistos, resultado = set(), []
 
     def visitar(obj):
@@ -502,7 +513,7 @@ def objetos_2d(fontes):
 
     for fonte in fontes:
         visitar(fonte)
-    return sorted(resultado, key=lambda obj: getattr(obj, "Simbolo", "") in LUZES)
+    return sorted(resultado, key=_camada)
 
 
 def _get_svg():
@@ -569,13 +580,22 @@ def limites_do_conteudo(doc, info, provavel):
     return conteudo(doc, info, provavel)[1]
 
 
+def _rotulos_nas_notas(doc):
+    if _lote is None:
+        return eletrodutos_planta.rotulos_nas_notas(doc)
+    if "nas_notas" not in _lote:
+        _lote["nas_notas"] = eletrodutos_planta.rotulos_nas_notas(doc)
+    return _lote["nas_notas"]
+
+
 def _converter(doc, info, fator):
     if info.get("quebrada"):
         return _converter_tabela(doc, info)
     if info["tipo"] == "corte":
         corpos = [regras.svg_do_corte(*_geometria_guardada(doc, *_pontos_do_corte(doc, info)), fator)]
     else:
-        objetos = objetos_2d([doc.getObject(n) for n in info["fontes"]])
+        nas_notas = _rotulos_nas_notas(doc)
+        objetos = [obj for obj in objetos_2d([doc.getObject(n) for n in info["fontes"]]) if obj.Name not in nas_notas]
         corpos = [svg_do_objeto(obj, fator) for obj in objetos]
     return regras.montar_simbolo(corpos, regras.unidades_por_mm(App.Version())), regras.limites_do_svg("".join(corpos))
 
@@ -878,6 +898,8 @@ def inserir(doc, folha, objetos):
         Vistas criadas.
     """
     criadas = []
+    if _lote is None:  # dentro de um lote (Folhas do projeto), a planta já está pronta
+        _preparar_planta(doc)
     for obj in objetos:
         if obj is None or obj.TypeId.startswith("TechDraw::"):
             continue
@@ -1439,6 +1461,14 @@ def ajustar_fonte(vista):
     return True
 
 
+def _preparar_planta(doc):
+    """Antes de levar a planta às folhas: a nota do eletroduto mais repetido de acordo com o projeto (se há
+    quadro de notas) e o fundo branco nos símbolos de projetos antigos."""
+    notas.atualizar(doc)
+    if identificacao.por_fundo_nos_antigos(doc):
+        doc.recompute()
+
+
 def atualizar(doc, folhas=None):
     """Refaz o desenho das vistas 2D e dos cortes a partir do modelo, mantendo o lugar e a escala de cada
     uma; nas tabelas, troca a fonte padrão pela legível (``ajustar_fonte``) e acerta a divisão pelas folhas
@@ -1447,6 +1477,7 @@ def atualizar(doc, folhas=None):
     Returns:
         Quantidade de vistas refeitas.
     """
+    _preparar_planta(doc)
     with em_lote(doc), mantendo_espessuras(doc):
         return _atualizar(doc, folhas)
 
@@ -1456,6 +1487,9 @@ def _atualizar(doc, folhas):
     for folha in folhas or listar_folhas(doc):
         for vista in _vistas(folha):
             info = _info(vista)
+            if info.get("fontes") == [notas.NOME_GRUPO] and doc.getObject(notas.NOME_GRUPO) is None:
+                remover_vista(doc, folha, vista)  # ficou sem notas: a vista mostraria as antigas
+                continue
             if info.get("tipo") == "tabela" and not info.get("quebrada"):
                 _garantir_espessura(vista, "da folha")
                 total += ajustar_fonte(vista)

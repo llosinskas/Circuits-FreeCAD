@@ -37,7 +37,18 @@ APARENTE = "Aparente"
 INSTALACOES = [TETO, PISO, APARENTE]
 ALTURA_PADRAO = {TETO: 2800.0, PISO: -50.0, APARENTE: 2800.0}  # do piso ao eixo do eletroduto [mm]
 TIPOS = ["Flexível", "Rígido"]
-MATERIAIS = ["PVC", "Aço galvanizado"]
+# Os valores ficam gravados nos projetos ("PVC" e "Aço galvanizado" são os das versões antigas): não renomeie.
+MATERIAIS = ["PVC", "Aço galvanizado", "PVC reforçado", "PEAD", "Alumínio"]
+# (tipo, material) -> (nome na janela, nome nas listas e notas, nome curto na planta, cor do tubo 3D)
+CATALOGO_MATERIAIS = {
+    ("Flexível", "PVC"): ("PVC normal (corrugado leve, amarelo)", "PVC flexível normal", "PVC normal", "Amarelo"),
+    ("Flexível", "PVC reforçado"): ("PVC reforçado (corrugado, laranja)", "PVC flexível reforçado", "reforçado", "Laranja"),
+    ("Flexível", "PEAD"): ("PEAD (corrugado, para enterrar)", "PEAD corrugado", "PEAD", "Preto"),
+    ("Flexível", "Aço galvanizado"): ("Aço galvanizado (metálico flexível)", "Aço galvanizado", "aço galv. flexível", "Cinza"),
+    ("Rígido", "PVC"): ("PVC rígido", "PVC rígido", "PVC rígido", "Cinza"),
+    ("Rígido", "Aço galvanizado"): ("Aço galvanizado", "Aço galvanizado", "aço galv.", "Cinza"),
+    ("Rígido", "Alumínio"): ("Alumínio", "Alumínio", "alumínio", "Cinza"),
+}
 
 TOLERANCIA_MM = 50.0
 TOLERANCIA_ALTURA_MM = 10.0  # alturas mais próximas que isto são a mesma
@@ -165,10 +176,64 @@ def itens_de_legenda(instalacoes, tamanho):
 
 
 def especificacao(trecho):
-    """'PVC rígido 3/4"', 'Aço galvanizado 1"' ou 'PVC flexível 3/4"'."""
-    if trecho["material"] == "Aço galvanizado":
-        return f'Aço galvanizado {trecho["diametro"]}"'
-    return f'PVC {"rígido" if trecho["tipo"] == "Rígido" else "flexível"} {trecho["diametro"]}"'
+    """'PVC rígido 3/4"', 'Aço galvanizado 1"', 'PVC flexível reforçado 3/4"' ou 'PEAD corrugado 2"'."""
+    return f'{_nomes(trecho["tipo"], trecho["material"])[1]} {trecho["diametro"]}"'
+
+
+def materiais_do_tipo(tipo):
+    """Materiais em que existe o eletroduto Flexível ou Rígido, na ordem da janela."""
+    return [material for do_tipo, material in CATALOGO_MATERIAIS if do_tipo == tipo]
+
+
+def nome_na_janela(tipo, material):
+    return _nomes(tipo, material)[0]
+
+
+def cor_do_material(tipo, material):
+    """Cor do tubo 3D, a usual de mercado."""
+    return _nomes(tipo, material)[3]
+
+
+def _nomes(tipo, material):
+    if (tipo, material) in CATALOGO_MATERIAIS:
+        return CATALOGO_MATERIAIS[tipo, material]
+    nome = f"{material} {str(tipo).lower()}"  # combinação feita à mão no editor de propriedades
+    return nome, nome, nome, "Cinza"
+
+
+def aviso_do_material(tipo, material, instalacao):
+    """Texto quando o material não é o usual para o lugar; vazio se serve. Prática de obra: confira o catálogo."""
+    if (tipo, material) == ("Flexível", "PVC") and instalacao == PISO:
+        return "No piso ou contrapiso é usual o PVC reforçado: o normal amassa na concretagem."
+    if (tipo, material) == ("Flexível", "PVC") and instalacao == APARENTE:
+        return "O corrugado normal é para embutir em parede: aparente, use o rígido."
+    if material == "PEAD" and instalacao != PISO:
+        return "O PEAD corrugado é para redes enterradas."
+    return ""
+
+
+# --- o valor que mais se repete vai para as notas ----------------------------------------------------
+
+def valor(caminho):
+    return str(caminho["diametro"]), str(caminho["tipo"]), str(caminho["material"])
+
+
+def valor_mais_repetido(caminhos):
+    """(diâmetro, tipo, material) da maioria dos eletrodutos; no empate, o de mais metros. None sem eletrodutos.
+
+    Os lances de um mesmo eletroduto (mesmo ``nome``) contam uma vez."""
+    nomes, metros = {}, {}
+    for caminho in caminhos:
+        chave = valor(caminho)
+        nomes.setdefault(chave, set()).add(caminho["nome"])
+        metros[chave] = metros.get(chave, 0.0) + sum(math.dist(a, b) for a, b in zip(caminho["pontos"], caminho["pontos"][1:]))
+    return max(nomes, key=lambda chave: (len(nomes[chave]), metros[chave]), default=None)
+
+
+def nota_do_valor(chave):
+    """Nota do projeto com o eletroduto que não é escrito nas folhas."""
+    diametro, tipo, material = chave
+    return f'Eletrodutos sem indicação na planta: {_nomes(tipo, material)[1]} Ø{diametro}".'
 
 
 def _diametro_externo(diametro):
@@ -545,8 +610,9 @@ def materiais(resultado):
             for (g, i, e, u), q in sorted(somas.items())]
 
 
-def rotulos(caminhos, afastamento=120.0, evitar=(), distancia_minima=500.0):
-    """Texto do diâmetro de cada eletroduto (e a altura do lance, ``rotulo_altura``, se houver),
+def rotulos(caminhos, afastamento=120.0, evitar=(), distancia_minima=500.0, padrao=None):
+    """Texto do diâmetro de cada eletroduto (o material, se não é o do ``padrao``, de ``valor_mais_repetido``,
+    e a altura do lance, ``rotulo_altura``, se houver),
     no meio do trecho mais longo e afastado da linha, à esquerda do sentido de leitura (o texto
     nunca fica de cabeça para baixo, e os fios de ``core.ocupacao`` ficam do outro lado).
 
@@ -573,9 +639,13 @@ def rotulos(caminhos, afastamento=120.0, evitar=(), distancia_minima=500.0):
             ux, uy = -ux, -uy
         if any(math.hypot(px - mx, py - my) < distancia_minima for px, py in evitar):
             mx, my = a[0] + (b[0] - a[0]) / 4, a[1] + (b[1] - a[1]) / 4
+        partes = [f'Ø{caminho["diametro"]}"']
+        if padrao is not None and valor(caminho)[1:] != tuple(padrao[1:]):
+            partes.append(_nomes(caminho["tipo"], caminho["material"])[2])
+        if caminho.get("rotulo_altura"):
+            partes.append(caminho["rotulo_altura"])
         resultado.append((round(mx - uy * afastamento, 6), round(my + ux * afastamento, 6),
-                          math.degrees(math.atan2(uy, ux)),
-                          f'Ø{caminho["diametro"]}"' + (f' {caminho["rotulo_altura"]}' if caminho.get("rotulo_altura") else "")))
+                          math.degrees(math.atan2(uy, ux)), " ".join(partes)))
     return resultado
 
 

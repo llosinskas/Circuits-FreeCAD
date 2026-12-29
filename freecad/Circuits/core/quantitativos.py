@@ -66,13 +66,33 @@ def _secao(valor):
     return f"{float(valor):g}".replace(".", ",")
 
 
+def com_material(verticais, eletrodutos):
+    """As verticais com a ``especificacao`` (material) dos eletrodutos do mesmo diâmetro e pavimento, quando eles
+    são todos do mesmo material; com mais de um, a vertical fica só com o diâmetro.
+
+    Args:
+        eletrodutos: [(especificação, diâmetro, pavimento)] dos trechos horizontais.
+    """
+    nomes = {}
+    for especificacao, diametro, pavimento in eletrodutos:
+        nomes.setdefault((pavimento, diametro), set()).add(especificacao)
+    resultado = []
+    for vertical in verticais:
+        iguais = nomes.get((vertical.get("pavimento", ""), vertical["diametro"]), ())
+        nome = next(iter(iguais)) if len(iguais) == 1 else ""
+        if nome.endswith('"') and not vertical.get("especificacao"):  # sem as aspas, só o diâmetro: sem material
+            vertical = dict(vertical, especificacao=nome)
+        resultado.append(vertical)
+    return resultado
+
+
 def montar(pontos=(), eletrodutos=(), componentes_quadros=(), fios=None, verticais=(), aterramento=()):
     """Linhas do quantitativo.
 
     Args:
         pontos: dicionários com ``grupo`` ('Pontos', 'Interruptores' ou 'Quadros'),
             ``item``, ``especificacao`` e ``caixa`` (chave de ``CAIXAS`` ou None).
-        eletrodutos: pares (diâmetro nominal, comprimento [mm]).
+        eletrodutos: pares (diâmetro nominal ou especificação, como 'PEAD corrugado 1"', comprimento [mm]).
         componentes_quadros: itens de ``core.quadro.componentes`` de todos os quadros.
         fios: {(seção [mm²], função): metros}, de ``core.rede.analisar``.
         verticais: verticais de ``core.rede.analisar`` (usa ``diametro`` e ``comprimento`` em m).
@@ -94,10 +114,12 @@ def montar(pontos=(), eletrodutos=(), componentes_quadros=(), fios=None, vertica
             somar("Caixas", CAIXAS[ponto["caixa"]], "", "un", 1)
     for diametro, comprimento_mm in eletrodutos:
         if comprimento_mm > 0:
-            somar("Eletrodutos", "Eletroduto", f"{diametro}\" (inclui {PERDA_ELETRODUTO:.0%} de perdas)", "m",
+            nome = diametro if diametro.endswith('"') else f'{diametro}"'
+            somar("Eletrodutos", "Eletroduto", f"{nome} (inclui {PERDA_ELETRODUTO:.0%} de perdas)", "m",
                   comprimento_mm / 1000.0 * (1 + PERDA_ELETRODUTO))
     for vertical in verticais:
-        somar("Eletrodutos", "Eletroduto", f"{vertical['diametro']}\" verticais (inclui {PERDA_ELETRODUTO:.0%} de perdas)",
+        nome = vertical.get("especificacao") or f"{vertical['diametro']}\""
+        somar("Eletrodutos", "Eletroduto", f"{nome} verticais (inclui {PERDA_ELETRODUTO:.0%} de perdas)",
               "m", vertical["comprimento"] * (1 + PERDA_ELETRODUTO))
     for (secao, funcao), metros in (fios or {}).items():
         somar("Fios e cabos", CABO, f"{_secao(secao)} mm² - {FUNCOES_FIO.get(funcao, funcao)}", "m", metros)

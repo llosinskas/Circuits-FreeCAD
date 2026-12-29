@@ -54,16 +54,32 @@ def _posicao_inicial(doc):
     return _canto_livre(doc)
 
 
+def nota_dos_eletrodutos(doc):
+    from freecad.Circuits.services import eletrodutos_planta  # aqui, porque ele chega à legenda, que este usa
+    return eletrodutos_planta.nota_dos_eletrodutos(doc)
+
+
+def atualizar(doc, criar=False):
+    """Refaz o quadro de notas se a nota dos eletrodutos mudou. Sem o quadro, só com ``criar``."""
+    quadro, nota = doc.getObject(NOME_GRUPO), nota_dos_eletrodutos(doc)
+    if quadro is None and not (criar and nota):
+        return
+    if quadro is None or getattr(quadro, "nota_eletrodutos", "") != nota:
+        gerar_notas(doc)
+
+
 def gerar_notas(doc):
-    """Recria na planta o quadro de notas, a partir da planilha de notas.
+    """Recria na planta o quadro de notas, a partir da planilha de notas, e, por último, a nota do eletroduto
+    que mais se repete (``services.eletrodutos_planta.nota_dos_eletrodutos``), que não é escrito nas folhas.
 
     O quadro fica onde estava (se o usuário o moveu) ou embaixo da legenda.
 
     Returns:
-        Quantidade de notas desenhadas (0 se a planilha não existe ou está vazia).
+        Quantidade de notas desenhadas (0 sem notas na planilha e sem eletrodutos).
     """
     planilha = planilha_de_notas(doc, criar=False)
-    blocos = regras.formatar(ler_notas(planilha)) if planilha is not None else []
+    nota = nota_dos_eletrodutos(doc)
+    blocos = regras.formatar((ler_notas(planilha) if planilha is not None else []) + [nota])
     altura_texto = TAMANHO_PADRAO * 0.6 * escala_padrao()
 
     anterior = doc.getObject(NOME_GRUPO)
@@ -81,6 +97,8 @@ def gerar_notas(doc):
 
     grupo = doc.addObject("App::DocumentObjectGroup", NOME_GRUPO)
     grupo.Label = "Notas do projeto"
+    grupo.addProperty("App::PropertyString", "nota_eletrodutos", "Notas", "Nota do eletroduto que mais se repete")
+    grupo.nota_eletrodutos = nota
     passo = altura_texto * 1.7
     titulo = Draft.make_text("NOTAS", placement=App.Placement(posicao, App.Rotation()), height=altura_texto * 1.2)
     grupo.addObject(titulo)

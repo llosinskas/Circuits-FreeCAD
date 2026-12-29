@@ -11,6 +11,7 @@ em mA, corrente de curto em kA, resistência de aterramento em Ω.
 ESQUEMAS = ("TN-S", "TN-C-S", "TT")
 ISOLACOES = ("PVC", "EPR", "XLPE")
 MATERIAIS = ("cobre", "aluminio")
+ELETRODUTOS = ("PVC", "PVC reforçado", "PEAD")
 
 # nome -> (padrão, rótulo na planilha, dica)
 CAMPOS = {
@@ -37,6 +38,13 @@ CAMPOS = {
     "simbolos_descida_caixas": ("S", "Símbolo de descida em cada caixa",
                                 "S: símbolo de subida/descida em toda caixa fora da altura do eletroduto; "
                                 "N: só nas mudanças de altura entre eletrodutos e nas eletrocalhas"),
+    "eletroduto_teto": ("PVC", "Eletroduto no teto e na parede",
+                        "Material do flexível na Fiação automática e na janela Eletroduto: PVC (normal), "
+                        "PVC reforçado ou PEAD"),
+    "eletroduto_piso": ("PVC", "Eletroduto no piso", "Material do flexível no piso: PVC (normal), PVC reforçado ou PEAD"),
+    "eletroduto_nas_notas": ("S", "Eletroduto mais usado nas notas",
+                             "S: nas folhas, o eletroduto que mais se repete vai para as notas e a planta só mostra "
+                             "os diferentes; N: a planta mostra todos"),
     # carimbo das folhas (``core.folhas.CARIMBO_DO_PROJETO``): mudar aqui muda todas as folhas
     "projeto": ("", "Carimbo: projeto", "Nome do projeto nas folhas; em branco, o nome do documento"),
     "obra": ("", "Carimbo: obra / endereço", "Aparece no carimbo de todas as folhas"),
@@ -66,6 +74,9 @@ _ESCOLHAS = {
     "curva_iluminacao": ("B", "C", "D"),
     "curva_tomadas": ("B", "C", "D"),
     "simbolos_descida_caixas": ("S", "N"),
+    "eletroduto_teto": ELETRODUTOS,
+    "eletroduto_piso": ELETRODUTOS,
+    "eletroduto_nas_notas": ("S", "N"),
 }
 
 

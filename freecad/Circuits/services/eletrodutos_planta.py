@@ -17,7 +17,7 @@ import FreeCAD as App
 from freecad.Circuits.core import alturas as regras_alturas
 from freecad.Circuits.core import pecas_eletroduto as regras
 from freecad.Circuits.objects.ponto import create_ponto
-from freecad.Circuits.services import bandejas, eletrodutos, pavimentos, rede, visibilidade_3d
+from freecad.Circuits.services import bandejas, eletrodutos, parametros, pavimentos, rede, visibilidade_3d
 
 ALTURA_TEXTO = 120.0
 
@@ -27,6 +27,22 @@ def _propriedade_enum(obj, nome, opcoes, valor, dica):
         obj.addProperty("App::PropertyEnumeration", nome, "Conduit", dica)
         setattr(obj, nome, list(opcoes))
     setattr(obj, nome, valor)
+
+
+def _completar_materiais(obj):
+    """Os eletrodutos de projetos antigos ganham os materiais novos na lista, com a escolha deles mantida."""
+    if not hasattr(obj, "Material") or not hasattr(obj, "getEnumerationsOfProperty"):
+        return
+    if list(obj.getEnumerationsOfProperty("Material") or []) != regras.MATERIAIS:
+        atual = _texto(obj.Material)
+        obj.Material = list(regras.MATERIAIS)
+        obj.Material = atual if atual in regras.MATERIAIS else regras.MATERIAIS[0]
+
+
+def _pintar_tubo(obj, antes):
+    """Cor do tubo 3D pelo material, se ela ainda é a do material de ``antes`` (e não a que o usuário escolheu)."""
+    if hasattr(obj, "Cor") and _texto(obj.Cor) in ("Amarelo", regras.cor_do_material(*antes)):
+        obj.Cor = regras.cor_do_material(_texto(obj.Tipo), _texto(obj.Material))
 
 
 def marcar(doc, objetos, diametro="3/4", tipo="Flexível", material="PVC", instalacao=regras.TETO, altura=None,
@@ -41,9 +57,13 @@ def marcar(doc, objetos, diametro="3/4", tipo="Flexível", material="PVC", insta
     destino = pavimento if pavimento is not None else (pavimentos.pavimento_para_insercao(doc) if linhas else None)
     for obj in linhas:
         eletrodutos._preparar_caminho(obj)
+        antes = _texto(obj.Tipo), _texto(getattr(obj, "Material", "PVC") or "PVC")
+        _completar_materiais(obj)
         obj.Diametro = str(diametro)
         obj.Tipo = tipo
-        _propriedade_enum(obj, "Material", regras.MATERIAIS, material, "PVC ou aço galvanizado")
+        _propriedade_enum(obj, "Material", regras.MATERIAIS, material,
+                          "PVC (normal), PVC reforçado ou PEAD no flexível; PVC, aço galvanizado ou alumínio no rígido")
+        _pintar_tubo(obj, antes)
         _gravar_instalacao(obj, instalacao)
         obj.Altura3D = float(regras.ALTURA_PADRAO[instalacao] if altura is None else altura)
         eletrodutos._preparar_caminho(obj)  # refaz o raio das curvas com o tipo novo
@@ -85,6 +105,7 @@ def aplicar_estilo(obj, pela_instalacao=False):
     """
     if not hasattr(obj, "Points"):
         return False
+    _completar_materiais(obj)
     mudou = False
     instalacao = _texto(getattr(obj, "Instalacao", regras.TETO) or regras.TETO)
     alturas = rede.alturas_do_eletroduto(obj)
@@ -275,12 +296,15 @@ def _remover_rotulos(doc):
         doc.removeObject(obj.Name)
 
 
-def _novo_texto(doc, pav, x, y, z, conteudo, angulo=0.0):
+def _novo_texto(doc, pav, x, y, z, conteudo, angulo=0.0, dono=""):
     texto = Draft.make_text([conteudo], placement=App.Placement(App.Vector(x, y, z),
                                                                  App.Rotation(App.Vector(0, 0, 1), angulo)),
                             height=ALTURA_TEXTO)
     texto.addProperty("App::PropertyString", "rotulo_eletroduto", "Conduit", "Texto do eletroduto na planta")
     texto.rotulo_eletroduto = conteudo
+    if dono:
+        texto.addProperty("App::PropertyString", "eletroduto_do_rotulo", "Conduit", "Eletroduto que o texto descreve")
+        texto.eletroduto_do_rotulo = dono
     if pav is not None:
         pavimentos.pasta(doc, pav, "eletrodutos").addObject(texto)
     return texto
@@ -297,8 +321,44 @@ def _ponto_de_saida(doc, pav, x, y, z):
     return ponto
 
 
+def valor_mais_repetido(doc):
+    """(diâmetro, tipo, material) da maioria dos eletrodutos do projeto; None sem eletrodutos na planta."""
+    return regras.valor_mais_repetido([caminho(obj) for obj in rede.listar_eletrodutos(doc) if hasattr(obj, "Points")])
+
+
+def nota_dos_eletrodutos(doc):
+    """Nota com o eletroduto mais repetido, para o quadro de notas (vazia sem eletrodutos ou com o parâmetro
+    ``eletroduto_nas_notas`` em N)."""
+    if parametros.ler(doc)["eletroduto_nas_notas"] != "S":
+        return ""
+    chave = valor_mais_repetido(doc)
+    return regras.nota_do_valor(chave) if chave else ""
+
+
+def rotulos_nas_notas(doc):
+    """Nomes dos textos de diâmetro que a folha não precisa mostrar: os do eletroduto que está nas notas.
+
+    Só com o quadro de notas desenhado e dizendo o valor de agora; senão, a planta mostra todos.
+    O texto com a altura do lance (``+2,80``) fica.
+    """
+    quadro = doc.getObject("Notas_projeto")
+    chave = valor_mais_repetido(doc) if getattr(quadro, "nota_eletrodutos", "") else None
+    if chave is None or quadro.nota_eletrodutos != regras.nota_do_valor(chave):
+        return set()
+    valores = {obj.Name: regras.valor(caminho(obj)) for obj in rede.listar_eletrodutos(doc) if hasattr(obj, "Points")}
+    um_so = {v for v in valores.values() if v[0] == chave[0]} == {chave}
+    texto = f'Ø{chave[0]}"'
+    achados = set()
+    for obj in doc.Objects:
+        if getattr(obj, "rotulo_eletroduto", "") == texto:
+            dono = valores.get(getattr(obj, "eletroduto_do_rotulo", ""))
+            if dono == chave or (dono is None and um_so):  # os textos de antes não dizem de quem são
+                achados.add(obj.Name)
+    return achados
+
+
 def anotar(doc, resultados=None):
-    """Recria o diâmetro de cada eletroduto, as siglas das peças (C90, C45, CT, CX) e os pontos das
+    """Recria o diâmetro de cada eletroduto (com o material, nos diferentes do mais repetido), as siglas das peças (C90, C45, CT, CX) e os pontos das
     saídas de eletrocalha (SH horizontal, SV vertical) na planta.
 
     Returns:
@@ -311,15 +371,18 @@ def anotar(doc, resultados=None):
     for obj in rede.listar_eletrodutos(doc):
         if hasattr(obj, "Points"):
             por_pavimento.setdefault(_nome_pavimento(doc, obj), []).extend(caminhos_do_eletroduto(obj))
+    padrao = regras.valor_mais_repetido([c for caminhos in por_pavimento.values() for c in caminhos])
     total = 0
     for pav_nome, caminhos in por_pavimento.items():
         pav = pavimentos.por_nome(doc, pav_nome) if pav_nome else None
         z = pavimentos.elevacao(pav) if pav is not None else 0.0
         siglas = regras.siglas(resultados.get(pav_nome, {"pecas": []}))
-        for x, y, angulo, conteudo in regras.rotulos(caminhos, evitar=[(sx, sy) for sx, sy, _ in siglas]):
+        rotulos = [(c["nome"], r) for c in caminhos
+                   for r in regras.rotulos([c], evitar=[(sx, sy) for sx, sy, _ in siglas], padrao=padrao)]
+        for dono, (x, y, angulo, conteudo) in rotulos:
             if 90.0 < abs(angulo) <= 180.0:  # texto sempre de baixo para cima ou da esquerda para a direita
                 angulo -= 180.0 if angulo > 0 else -180.0
-            _novo_texto(doc, pav, x, y, z, conteudo, angulo)
+            _novo_texto(doc, pav, x, y, z, conteudo, angulo, dono)
             total += 1
         for x, y, sigla in siglas:
             _novo_texto(doc, pav, x + ALTURA_TEXTO, y + ALTURA_TEXTO, z, sigla)

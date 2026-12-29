@@ -687,6 +687,73 @@ def geometria_luz(diametro, potencia="", circuito="", comando="", angulo=0.0, si
     return [("circulo", cx, cy, raio), linhas[0]] + contorno + linhas[1:]
 
 
+def fundos(primitivas):
+    """Contornos fechados do símbolo, pintados de branco embaixo dos traços: a linha do eletroduto, que chega à
+    caixa, não aparece dentro dele. As linhas soltas (a que prende à parede, setas) ficam sem fundo.
+
+    Returns:
+        [("circulo", x, y, raio) ou ("poligono", [(x, y), ...])], sem os que ficam dentro de outro.
+    """
+    achados, k = [], 0
+    while k < len(primitivas):
+        p = primitivas[k]
+        poligono = None
+        if p[0] == "circulo":
+            achados.append(tuple(p))
+        elif p[0] == "arco" and _tem_corda(p, primitivas):
+            angulos = [math.radians(p[4] + (p[5] - p[4]) * n / 36.0) for n in range(37)]
+            achados.append(("poligono", [(p[1] + p[3] * math.cos(a), p[2] + p[3] * math.sin(a)) for a in angulos]))
+        elif p[0] == "linha":
+            poligono = _poligono(primitivas[k:k + 3], 3) or _poligono(primitivas[k:k + 4], 4)
+            if poligono:
+                achados.append(("poligono", poligono))
+        k += len(poligono) if poligono else 1
+    caixas = [_caixa_do_fundo(f) for f in achados]
+    return [f for i, f in enumerate(achados)
+            if not any(_dentro(caixas[i], c) and (c != caixas[i] or j < i) for j, c in enumerate(caixas) if j != i)]
+
+
+def _igual(a, b):
+    return math.dist(a, b) <= 1e-6 * (1 + abs(a[0]) + abs(a[1]))
+
+
+def _tem_corda(arco, primitivas):
+    """Se uma linha do símbolo fecha o arco de meia volta, passando pelas duas pontas dele."""
+    _, cx, cy, raio, inicio, fim = arco
+    if abs(fim - inicio - 180.0) > 1e-6:
+        return False
+    pontas = [(cx + raio * math.cos(math.radians(a)), cy + raio * math.sin(math.radians(a))) for a in (inicio, fim)]
+    return any(p[0] == "linha" and all(abs(math.dist(p[1:3], q) + math.dist(q, p[3:5]) - math.dist(p[1:3], p[3:5]))
+                                       <= 1e-6 * (1 + raio) for q in pontas) for p in primitivas)
+
+
+def _poligono(linhas, lados):
+    """Vértices, em ordem, se as linhas dadas (em qualquer sentido) fecham um polígono; senão None."""
+    if len(linhas) < lados or any(p[0] != "linha" for p in linhas):
+        return None
+    sobram = [(p[1:3], p[3:5]) for p in linhas[1:]]
+    pontos = [linhas[0][1:3], linhas[0][3:5]]
+    while sobram:
+        proxima = next((s for s in sobram if _igual(s[0], pontos[-1]) or _igual(s[1], pontos[-1])), None)
+        if proxima is None:
+            return None
+        sobram.remove(proxima)
+        pontos.append(proxima[1] if _igual(proxima[0], pontos[-1]) else proxima[0])
+    return pontos[:-1] if _igual(pontos[0], pontos[-1]) else None
+
+
+def _caixa_do_fundo(fundo):
+    if fundo[0] == "circulo":
+        return limites_de([fundo])
+    xs, ys = zip(*fundo[1])
+    return min(xs), min(ys), max(xs), max(ys)
+
+
+def _dentro(a, b):
+    folga = 1e-6 * (1 + abs(b[2] - b[0]))
+    return a[0] >= b[0] - folga and a[1] >= b[1] - folga and a[2] <= b[2] + folga and a[3] <= b[3] + folga
+
+
 def limites_de(primitivas):
     """Caixa envolvente de uma lista de primitivas: (xmin, ymin, xmax, ymax)."""
     xs, ys = [], []

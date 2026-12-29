@@ -597,6 +597,10 @@ def scenario(doc):
     folha_do_corte.EspessuraLinha = 0.2
     result["steps"]["espessura"] = [servico_folhas.aplicar_espessuras(doc), sorted(
         servico_folhas._info(v).get("espessura", 0) for v in servico_folhas._vistas(folha_do_corte))]
+    notas_da_planta = doc.getObject("Notas_projeto")
+    result["steps"]["eletroduto_nas_notas"] = [
+        getattr(notas_da_planta, "nota_eletrodutos", None),
+        len(importlib.import_module("freecad.Circuits.services.eletrodutos_planta").rotulos_nas_notas(doc))]
     folhas_bancada = [o for o in doc.Objects if o.TypeId == "TechDraw::DrawPage"]
     result["steps"]["detalhamentos"] = {
         "detalhes": sorted(o.Label for o in doc.Objects if hasattr(o, "detalhe_tipico")),

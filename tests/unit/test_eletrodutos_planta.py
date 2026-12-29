@@ -123,6 +123,44 @@ class TestServico(unittest.TestCase):
         caminho = self.servico.caminho(antigo)
         self.assertEqual((caminho["tipo"], caminho["material"], caminho["instalacao"]), ("Flexível", "PVC", regras.TETO))
 
+    def test_projeto_antigo_ganha_os_materiais_novos(self):
+        class ComOpcoes(Linha):
+            opcoes = ["PVC", "Aço galvanizado"]
+
+            def getEnumerationsOfProperty(self, nome):
+                return self.opcoes
+
+            def __setattr__(self, nome, valor):
+                if nome == "Material" and isinstance(valor, list):
+                    self.__dict__["opcoes"], valor = valor, valor[0]
+                object.__setattr__(self, nome, valor)
+
+        linha = ComOpcoes("A", [(0, 0), (3000, 0)], Diametro="3/4", Altura3D=2800.0, Instalacao=regras.TETO)
+        linha.Material = "Aço galvanizado"
+        self.servico.aplicar_estilo(linha)
+        self.assertEqual((linha.Material, linha.opcoes), ("Aço galvanizado", regras.MATERIAIS))
+
+    def test_rotulos_que_estao_nas_notas(self):
+        def texto(nome, conteudo, dono=None):
+            obj = types.SimpleNamespace(Name=nome, rotulo_eletroduto=conteudo)
+            if dono is not None:
+                obj.eletroduto_do_rotulo = dono
+            return obj
+        a, b = (Linha(n, [(0, 0), (3000, 0)], Diametro="3/4", Altura3D=2800.0) for n in "AB")
+        c = Linha("C", [(0, 0), (3000, 0)], Diametro="3/4", Altura3D=2800.0, Material="PEAD")
+        d = Linha("D", [(0, 0), (3000, 0)], Diametro="1", Altura3D=2800.0)
+        notas = types.SimpleNamespace(Name="Notas_projeto", nota_eletrodutos=regras.nota_do_valor(("3/4", "Flexível", "PVC")))
+        textos = [texto("ra", 'Ø3/4"', "A"), texto("rb", 'Ø3/4" +2,80', "B"), texto("rc", 'Ø3/4"', "C"),
+                  texto("rd", 'Ø1"', "D"), texto("sigla", "C90"), texto("antigo", 'Ø3/4"')]
+        objetos = {o.Name: o for o in [a, b, c, d, notas, *textos]}
+        doc = types.SimpleNamespace(Objects=list(objetos.values()), getObject=objetos.get)
+        with mock.patch.object(self.servico.rede, "listar_eletrodutos", return_value=[a, b, c, d]):
+            self.assertEqual(self.servico.rotulos_nas_notas(doc), {"ra"})
+            c.Material = "PVC"  # um material só nesse diâmetro: o rótulo antigo, sem dono, também é o da nota
+            self.assertEqual(self.servico.rotulos_nas_notas(doc), {"ra", "rc", "antigo"})
+            notas.nota_eletrodutos = "outra"
+            self.assertEqual(self.servico.rotulos_nas_notas(doc), set())  # a nota não diz o valor: tudo na planta
+
     def test_encaixar_junta_as_pontas_dos_eletrodutos(self):
         a = Linha("A", [(0, 0), (6000, 0)], Diametro="3/4", Altura3D=2800.0)
         b = Linha("B", [(3000, 200), (3000, 3000)], Diametro="3/4", Altura3D=2800.0)

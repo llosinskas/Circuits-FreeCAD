@@ -114,7 +114,8 @@ def componentes(doc):
                 lista.append(c)
             elif rede.eh_eletroduto(obj):
                 lista.append(_de_linha(doc, obj, "Eletrodutos", f"Eletroduto Ø{getattr(obj, 'Diametro', '')}\" "
-                                       f"{getattr(obj, 'Tipo', '')} {getattr(obj, 'Instalacao', '')}".strip(),
+                                       f"{getattr(obj, 'Tipo', '')} {getattr(obj, 'Material', '')} "
+                                       f"{getattr(obj, 'Instalacao', '')}".replace("  ", " ").strip(),
                                        _mm(obj.Altura3D) if hasattr(obj, "Altura3D") else None))
             elif bandejas.eh_bandeja(obj):
                 lista.append(_de_linha(doc, obj, "Eletrocalhas", f"{obj.TipoBandeja} {_mm(obj.Largura):.0f} × "

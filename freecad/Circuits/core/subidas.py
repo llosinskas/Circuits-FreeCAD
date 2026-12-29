@@ -250,7 +250,8 @@ def materiais(dados, t):
         n = max(1, int(dados.get("Quantidade", 1)))
         nominal = str(dados["DiametroEletroduto"])
         rigido = str(dados.get("TipoEletroduto", "Rígido")) == "Rígido"
-        espec = f'{dados.get("MaterialEletroduto", "PVC")} {"rígido" if rigido else "flexível"} {nominal}"'
+        espec = pecas_eletroduto.especificacao({"diametro": nominal, "tipo": "Rígido" if rigido else "Flexível",
+                                                "material": str(dados.get("MaterialEletroduto", "PVC"))})
         grupo = pecas_eletroduto.GRUPO
         itens = []
         if rigido:
@@ -259,7 +260,7 @@ def materiais(dados, t):
         abracadeiras = math.ceil(t["comprimento"] / pecas_eletroduto.ESPACO_ABRACADEIRA_MM - 1e-9) * n
         itens.append(_item(pecas_eletroduto.GRUPO_FIXACAO, "Abraçadeira tipo D", f'{nominal}", na prumada', abracadeiras))
         itens.append(_item(grupo, SELAGEM, f'{n} × Ø{nominal}"', lajes))
-        return [{"diametro": nominal, "comprimento": round(metros * n, 3)}], [i for i in itens if i["quantidade"]]
+        return [{"diametro": nominal, "comprimento": round(metros * n, 3), "especificacao": espec}], [i for i in itens if i["quantidade"]]
     if tipo == ELETROCALHA:
         largura, aba = float(dados["LarguraEletrocalha"]), float(dados["AbaEletrocalha"])
         medida = bandejas.medida(largura, aba)

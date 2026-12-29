@@ -112,7 +112,7 @@ class TestPecasEMateriais(unittest.TestCase):
 
     def test_materiais_do_eletroduto(self):
         tubos, itens = s.materiais(dados(Quantidade=2), self.t)
-        self.assertEqual(tubos, [{"diametro": "1", "comprimento": 23.6}])  # 2 × 11,8 m, perda nos quantitativos
+        self.assertEqual(tubos, [{"diametro": "1", "comprimento": 23.6, "especificacao": 'PVC rígido 1"'}])  # 2 × 11,8 m, perda nos quantitativos
         q = {i["item"]: i["quantidade"] for i in itens}
         self.assertEqual(q["Luva"], 2 * 3)  # rígido: barras de 3 m
         self.assertEqual(q["Abraçadeira tipo D"], 2 * 8)
@@ -233,7 +233,8 @@ class TestServico(unittest.TestCase):
         self.assertIn("Eletrocalha perfurada", {i["item"] for i in itens})
         self.subida.Tipo = s.ELETRODUTO
         verticais_, _ = self.servico.materiais(self.doc)
-        self.assertEqual(verticais_, [{"diametro": "1", "comprimento": 11.8, "pavimento": "Térreo"}])
+        self.assertEqual(verticais_, [{"diametro": "1", "comprimento": 11.8, "especificacao": 'PVC rígido 1"',
+                                       "pavimento": "Térreo"}])
 
 
 if __name__ == "__main__":

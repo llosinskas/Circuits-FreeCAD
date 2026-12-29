@@ -12,9 +12,14 @@ from unittest import mock
 from tests import ROOT  # noqa: F401  (configura o caminho do pacote)
 from freecad.Circuits.core import folhas as regras
 
-MODULOS_FREECAD = ("FreeCAD", "FreeCADGui", "Part", "Draft", "TechDraw", "Spreadsheet")
+MODULOS_FREECAD = ("FreeCAD", "FreeCADGui", "Part", "Draft", "TechDraw", "Spreadsheet", "Sketcher")
 RECARREGAR = ("freecad.Circuits.services.folhas", "freecad.Circuits.services.pavimentos",
-              "freecad.Circuits.services.parametros")
+              "freecad.Circuits.services.parametros", "freecad.Circuits.services.eletrodutos_planta",
+              "freecad.Circuits.services.identificacao", "freecad.Circuits.services.notas",
+              "freecad.Circuits.services.legenda", "freecad.Circuits.services.eletrodutos",
+              "freecad.Circuits.services.rede", "freecad.Circuits.services.bandejas",
+              "freecad.Circuits.services.planilhas", "freecad.Circuits.services.alinhamento",
+              "freecad.Circuits.services.tomadas", "freecad.Circuits.objects.ponto", "freecad.Circuits.objects.switch")
 
 
 class ParametrosFalsos:
@@ -144,7 +149,39 @@ class TestFolhasServico(unittest.TestCase):
         with mock.patch.object(self.s, "_eh_3d_da_bancada", return_value=False), \
                 mock.patch.object(self.s, "_eh_grupo", return_value=False), \
                 mock.patch.object(self.s, "_visivel", return_value=True):
-            self.assertEqual([o.Name for o in self.s.objetos_2d([luz, tomada, eletroduto])], ["T", "E", "L"])
+            self.assertEqual([o.Name for o in self.s.objetos_2d([luz, tomada, eletroduto])], ["E", "T", "L"])
+
+    def test_textos_por_cima_dos_simbolos_e_linhas_por_baixo(self):
+        def objeto(nome, **props):
+            return types.SimpleNamespace(Name=nome, TypeId="Part::FeaturePython", **props)
+        tipo = lambda t: types.SimpleNamespace(Type=t)  # noqa: E731
+        lista = [objeto("Texto", Text=["C1"]), objeto("Fios", Condutores="F"), objeto("S", Proxy=tipo("Switch")),
+                 objeto("TUG", tipo="tomada"), objeto("Antiga", Proxy=tipo("Outlet")), objeto("Linha", Proxy=tipo("Wire"))]
+        with mock.patch.object(self.s, "_eh_3d_da_bancada", return_value=False), \
+                mock.patch.object(self.s, "_eh_grupo", return_value=False), \
+                mock.patch.object(self.s, "_visivel", return_value=True):
+            self.assertEqual([o.Name for o in self.s.objetos_2d(lista)], ["Linha", "S", "TUG", "Antiga", "Texto", "Fios"])
+
+    def test_vista_das_notas_sai_quando_o_quadro_de_notas_some(self):
+        quadro = desenho("Notas_projeto", '<path d="M 0,0 L 1000,-600"/>')
+        self.doc.Objects.append(quadro)
+        folha = self.s.nova_folha(self.doc, "A1")
+        self.s.inserir(self.doc, folha, [self.pav, quadro])
+        self.s.organizar(self.doc, folha)
+        with mock.patch.object(self.s, "_preparar_planta"):
+            self.s.atualizar(self.doc)
+            self.assertEqual(len(self.s._vistas(folha)), 2)
+            self.doc.Objects.remove(quadro)
+            self.s.atualizar(self.doc)
+        self.assertEqual([self.s._info(v)["fontes"] for v in self.s._vistas(folha)], [["Terreo"]])
+
+    def test_diametro_que_esta_nas_notas_nao_sai_na_folha(self):
+        with mock.patch.object(self.s.eletrodutos_planta, "rotulos_nas_notas", return_value={"E1"}):
+            folha = self.s.nova_folha(self.doc, "A1")
+            vista = self.s.inserir(self.doc, folha, [self.pav])[0]
+            self.s.organizar(self.doc, folha)
+        self.assertIn("<circle", vista.Symbol)
+        self.assertNotIn("10000,-6000", vista.Symbol)
 
     def test_nova_folha_com_carimbo_e_numeracao(self):
         primeira = self.s.nova_folha(self.doc, "A1", "Planta baixa")

@@ -22,7 +22,7 @@ from freecad.Circuits.services.transacao import desfazendo, transacao
 
 PREFERENCIAS = "User parameter:BaseApp/Preferences/Mod/Circuits"
 PREFERENCIA = "AtualizarVerticais"
-PROPRIEDADES = {"Altura3D", "AlturasTrechos", "Points", "Diametro", "Tipo", "Placement", "Instalacao"}
+PROPRIEDADES = {"Altura3D", "AlturasTrechos", "Points", "Diametro", "Tipo", "Material", "Placement", "Instalacao"}
 ESPERA_MS = 1000
 
 _observador = None

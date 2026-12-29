@@ -50,7 +50,11 @@ class SubidaVertical:
                 obj.setEditorMode(nome, 1)
 
         def lista(nome, grupo, dica, opcoes, valor):
-            if hasattr(obj, nome):
+            if hasattr(obj, nome):  # projeto antigo: ganha as opções novas e mantém a escolha
+                atual = _texto(getattr(obj, nome))
+                if atual in opcoes and list(obj.getEnumerationsOfProperty(nome)) != list(opcoes):
+                    setattr(obj, nome, list(opcoes))
+                    setattr(obj, nome, atual)
                 return
             obj.addProperty("App::PropertyEnumeration", nome, grupo, dica)
             setattr(obj, nome, list(opcoes))
@@ -69,7 +73,7 @@ class SubidaVertical:
         e = "Eletroduto"
         lista("DiametroEletroduto", e, "Diâmetro nominal [pol]", regras.DIAMETROS, p["DiametroEletroduto"])
         lista("TipoEletroduto", e, "Rígido ou flexível", regras.TIPOS_ELETRODUTO, p["TipoEletroduto"])
-        lista("MaterialEletroduto", e, "PVC ou aço galvanizado", regras.MATERIAIS, p["MaterialEletroduto"])
+        lista("MaterialEletroduto", e, "PVC normal ou reforçado, PEAD, aço galvanizado ou alumínio", regras.MATERIAIS, p["MaterialEletroduto"])
         propriedade("App::PropertyInteger", "Quantidade", e, "Eletrodutos lado a lado", p["Quantidade"])
         c = "Eletrocalha"
         lista("TipoEletrocalha", c, "Eletrocalha perfurada, lisa ou leito", regras.TIPOS_ELETROCALHA,

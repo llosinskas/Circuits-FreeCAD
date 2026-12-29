@@ -10,7 +10,7 @@ from freecad.Circuits.objects.outlet import create_outlet
 from freecad.Circuits.objects.switch import create_switch
 from freecad.Circuits.qt import QtCore
 from freecad.Circuits.services import (alinhamento, biblioteca, eletrodutos, eletrodutos_planta, identificacao,
-                                       pavimentos, rede, tensao, tracado, verticais)
+                                       parametros, pavimentos, rede, tensao, tracado, verticais)
 from freecad.Circuits.services.tomadas import criar_tug
 from freecad.Circuits.UI.dialogs.ComponentInserter import ComponentInsertionMode
 from freecad.Circuits.UI.dialogs.ComponentSelectorDialog import ComponentSelectorDialog
@@ -337,7 +337,7 @@ class Conduit:
                 "para definir diâmetro, tipo e instalação.")
             Gui.runCommand("Draft_Wire")
             return
-        dialogo = EletrodutoDialog(len(linhas), _valores_do_eletroduto(linhas[0]))
+        dialogo = EletrodutoDialog(len(linhas), _valores_do_eletroduto(doc, linhas[0]))
         if not dialogo.exec_():
             return
         doc.openTransaction("Eletrodutos")
@@ -385,9 +385,10 @@ class Conduit:
         )
 
 
-def _valores_do_eletroduto(obj):
+def _valores_do_eletroduto(doc, obj):
+    """Valores da linha já marcada; na nova, só o material do projeto."""
     if not hasattr(obj, "Diametro"):
-        return None
+        return {"material": parametros.ler(doc)["eletroduto_teto"]}
     dados = eletrodutos_planta.caminho(obj)
     return {chave: dados[chave] for chave in ("diametro", "tipo", "material", "instalacao", "altura")}
 
