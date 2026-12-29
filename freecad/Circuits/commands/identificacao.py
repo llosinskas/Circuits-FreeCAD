@@ -24,7 +24,8 @@ class DefinirCircuito:
         # Pontos que já estão juntos em um circuito: sugere o mesmo; misturados: sugere um novo.
         sugestao = atuais.pop() if len(atuais) == 1 else proximo_circuito(existentes)
         quadros = [quadro.Label for quadro in planilhas.listar_quadros(doc)]
-        dialog = DefinirCircuitoDialog(len(selecao), existentes, sugestao, quadros)
+        dialog = DefinirCircuitoDialog(len(selecao), existentes, sugestao, quadros,
+                                       identificacao.teclas_para_o_circuito(doc, selecao))
         if not dialog.exec_():
             return
         dados = dialog.get_dados()
@@ -32,7 +33,7 @@ class DefinirCircuito:
             avisar("Definir circuito", "Informe o número do circuito.")
             return
         alterados = identificacao.definir_circuito(doc, selecao, dados["circuito"], dados["quadro"],
-                                                   dados.get("dr"))
+                                                   dados.get("dr"), dados.get("ligar"))
         if alterados < len(selecao):
             concluido("Definir circuito", f"{alterados} de {len(selecao)} ponto(s) alterado(s). As tomadas TUG só aceitam circuito numérico.")
 
@@ -43,7 +44,8 @@ class DefinirCircuito:
         dados = recursos(
             "definir_circuito.svg",
             "Definir circuito",
-            "Coloca os pontos selecionados no mesmo circuito e, se quiser, no mesmo quadro, com ou sem DR",
+            "Coloca os pontos selecionados no mesmo circuito e, se quiser, no mesmo quadro, com ou sem DR. "
+            "Com o interruptor e as luzes dele selecionados, liga também a tecla",
         )
         dados["Accel"] = "C, C"
         return dados
@@ -82,6 +84,39 @@ class LigarInterruptor:
         )
         dados["Accel"] = "C, I"
         return dados
+
+
+class RenumerarTeclas:
+    """Dá letras em sequência, sem repetir, às teclas dos interruptores e às luzes delas."""
+
+    def Activated(self):
+        doc = documento_ou_aviso()
+        if not doc:
+            return
+        feito = identificacao.renumerar_teclas(doc)
+        if not feito["teclas"]:
+            avisar("Renumerar teclas", "Nenhum interruptor na planta.")
+            return
+        linhas = [f"{feito['teclas']} tecla(s), uma letra para cada; {feito['mudaram']} símbolo(s) com letra nova."]
+        if feito["sem_luz"]:
+            linhas.append("Teclas sem nenhum ponto de luz: "
+                          + ", ".join(f"{letra} ({nome})" for nome, letra in feito["sem_luz"]) + ".")
+        if feito["sem_interruptor"]:
+            linhas.append("Pontos de luz sem interruptor: " + ", ".join(feito["sem_interruptor"]) + ".")
+        if len(linhas) > 1:
+            linhas.append("Selecione o interruptor com os pontos e use Ligar interruptor.")
+        concluido("Renumerar teclas", "\n".join(linhas), janela=len(linhas) > 1)
+
+    def IsActive(self):
+        return True
+
+    def GetResources(self):
+        return recursos(
+            "renumerar_teclas.svg",
+            "Renumerar teclas",
+            "Dá letras em sequência (a, b, c...) às teclas de todos os interruptores, sem repetir, e às luzes de cada uma. "
+            "Letra repetida: cada luz fica com o interruptor mais perto do mesmo circuito",
+        )
 
 
 class IdentificarPontos:
@@ -157,5 +192,6 @@ class ConferirCircuitos:
 
 Gui.addCommand("DefinirCircuito", padronizar(DefinirCircuito()))
 Gui.addCommand("LigarInterruptor", padronizar(LigarInterruptor()))
+Gui.addCommand("RenumerarTeclas", padronizar(RenumerarTeclas()))
 Gui.addCommand("IdentificarPontos", padronizar(IdentificarPontos()))
 Gui.addCommand("ConferirCircuitos", padronizar(ConferirCircuitos()))

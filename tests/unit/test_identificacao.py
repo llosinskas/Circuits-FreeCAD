@@ -60,7 +60,9 @@ class TestRegras(unittest.TestCase):
 
 
 def objeto(nome, tipo, **propriedades):
-    return types.SimpleNamespace(Name=nome, Label=nome, Proxy=types.SimpleNamespace(Type=tipo), **propriedades)
+    lugar = types.SimpleNamespace(Base=types.SimpleNamespace(x=0.0, y=0.0, z=0.0))
+    return types.SimpleNamespace(Name=nome, Label=nome, Proxy=types.SimpleNamespace(Type=tipo),
+                                 **{"Placement": lugar, **propriedades})
 
 
 def luz(nome, circuito="1", comando=""):
@@ -166,6 +168,55 @@ class TestServico(unittest.TestCase):
         self.assertEqual(dados["teclas"][0], "Tecla 1 (a): 1 ponto, junto com S2")
         self.assertEqual(self.servico.ligar_interruptor(doc, [duplo, l4], tecla=0, trocar=True), "c")
         self.assertEqual([o.Comando for o in (duplo, l3, l4, outro)], ["c,b", "a", "c", "a"])
+
+    def test_mais_uma_luz_no_interruptor_mantem_a_letra(self):
+        s1, l1, l2 = interruptor("S1", "1", "a"), luz("L1", "1", "a"), luz("L2")
+        self.assertEqual(self.servico.ligar_interruptor(self.documento(s1, l1, l2), [s1, l2]), "a")
+        self.assertEqual([o.Comando for o in (s1, l1, l2)], ["a", "a", "a"])
+
+    def test_interruptor_novo_recebe_letras_livres(self):
+        novo = interruptor("S2", "1", "a")
+        novo.Secoes = 2
+        doc = self.documento(interruptor("S1", "1", "a"), luz("L1", "1", "c"), novo)
+        self.servico.dar_letras(doc, novo)
+        self.assertEqual(novo.Comando, "b,d")
+
+    def test_definir_circuito_oferece_a_tecla(self):
+        s1, l1, l2 = interruptor("S1", "", "a"), luz("L1"), luz("L2")
+        doc = self.documento(s1, l1, l2)
+        oferta = self.servico.teclas_para_o_circuito(doc, [s1, l1])
+        self.assertEqual((len(oferta["teclas"]), oferta["sugerida"]), (1, 0))
+        self.servico.definir_circuito(doc, [s1, l1], "7", ligar={"tecla": 0, "trocar": False})
+        self.assertEqual([(o.Circuito, o.Comando) for o in (s1, l1)], [("7", "a"), ("7", "a")])
+        # já ligada: não mexe na tecla
+        self.assertIsNone(self.servico.teclas_para_o_circuito(doc, [s1, l1])["sugerida"])
+        # segundo conjunto no interruptor duplo
+        s1.Secoes = 2
+        oferta = self.servico.teclas_para_o_circuito(doc, [s1, l2])
+        self.assertEqual(oferta["sugerida"], 1)
+        self.servico.definir_circuito(doc, [s1, l2], "7", ligar={"tecla": 1, "trocar": False})
+        self.assertEqual([o.Comando for o in (s1, l1, l2)], ["a,b", "a", "b"])
+
+    def test_definir_circuito_de_varios_interruptores_nao_junta_as_teclas(self):
+        s1, s2, l1 = interruptor("S1", "", "a"), interruptor("S2", "", "b"), luz("L1")
+        doc = self.documento(s1, s2, l1)
+        self.assertIsNone(self.servico.teclas_para_o_circuito(doc, [s1, s2, l1]))
+        self.assertIsNone(self.servico.teclas_para_o_circuito(doc, [l1]))
+        s1.Tipo = s2.Tipo = "Paralelo"
+        self.assertEqual(self.servico.teclas_para_o_circuito(doc, [s1, s2, l1])["sugerida"], 0)
+
+    def test_luz_de_outro_interruptor_nao_muda_sozinha(self):
+        s1, s2, l1 = interruptor("S1", "", "a"), interruptor("S2", "", "b"), luz("L1", "1", "b")
+        self.assertIsNone(self.servico.teclas_para_o_circuito(self.documento(s1, s2, l1), [s1, l1])["sugerida"])
+        # letra repetida em dois interruptores simples não é uma ligação: é a de nascença
+        s3 = interruptor("S3", "", "b")
+        self.assertEqual(self.servico.teclas_para_o_circuito(self.documento(s1, s2, s3, l1), [s1, l1])["sugerida"], 0)
+
+    def test_definir_circuito_so_do_interruptor_da_letra_as_teclas(self):
+        s1, s2, l1 = interruptor("S1", "1", "a"), interruptor("S2", "", "a"), luz("L1", "1", "a")
+        s2.Secoes = 2
+        self.servico.definir_circuito(self.documento(s1, s2, l1), [s2], "2")
+        self.assertEqual([(o.Circuito, o.Comando) for o in (s1, s2, l1)], [("1", "a"), ("2", "b,c"), ("1", "a")])
 
     def test_interruptor_de_uma_secao_nao_pergunta_a_tecla(self):
         s1, l1 = interruptor("S1"), luz("L1")

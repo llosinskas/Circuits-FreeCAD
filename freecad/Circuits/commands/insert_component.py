@@ -9,8 +9,8 @@ from freecad.Circuits.objects.lighting import create_lighting
 from freecad.Circuits.objects.outlet import create_outlet
 from freecad.Circuits.objects.switch import create_switch
 from freecad.Circuits.qt import QtCore
-from freecad.Circuits.services import (alinhamento, biblioteca, eletrodutos, eletrodutos_planta, pavimentos, rede,
-                                       tensao, tracado, verticais)
+from freecad.Circuits.services import (alinhamento, biblioteca, eletrodutos, eletrodutos_planta, identificacao,
+                                       pavimentos, rede, tensao, tracado, verticais)
 from freecad.Circuits.services.tomadas import criar_tug
 from freecad.Circuits.UI.dialogs.ComponentInserter import ComponentInsertionMode
 from freecad.Circuits.UI.dialogs.ComponentSelectorDialog import ComponentSelectorDialog
@@ -93,6 +93,8 @@ class _CriarEPosicionar:
         pavimento = pavimentos.pavimento_para_insercao(doc, Gui.Selection.getSelection())
         obj = type(self).criar()
         if obj:
+            if identificacao.eh_interruptor(obj):
+                identificacao.dar_letras(doc, obj)
             pavimentos.arquivar(doc, obj, pavimento)  # entra na pasta do tipo, dentro do pavimento
             # O próximo só começa depois que o clique atual terminar de ser tratado.
             _posicionar_com_mouse(
@@ -167,7 +169,6 @@ def _criar_interruptor(tipo, secoes=1):
             obj.Tipo = tipo
             if secoes > 1:
                 obj.Secoes = secoes
-                obj.Comando = ""  # cada seção recebe a letra dela no Ligar interruptor
             App.activeDocument().recompute()
         return obj
     return criar

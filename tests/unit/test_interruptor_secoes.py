@@ -92,6 +92,44 @@ class TestLetras(unittest.TestCase):
         self.assertEqual(sugerir("a,b", 2, [""], ["a"]), 1)  # a tecla b está sem luz
         self.assertIsNone(sugerir("a,b", 2, [""], ["a", "b"]))  # nenhuma livre
 
+    @staticmethod
+    def _renumerar(*itens):
+        """itens: (id, letras, secoes ou None na luz, x, circuito, pavimento, compartilha)."""
+        chaves = ("id", "letras", "secoes", "x", "circuito", "pavimento", "compartilha")
+        return identificacao.renumerar([dict(zip(chaves, i), y=0.0, cota=i[5]) for i in itens])
+
+    def test_renumera_letras_repetidas(self):
+        # dois cômodos iguais, copiados: cada luz fica com o interruptor mais perto
+        novo = self._renumerar(("S1", ["a"], 1, 0, "1", 0, False), ("L1", ["a"], None, 100, "1", 0, False),
+                               ("S2", ["a"], 1, 5000, "1", 0, False), ("L2", ["a"], None, 5100, "1", 0, False))
+        self.assertEqual(novo, {"S1": ["a"], "L1": ["a"], "S2": ["b"], "L2": ["b"]})
+
+    def test_renumera_pelo_circuito_antes_da_distancia(self):
+        novo = self._renumerar(("S1", ["a"], 1, 0, "1", 0, False), ("S2", ["a"], 1, 5000, "2", 0, False),
+                               ("L2", ["a"], None, 100, "2", 0, False))
+        self.assertEqual(novo, {"S1": ["a"], "S2": ["b"], "L2": ["b"]})
+
+    def test_separa_com_a_luz_selecionada(self):
+        # L1 está mais perto do S2, mas foi selecionada com o S1; o S2 e a L2 não mudam
+        chaves = ("id", "letras", "secoes", "x")
+        itens = [dict(zip(chaves, i), y=0.0, cota=0.0, circuito="1", pavimento="", compartilha=False)
+                 for i in (("S1", ["a"], 1, 0), ("S2", ["a"], 1, 5000), ("L1", ["a"], 0, 4900), ("L2", ["a"], 0, 5100))]
+        self.assertEqual(identificacao.separar_teclas(itens, {"S1", "L1"}), {"S1": ["b"], "L1": ["b"]})
+        self.assertEqual(identificacao.separar_teclas(itens, {"L1"}), {})
+
+    def test_renumera_em_sequencia_com_todas_as_teclas(self):
+        novo = self._renumerar(("S1", ["f"], 2, 0, "1", 0, False), ("L1", ["f"], None, 10, "1", 0, False),
+                               ("S2", ["k"], 1, 50, "1", 3000, False), ("L3", ["z"], None, 10, "1", 0, False),
+                               ("L4", [], None, 10, "1", 0, False))
+        self.assertEqual(novo, {"S1": ["a", "b"], "L1": ["a"], "S2": ["c"], "L3": ["d"], "L4": []})
+
+    def test_renumera_paralelos_juntos(self):
+        par = [("P1", ["c"], 1, 0, "1", 0, True), ("P2", ["c"], 1, 9000, "1", 3000, True)]
+        self.assertEqual(self._renumerar(*par), {"P1": ["a"], "P2": ["a"]})  # a escada, um em cada pavimento
+        # pavimentos copiados, cada um com o seu par
+        novo = self._renumerar(*[(f"P{z}{i}", ["c"], 1, i, "1", z, True) for z in (0, 3000) for i in (0, 1)])
+        self.assertEqual(novo, {"P00": ["a"], "P01": ["a"], "P30000": ["b"], "P30001": ["b"]})
+
     def test_paralelo_na_mesma_caixa(self):
         self.assertEqual(identificacao.ligar_secoes([("a", 2), ("a", 1)], [""], ["a"]), ("b", ["a,b", "b"]))
 

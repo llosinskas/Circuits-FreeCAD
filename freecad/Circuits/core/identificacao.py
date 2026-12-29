@@ -142,6 +142,104 @@ def ligar_tecla(interruptores, tecla, das_luzes, usados_fora, outros_interruptor
     return letra, novos, bool(trocar and atual and not de_outro)
 
 
+def _teclas_da_planta(itens, escolhidos=()):
+    """Cada comando da planta, com os interruptores e as luzes dele: letras repetidas são separadas.
+
+    Dois interruptores simples nunca são o mesmo comando; os que compartilham a luz (paralelo, intermediário,
+    botão, fotocélula) são, com a mesma letra e o mesmo circuito (e, se cada pavimento tem os seus, o mesmo
+    pavimento). A luz fica com o interruptor do circuito dela, do pavimento dela e, por fim, o mais perto; antes
+    de tudo, se ela está nos ``escolhidos`` (ids), com um deles.
+
+    Returns:
+        ([{'letra' ('' na tecla sem letra), 'teclas': [(item, posição)], 'luzes': [item]}], [luz sem interruptor]).
+    """
+    interruptores = [i for i in itens if i["secoes"]]
+    juntos = {}  # (letra, circuito) -> interruptores que compartilham
+    for item in interruptores:
+        for letra in item["letras"][:item["secoes"]]:
+            if item["compartilha"]:
+                juntos.setdefault((letra, item["circuito"]), []).append(item)
+    comandos, por_chave = [], {}
+    for item in interruptores:
+        for posicao in range(item["secoes"]):
+            letra = item["letras"][posicao] if posicao < len(item["letras"]) else ""
+            chave = (item["id"], posicao)
+            if letra and item["compartilha"]:
+                pavimentos = [i["pavimento"] for i in juntos[letra, item["circuito"]]]
+                um_par_em_cada = all(pavimentos.count(p) > 1 for p in pavimentos)
+                chave = (letra, item["circuito"], item["pavimento"] if um_par_em_cada else None)
+            if chave not in por_chave:
+                por_chave[chave] = {"letra": letra, "teclas": [], "luzes": []}
+                comandos.append(por_chave[chave])
+            por_chave[chave]["teclas"].append((item, posicao))
+    soltas = []
+    for luz in (i for i in itens if not i["secoes"] and i["letras"]):
+        def distancia(comando, luz=luz):
+            return min((luz["id"] in escolhidos and i["id"] not in escolhidos, i["circuito"] != luz["circuito"], i["pavimento"] != luz["pavimento"],
+                        (i["x"] - luz["x"]) ** 2 + (i["y"] - luz["y"]) ** 2) for i, _ in comando["teclas"])
+        dela = [c for c in comandos if c["letra"] == luz["letras"][0]]
+        (min(dela, key=distancia)["luzes"] if dela else soltas).append(luz)
+    return comandos, soltas
+
+
+def renumerar(itens):
+    """Letras em sequência, uma por tecla, sem repetir: por pavimento, circuito e posição na planta.
+
+    Args:
+        itens: interruptores e luzes {'id', 'letras' (lista), 'secoes' (0 ou None na luz), 'circuito', 'pavimento',
+            'cota', 'x', 'y', 'compartilha' (paralelo, intermediário, botão e fotocélula)}.
+    Returns:
+        {id: letras novas}. As luzes sem interruptor ficam com as últimas letras; as sem letra continuam sem.
+    """
+    comandos, soltas = _teclas_da_planta(itens)
+    circuitos = {c: n for n, c in enumerate(ordenar_circuitos(i["circuito"] for i in itens))}
+
+    def ordem(item):
+        return (item["cota"], circuitos.get(item["circuito"], -1), -round(item["y"]), round(item["x"]), str(item["id"]))
+
+    comandos.sort(key=lambda c: min((ordem(item), posicao) for item, posicao in c["teclas"]))
+    livres, novas = _letras(), {i["id"]: [] for i in itens}
+    for comando in comandos:
+        comando["nova"] = next(livres)
+        for luz in comando["luzes"]:
+            novas[luz["id"]] = [comando["nova"]]
+    grupos = {}
+    for luz in sorted(soltas, key=ordem):  # as que tinham a mesma letra continuam juntas
+        chave = (luz["letras"][0], luz["circuito"], luz["pavimento"])
+        if chave not in grupos:
+            grupos[chave] = next(livres)
+        novas[luz["id"]] = [grupos[chave]]
+    for item in (i for i in itens if i["secoes"]):  # as teclas na ordem delas
+        novas[item["id"]] = [c["nova"] for _, c in sorted(
+            ((p, c) for c in comandos for i, p in c["teclas"] if i is item), key=lambda par: par[0])]
+    return novas
+
+
+def separar_teclas(itens, ids):
+    """Letra própria para cada tecla dos interruptores de ``ids`` (os selecionados, com as luzes): a que falta e a que se repete em outro comando.
+
+    As luzes da tecla vão junto; o resto da planta não muda. Os itens são os de ``renumerar``.
+
+    Returns:
+        {id: letras novas}, só do que mudou.
+    """
+    comandos, _ = _teclas_da_planta(itens, ids)
+    ocupadas = {letra for i in itens for letra in i["letras"]}
+    novas = {i["id"]: list(i["letras"][:i["secoes"]] if i["secoes"] else i["letras"]) for i in itens}
+    for comando in comandos:
+        if not any(item["id"] in ids for item, _ in comando["teclas"]):
+            continue
+        if comando["letra"] and not any(c is not comando and c["letra"] == comando["letra"] for c in comandos):
+            continue
+        comando["letra"] = letra = proximo_comando(ocupadas)
+        ocupadas.add(letra)
+        for item, posicao in comando["teclas"]:
+            novas[item["id"]][posicao:posicao + 1] = [letra]
+        for luz in comando["luzes"]:
+            novas[luz["id"]] = [letra]
+    return {i["id"]: novas[i["id"]] for i in itens if novas[i["id"]] != i["letras"]}
+
+
 def ordenar_circuitos(circuitos):
     """Circuitos sem repetição, com '2' antes de '10' e textos depois dos números."""
     def chave(numero):

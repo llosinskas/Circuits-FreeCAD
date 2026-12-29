@@ -106,9 +106,8 @@ def criar(doc, dados, pavimento):
     """Cria o interruptor e a tomada da mesma caixa no pavimento. Devolve (interruptor, tomada)."""
     _conferir(dados)
     interruptor = create_switch()
-    if dados["secoes"] > 1:
-        interruptor.Comando = ""  # cada seção recebe a letra dela no Ligar interruptor
     _gravar_interruptor(interruptor, dados)
+    identificacao.dar_letras(doc, interruptor)
     pavimentos.arquivar(doc, interruptor, pavimento)
     tomada = _nova_tomada(doc, interruptor, dados, pavimento)
     _redesenhar(doc, interruptor)

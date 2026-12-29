@@ -261,6 +261,9 @@ def scenario(doc):
 
     avisos = []
     QtWidgets.QMessageBox.information = staticmethod(lambda *a, **k: avisos.append(a[2]))
+    # As teclas ganham letras em sequência, sem repetir nos interruptores simples.
+    run("RenumerarTeclas")
+    result["steps"]["teclas"] = sorted([o.Name, o.Comando] for o in doc.Objects if hasattr(o, "Secoes"))
     dialogo = locate("freecad.Circuits.UI.dialogs.circuito_dialog:DefinirCircuitoDialog")
     dialogo.exec_ = lambda self: 1
     dialogo.get_dados = lambda self: {"circuito": "2", "quadro": None}

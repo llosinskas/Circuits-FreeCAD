@@ -5,6 +5,7 @@ from freecad.Circuits.qt import QtWidgets
 QUALQUER_QUADRO = "(qualquer quadro)"
 MANTER_QUADRO = "(não alterar)"
 MANTER_DR = "(não alterar)"
+MANTER_TECLA = "(não alterar)"
 AUTOMATICO = "Automático (pela norma)"
 
 
@@ -15,9 +16,10 @@ class DefinirCircuitoDialog(QtWidgets.QDialog):
         circuitos: circuitos já usados na planta.
         sugestao: circuito que vem preenchido.
         quadros: nomes dos quadros do documento.
+        teclas: de ``services.identificacao.teclas_para_o_circuito``; None não mostra o campo.
     """
 
-    def __init__(self, quantidade, circuitos, sugestao, quadros):
+    def __init__(self, quantidade, circuitos, sugestao, quadros, teclas=None):
         super().__init__()
         self.setWindowTitle("Definir circuito")
         self.setMinimumWidth(340)
@@ -42,6 +44,15 @@ class DefinirCircuitoDialog(QtWidgets.QDialog):
                            "continua protegido pelo DR do grupo.")
         layout.addRow("DR do circuito:", self.dr)
 
+        self.teclas = teclas
+        self.tecla = QtWidgets.QComboBox()
+        if teclas:
+            self.tecla.addItems([MANTER_TECLA] + teclas["teclas"])
+            self.tecla.setCurrentIndex(0 if teclas["sugerida"] is None else teclas["sugerida"] + 1)
+            self.tecla.setToolTip("Liga também os pontos de luz selecionados a essa tecla do interruptor, "
+                                  "como o Ligar interruptor.")
+            layout.addRow(f"Tecla de {teclas['interruptor']}:", self.tecla)
+
         botoes = QtWidgets.QHBoxLayout()
         btn_ok = QtWidgets.QPushButton("Aplicar")
         btn_ok.setDefault(True)
@@ -54,10 +65,15 @@ class DefinirCircuitoDialog(QtWidgets.QDialog):
         self.setLayout(layout)
 
     def get_dados(self):
-        """``circuito`` (texto), ``quadro`` (None não altera, '' vale para qualquer quadro) e ``dr`` (None não altera)."""
+        """``circuito`` (texto), ``quadro`` (None não altera, '' vale para qualquer quadro) ``dr`` (None não altera)
+        e ``ligar`` ({'tecla', 'trocar'} ou None)."""
         escolhido = self.quadro.currentText()
         quadro = None if escolhido == MANTER_QUADRO else "" if escolhido == QUALQUER_QUADRO else escolhido
-        return {"circuito": self.circuito.currentText().strip(), "quadro": quadro,
+        tecla = self.tecla.currentIndex() - 1
+        ligar = None
+        if tecla >= 0:  # sem tecla livre, a sugerida troca os pontos dela
+            ligar = {"tecla": tecla, "trocar": self.teclas["trocar"] and tecla == self.teclas["sugerida"]}
+        return {"circuito": self.circuito.currentText().strip(), "quadro": quadro, "ligar": ligar,
                 "dr": {MANTER_DR: None, AUTOMATICO: DR_AUTO}.get(self.dr.currentText(), self.dr.currentText())}
 
 

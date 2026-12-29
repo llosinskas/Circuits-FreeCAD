@@ -115,13 +115,107 @@ def _dr_na_planilha(doc, obj, com_dr):
         planilhas.gravar_dr(quadros[0], str(obj.Circuito).strip(), com_dr, sensibilidade)
 
 
-def definir_circuito(doc, objetos, circuito, quadro=None, dr=None):
+def _compartilha(obj):
+    """O que pode comandar a mesma luz que outro: paralelo, intermediário, botão de campainha e fotocélula."""
+    return _tipo(obj) != "Switch" or getattr(obj, "Tipo", "Simples") != "Simples"
+
+
+def _itens(doc):
+    """(símbolos com comando, os mesmos em itens de ``core.identificacao.renumerar``)."""
+    objetos = [o for o in listar_simbolos(doc) if hasattr(o, "Comando") and (eh_interruptor(o) or eh_ponto_de_luz(o))]
+    itens = []
+    for obj in objetos:
+        pavimento = pavimentos.pavimento_do_objeto(doc, obj)
+        ponto = obj.Placement.Base
+        itens.append({
+            "id": obj.Name, "letras": identificacao.letras_do_comando(obj.Comando),
+            "secoes": secoes_do(obj) if eh_interruptor(obj) else 0, "circuito": str(obj.Circuito).strip(),
+            "pavimento": pavimento.Name if pavimento is not None else "",
+            "cota": pavimentos.elevacao(pavimento) if pavimento is not None else 0.0,
+            "x": ponto.x, "y": ponto.y, "compartilha": eh_interruptor(obj) and _compartilha(obj)})
+    return objetos, itens
+
+
+def _gravar_letras(objetos, novas):
+    """Grava {nome: letras}. Devolve quantos símbolos mudaram."""
+    mudaram = 0
+    for obj in objetos:
+        letras = ",".join(novas.get(obj.Name, identificacao.letras_do_comando(obj.Comando)))
+        if letras != obj.Comando:
+            obj.Comando = letras
+            mudaram += 1
+    return mudaram
+
+
+def renumerar_teclas(doc):
+    """Dá letras em sequência, sem repetir, às teclas de todos os interruptores e às luzes delas.
+
+    Returns:
+        {'mudaram': símbolos com letra nova, 'teclas': total, 'sem_luz': [(rótulo do interruptor, letra)],
+        'sem_interruptor': [rótulo da luz]}.
+    """
+    objetos, itens = _itens(doc)
+    novas = identificacao.renumerar(itens)
+    with transacao(doc, "Renumerar teclas"):
+        mudaram = _gravar_letras(objetos, novas)
+        if mudaram:
+            atualizar_anotacao(doc)
+            doc.recompute()
+    teclas = [(o, letra) for o in objetos if eh_interruptor(o) for letra in novas[o.Name]]
+    luzes = [(o, letra) for o in objetos if not eh_interruptor(o) for letra in novas[o.Name]]
+    das_teclas, das_luzes = {letra for _, letra in teclas}, {letra for _, letra in luzes}
+    return {"mudaram": mudaram, "teclas": len(das_teclas),
+            "sem_luz": [(o.Label, letra) for o, letra in teclas if letra not in das_luzes],
+            "sem_interruptor": [o.Label for o, letra in luzes if letra not in das_teclas]}
+
+
+def dar_letras(doc, interruptor):
+    """Letras livres para todas as teclas de um interruptor que acabou de ser criado."""
+    usadas = [o.Comando for o in listar_simbolos(doc) if o.Name != interruptor.Name and hasattr(o, "Comando")]
+    letras = []
+    for _ in range(secoes_do(interruptor)):
+        letras.append(identificacao.proximo_comando(usadas + letras))
+    interruptor.Comando = ",".join(letras)
+
+
+def teclas_para_o_circuito(doc, objetos):
+    """Teclas a oferecer no Definir circuito, com um interruptor e luzes na seleção.
+
+    Returns:
+        Os dados de ``teclas_do_interruptor``, com ``sugerida`` None quando é melhor não mexer (as luzes já
+        estão ligadas); None sem interruptor, sem luz ou com vários interruptores que não são paralelos.
+    """
+    interruptores = [o for o in objetos if eh_interruptor(o)]
+    luzes = [o for o in objetos if eh_ponto_de_luz(o)]
+    if not interruptores or not luzes or (len(interruptores) > 1 and not all(map(_compartilha, interruptores))):
+        return None
+    dados = teclas_do_interruptor(doc, interruptores + luzes) or {
+        "interruptor": interruptores[0].Label, "luzes": len(luzes), "teclas": ["Ligar aos pontos de luz selecionados"],
+        "sugerida": 0, "trocar": False}
+    outros, _ = _fora_da_selecao(doc, interruptores + luzes)
+    proprias = {l for o in interruptores for l in identificacao.letras_do_comando(o.Comando)}
+    de_fora = [l for o in outros for l in identificacao.letras_do_comando(o.Comando)]
+    simples = [l for o in outros if not _compartilha(o) for l in identificacao.letras_do_comando(o.Comando)]
+    # a letra repetida em interruptores simples não liga ninguém: é a de quando eles foram inseridos
+    de_outros = {l for l in de_fora if simples.count(l) < 2} - proprias
+    das_luzes = [identificacao.letras_do_comando(o.Comando) for o in luzes]
+    ligadas = {letra for letras in das_luzes for letra in letras if letra in proprias}
+    if all(ligadas.intersection(l) for l in das_luzes) or len(ligadas) > 1 or any(
+            letra in de_outros for letras in das_luzes for letra in letras):
+        dados["sugerida"] = None
+    return dados
+
+
+def definir_circuito(doc, objetos, circuito, quadro=None, dr=None, ligar=None):
     """Grava o circuito (e o quadro, quando o ponto tem essa propriedade) nos objetos.
 
     Args:
         quadro: None deixa o quadro como está; '' vale para qualquer quadro.
         dr: opção de ``core.circuitos.OPCOES_DR`` para o circuito inteiro; None não altera (e o
             ponto que muda de circuito segue a escolha do novo).
+        ligar: {'tecla', 'trocar'} para também ligar o interruptor aos pontos de luz selecionados
+            (``teclas_para_o_circuito``). Sem isso, os interruptores selecionados só ficam com letras que
+            nenhum outro usa.
     Returns:
         Quantidade de objetos alterados.
     """
@@ -141,6 +235,11 @@ def definir_circuito(doc, objetos, circuito, quadro=None, dr=None):
             if dr or antes != (str(obj.Circuito), getattr(obj, "Quadro", "")):
                 movidos.append(obj)
         _acompanhar_dr(doc, movidos, dr)
+        if ligar is not None:
+            ligar_interruptor(doc, objetos, **ligar)
+        if any(_tipo(o) == "Switch" for o in objetos):
+            simbolos_com_comando, itens = _itens(doc)
+            _gravar_letras(simbolos_com_comando, identificacao.separar_teclas(itens, {o.Name for o in objetos}))
         atualizar_anotacao(doc)  # dentro da transação: um passo só do Desfazer
     return alterados
 
@@ -219,7 +318,12 @@ def ligar_interruptor(doc, objetos, tecla=None, trocar=False):
     fora = [obj.Comando for obj in outros + luzes_fora]
     atuais, das_luzes = [(obj.Comando, secoes_do(obj)) for obj in interruptores], [obj.Comando for obj in luzes]
     soltar = False
-    if tecla is None:
+    if tecla is None or all(secoes <= 1 for _, secoes in atuais):
+        # a letra que só os interruptores selecionados comandam fica, e as luzes se juntam às que ela já tem
+        so_deles = {l for c, _ in atuais for l in identificacao.letras_do_comando(c)} - {
+            l for o in outros for l in identificacao.letras_do_comando(o.Comando)}
+        if all(secoes <= 1 for _, secoes in atuais):
+            fora = [c for c in fora if not so_deles.intersection(identificacao.letras_do_comando(c))]
         comando, dos_interruptores = identificacao.ligar_secoes(atuais, das_luzes, fora)
     else:
         comando, dos_interruptores, soltar = identificacao.ligar_tecla(

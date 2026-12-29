@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- Renumerar teclas: interruptores de duas seções com as letras a, b, c, d em sequência -->
+  <path d="M23 20A9 9 0 1 1 5 20A9 9 0 1 1 23 20 M14 11V29 M23 47A9 9 0 1 1 5 47A9 9 0 1 1 23 47 M14 38V56" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#ffffff" stroke-width="7" stroke-opacity="0.85"/>
+  <path d="M23 20A9 9 0 1 1 5 20A9 9 0 1 1 23 20 M14 11V29 M23 47A9 9 0 1 1 5 47A9 9 0 1 1 23 47 M14 38V56" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#5f6368" stroke-width="3"/>
+  <path d="M41 13A5 5 0 1 0 41 21 M41 11V22 M50 6V22 M50 13A5 5 0 1 1 50 21 M42 41A6 6 0 1 0 42 49 M58 41A5 5 0 1 0 58 49 M58 33V51" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#1a73e8" stroke-width="3"/>
+</svg>
