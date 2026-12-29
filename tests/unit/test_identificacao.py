@@ -146,6 +146,33 @@ class TestServico(unittest.TestCase):
         self.assertEqual(self.servico.texto_do_objeto(tomada("T1", "2")), "C2 · 600 VA")
         self.assertEqual(self.servico.texto_do_objeto(interruptor("S1", "1", "a")), "C1 · a")
 
+    def test_interruptor_duplo_uma_tecla_para_cada_conjunto(self):
+        duplo, outro = interruptor("S1", "1", "a"), interruptor("S2", "1", "a")
+        duplo.Secoes, outro.Secoes = 2, 1
+        l1, l2, l3, l4 = luz("L1", "1", "a"), luz("L2", "1", "a"), luz("L3"), luz("L4")
+        doc = self.documento(duplo, l1, l2, l3, l4)
+        dados = self.servico.teclas_do_interruptor(doc, [duplo, l2])
+        self.assertEqual((dados["sugerida"], dados["trocar"]), (1, False))
+        self.assertEqual(dados["teclas"], ["Tecla 1 (a): 1 ponto", "Tecla 2: livre"])
+        self.assertEqual(self.servico.ligar_interruptor(doc, [duplo, l2], tecla=1), "b")
+        self.assertEqual([o.Comando for o in (duplo, l1, l2)], ["a,b", "a", "b"])
+        # trocar as luzes da tecla 1: a antiga fica solta
+        self.servico.ligar_interruptor(doc, [duplo, l3], tecla=0, trocar=True)
+        self.assertEqual([o.Comando for o in (duplo, l1, l2, l3)], ["a,b", "", "b", "a"])
+        # letra que também é de outro interruptor simples e nenhuma tecla livre: a troca já vem marcada
+        doc.Objects.append(outro)
+        dados = self.servico.teclas_do_interruptor(doc, [duplo, l4])
+        self.assertEqual((dados["sugerida"], dados["trocar"]), (0, True))
+        self.assertEqual(dados["teclas"][0], "Tecla 1 (a): 1 ponto, junto com S2")
+        self.assertEqual(self.servico.ligar_interruptor(doc, [duplo, l4], tecla=0, trocar=True), "c")
+        self.assertEqual([o.Comando for o in (duplo, l3, l4, outro)], ["c,b", "a", "c", "a"])
+
+    def test_interruptor_de_uma_secao_nao_pergunta_a_tecla(self):
+        s1, l1 = interruptor("S1"), luz("L1")
+        self.assertIsNone(self.servico.teclas_do_interruptor(self.documento(s1, l1), [s1, l1]))
+        with self.assertRaises(ValueError):
+            self.servico.teclas_do_interruptor(self.documento(l1), [l1])
+
     def test_botao_de_campainha_liga_a_campainha(self):
         botao = objeto("B1", "Ponto", Simbolo="botao_campainha", Circuito="", Comando="", Quadro="")
         campainha = objeto("C1", "Ponto", Simbolo="campainha", Circuito="3", Comando="", Quadro="", Potencia=20.0)

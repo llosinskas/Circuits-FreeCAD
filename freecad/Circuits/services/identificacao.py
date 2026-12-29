@@ -145,17 +145,7 @@ def definir_circuito(doc, objetos, circuito, quadro=None, dr=None):
     return alterados
 
 
-def ligar_interruptor(doc, objetos):
-    """Liga interruptores a pontos de luz: todos recebem a mesma letra de comando.
-
-    No interruptor de mais de uma seção, cada seção guarda a letra dela (``a,b``;
-    ``core.identificacao.ligar_secoes``): repita com cada grupo de luzes. Os interruptores também recebem o circuito do primeiro ponto de luz.
-
-    Returns:
-        A letra de comando usada.
-    Raises:
-        ValueError: se a seleção não tiver pelo menos um interruptor e um ponto de luz, ou se não houver seção livre.
-    """
+def _interruptores_e_luzes(objetos):
     interruptores = [obj for obj in objetos if eh_interruptor(obj)]
     luzes = [obj for obj in objetos if eh_ponto_de_luz(obj)]
     if not interruptores or not luzes:
@@ -163,16 +153,82 @@ def ligar_interruptor(doc, objetos):
             "Selecione pelo menos um interruptor (ou botão de campainha, ou fotocélula) e um ponto de luz, "
             "ventilador ou campainha."
         )
+    return interruptores, luzes
 
-    nomes = {obj.Name for obj in interruptores + luzes}
-    fora = [
-        obj.Comando for obj in listar_simbolos(doc)
-        if obj.Name not in nomes and hasattr(obj, "Comando") and (eh_interruptor(obj) or eh_ponto_de_luz(obj))
-    ]
-    comando, dos_interruptores = identificacao.ligar_secoes(
-        [(obj.Comando, secoes_do(obj)) for obj in interruptores], [obj.Comando for obj in luzes], fora)
+
+def _fora_da_selecao(doc, selecionados):
+    """(interruptores, luzes) da planta que não estão na seleção."""
+    nomes = {obj.Name for obj in selecionados}
+    outros = [obj for obj in listar_simbolos(doc) if obj.Name not in nomes and hasattr(obj, "Comando")]
+    return [o for o in outros if eh_interruptor(o)], [o for o in outros if eh_ponto_de_luz(o)]
+
+
+def teclas_do_interruptor(doc, objetos):
+    """O que cada tecla do interruptor de mais de uma seção já comanda, para o usuário escolher uma.
+
+    Returns:
+        {'interruptor', 'luzes' (quantidade selecionada), 'teclas' (um texto por tecla; as livres viram uma só),
+        'sugerida', 'trocar'}; None se nenhum interruptor selecionado tem mais de uma seção.
+    Raises:
+        ValueError: se faltar um interruptor ou um ponto de luz na seleção.
+    """
+    interruptores, luzes = _interruptores_e_luzes(objetos)
+    dono = next((obj for obj in interruptores if secoes_do(obj) > 1), None)
+    if dono is None:
+        return None
+    outros, luzes_fora = _fora_da_selecao(doc, interruptores + luzes)
+    letras = identificacao.letras_do_comando(dono.Comando)[:secoes_do(dono)]
+    teclas, simples = [], []
+    for i, letra in enumerate(letras):
+        pontos = sum(letra in identificacao.letras_do_comando(o.Comando) for o in luzes_fora)
+        donos = [o for o in outros if letra in identificacao.letras_do_comando(o.Comando)]
+        texto = f"Tecla {i + 1} ({letra}): " + (f"{pontos} ponto{'s' if pontos > 1 else ''}" if pontos else "sem outros pontos")
+        teclas.append(texto + (", junto com " + ", ".join(o.Label for o in donos) if donos else ""))
+        # dois interruptores simples não comandam a mesma luz: a letra é só a de quando ele foi inserido
+        if any(getattr(o, "Tipo", "Simples") == "Simples" for o in donos) and getattr(dono, "Tipo", "Simples") == "Simples":
+            simples.append(i)
+    if len(letras) < secoes_do(dono):
+        teclas.append(f"Tecla {len(letras) + 1}: livre")
+    sugerida = identificacao.tecla_sugerida(dono.Comando, secoes_do(dono), [o.Comando for o in luzes],
+                                            [o.Comando for o in luzes_fora])
+    trocar = sugerida is None and bool(simples)
+    if sugerida is None:
+        sugerida = simples[0] if simples else 0
+    return {"interruptor": dono.Label, "luzes": len(luzes), "teclas": teclas, "sugerida": sugerida, "trocar": trocar}
+
+
+def ligar_interruptor(doc, objetos, tecla=None, trocar=False):
+    """Liga interruptores a pontos de luz: todos recebem a mesma letra de comando.
+
+    No interruptor de mais de uma seção, cada seção guarda a letra dela (``a,b``;
+    ``core.identificacao.ligar_secoes``): repita com cada grupo de luzes. Os interruptores também
+    recebem o circuito do primeiro ponto de luz.
+
+    Args:
+        tecla: a escolhida entre as de ``teclas_do_interruptor`` (a partir de 0); None escolhe sozinho.
+        trocar: a tecla passa a comandar só essas luzes; as que ela comandava ficam sem comando, a não ser
+            que outro interruptor também as comande.
+
+    Returns:
+        A letra de comando usada.
+    Raises:
+        ValueError: se a seleção não tiver pelo menos um interruptor e um ponto de luz, ou se não houver seção livre.
+    """
+    interruptores, luzes = _interruptores_e_luzes(objetos)
+    outros, luzes_fora = _fora_da_selecao(doc, interruptores + luzes)
+    fora = [obj.Comando for obj in outros + luzes_fora]
+    atuais, das_luzes = [(obj.Comando, secoes_do(obj)) for obj in interruptores], [obj.Comando for obj in luzes]
+    soltar = False
+    if tecla is None:
+        comando, dos_interruptores = identificacao.ligar_secoes(atuais, das_luzes, fora)
+    else:
+        comando, dos_interruptores, soltar = identificacao.ligar_tecla(
+            atuais, tecla, das_luzes, fora, [obj.Comando for obj in outros], trocar)
 
     with transacao(doc, "Ligar interruptor"):
+        for obj in luzes_fora if soltar else []:
+            if comando in identificacao.letras_do_comando(obj.Comando):
+                obj.Comando = ""
         for obj in luzes:
             obj.Comando = comando
         for obj, letras in zip(interruptores, dos_interruptores):

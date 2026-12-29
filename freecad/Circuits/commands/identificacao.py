@@ -4,7 +4,7 @@ import FreeCADGui as Gui
 from freecad.Circuits.commands._base import avisar, concluido, documento_ou_aviso, padronizar, pedir_selecao, recursos
 from freecad.Circuits.core.identificacao import proximo_circuito
 from freecad.Circuits.services import conferencia, identificacao, planilhas
-from freecad.Circuits.UI.dialogs.circuito_dialog import DefinirCircuitoDialog
+from freecad.Circuits.UI.dialogs.circuito_dialog import DefinirCircuitoDialog, TeclaDialog
 
 
 class DefinirCircuito:
@@ -57,7 +57,14 @@ class LigarInterruptor:
         if not doc:
             return
         try:
-            comando = identificacao.ligar_interruptor(doc, Gui.Selection.getSelection())
+            selecao, escolha = Gui.Selection.getSelection(), {}
+            teclas = identificacao.teclas_do_interruptor(doc, selecao)
+            if teclas:
+                dialog = TeclaDialog(teclas)
+                if not dialog.exec_():
+                    return
+                escolha = dialog.get_dados()
+            comando = identificacao.ligar_interruptor(doc, selecao, **escolha)
         except ValueError as erro:
             avisar("Ligar interruptor", str(erro))
             return
@@ -70,7 +77,8 @@ class LigarInterruptor:
         dados = recursos(
             "ligar_interruptor.svg",
             "Ligar interruptor",
-            "Dá a mesma letra de comando ao interruptor e aos pontos de luz selecionados",
+            "Dá a mesma letra de comando ao interruptor e aos pontos de luz selecionados. "
+            "No interruptor de mais de uma seção, pergunta qual tecla comanda as luzes",
         )
         dados["Accel"] = "C, I"
         return dados

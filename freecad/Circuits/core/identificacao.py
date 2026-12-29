@@ -83,6 +83,65 @@ def ligar_secoes(interruptores, das_luzes, usados_fora):
     return letra, novos
 
 
+def tecla_sugerida(comando, secoes, das_luzes, luzes_fora):
+    """Tecla (seção, a partir de 0) que o grupo de luzes selecionado deve querer; None se todas já têm outras luzes.
+
+    Args:
+        comando, secoes: do interruptor.
+        das_luzes: comandos atuais das luzes selecionadas.
+        luzes_fora: comandos das outras luzes da planta.
+    """
+    letras, ocupadas = letras_do_comando(comando)[:secoes], _todas_as_letras(luzes_fora)
+    livre = next((i for i, letra in enumerate(letras) if letra not in ocupadas), len(letras))
+    atuais = [next((l for l in letras_do_comando(c) if l in letras), None) for c in das_luzes]
+    juntas = next((l for l in atuais if l), None)
+    separar = juntas in ocupadas and all(l == juntas for l in atuais)  # parte de um grupo: vai para outra tecla
+    if juntas and not (separar and livre < secoes):
+        return letras.index(juntas)
+    return livre if livre < secoes else None
+
+
+def ligar_tecla(interruptores, tecla, das_luzes, usados_fora, outros_interruptores, trocar=False):
+    """Letra para ligar um grupo de luzes à tecla escolhida do interruptor de mais de uma seção.
+
+    Args:
+        interruptores: [(comando atual, número de seções)]; a tecla é a do primeiro com mais de uma seção.
+        tecla: posição da letra no comando, a partir de 0; depois da última letra, uma tecla livre.
+        das_luzes, usados_fora: comandos das luzes selecionadas e de tudo o que está fora da seleção.
+        outros_interruptores: comandos dos interruptores fora da seleção.
+        trocar: a tecla passa a comandar só essas luzes.
+    Returns:
+        (letra, [novo comando de cada interruptor], soltar as outras luzes dessa letra).
+    Raises:
+        ValueError: se outro interruptor selecionado não tem tecla livre.
+    """
+    letras = next(letras_do_comando(c)[:secoes] for c, secoes in interruptores if secoes > 1)
+    proprias = {l for c, _ in interruptores for l in letras_do_comando(c)}
+    ocupados = _todas_as_letras(usados_fora)
+    atual = letras[tecla] if tecla < len(letras) else None
+    de_outro = atual in _todas_as_letras(outros_interruptores)
+    if atual and not (trocar and de_outro):
+        letra = atual
+    elif atual:
+        letra = proximo_comando(ocupados | proprias)
+    else:  # a letra do outro interruptor selecionado (paralelo), se for a dessas luzes ou estiver livre
+        nas_luzes = _todas_as_letras(das_luzes)
+        letra = next((l for l in sorted(proprias - set(letras)) if l in nas_luzes or l not in ocupados), None)
+        letra = letra or proximo_comando(ocupados | proprias)
+    novos = []
+    for comando, secoes in interruptores:
+        novas = letras_do_comando(comando)[:secoes] if secoes > 1 else [letra]
+        if letra not in novas and atual in novas:
+            novas[novas.index(atual)] = letra
+        elif letra not in novas:
+            novas.append(letra)
+        if len(novas) > secoes:
+            raise ValueError(f"Um dos interruptores selecionados não tem tecla livre ({comando}). "
+                             "Ligue um de cada vez ou aumente a propriedade Secoes dele.")
+        novos.append(",".join(novas))
+    return letra, novos, bool(trocar and atual and not de_outro)
+
+
 def ordenar_circuitos(circuitos):
     """Circuitos sem repetição, com '2' antes de '10' e textos depois dos números."""
     def chave(numero):

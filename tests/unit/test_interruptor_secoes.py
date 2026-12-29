@@ -62,6 +62,36 @@ class TestLetras(unittest.TestCase):
         with self.assertRaises(ValueError):
             ligar([("b,c", 2)], [""], ["b", "c"])
 
+    def test_passa_luzes_para_a_tecla_escolhida(self):
+        ligar = identificacao.ligar_tecla
+        # as luzes estavam todas na tecla a: metade vai para a tecla livre, com letra nova
+        self.assertEqual(ligar([("a", 2)], 1, ["a"], ["a", "c"], []), ("b", ["a,b"], False))
+        self.assertEqual(ligar([("a,b", 2)], 0, ["b"], ["a", "b"], []), ("a", ["a,b"], False))
+        self.assertEqual(ligar([("a,b", 2)], 1, [""], ["a", "b"], []), ("b", ["a,b"], False))
+        # a tecla livre junto com o outro paralelo, que já tem letra
+        self.assertEqual(ligar([("a", 2), ("d", 1)], 1, ["d"], ["a"], []), ("d", ["a,d", "d"], False))
+
+    def test_troca_as_luzes_da_tecla(self):
+        ligar = identificacao.ligar_tecla
+        # ninguém mais usa a letra: ela fica, e as luzes antigas são soltas
+        self.assertEqual(ligar([("a,b", 2)], 0, [""], ["a", "b"], ["c"], trocar=True), ("a", ["a,b"], True))
+        # a letra é de outro interruptor: a tecla ganha uma nova e as luzes dele não mudam
+        self.assertEqual(ligar([("a,b", 2)], 0, [""], ["a", "b"], ["a"], trocar=True), ("c", ["c,b"], False))
+
+    def test_outro_interruptor_sem_tecla_livre(self):
+        with self.assertRaises(ValueError):
+            identificacao.ligar_tecla([("a", 2), ("d,e", 2)], 0, [""], ["d", "e"], [])
+
+    def test_tecla_sugerida(self):
+        sugerir = identificacao.tecla_sugerida
+        self.assertEqual(sugerir("", 2, [""], []), 0)
+        self.assertEqual(sugerir("a", 2, [""], ["a"]), 1)  # o segundo grupo
+        self.assertEqual(sugerir("a", 2, ["a", "a"], ["a"]), 1)  # separar luzes que estavam juntas
+        self.assertEqual(sugerir("a", 2, ["a", "a"], []), 0)  # o grupo inteiro, de novo
+        self.assertEqual(sugerir("a,b", 2, ["b", ""], ["a"]), 1)  # mais uma luz no grupo b
+        self.assertEqual(sugerir("a,b", 2, [""], ["a"]), 1)  # a tecla b está sem luz
+        self.assertIsNone(sugerir("a,b", 2, [""], ["a", "b"]))  # nenhuma livre
+
     def test_paralelo_na_mesma_caixa(self):
         self.assertEqual(identificacao.ligar_secoes([("a", 2), ("a", 1)], [""], ["a"]), ("b", ["a,b", "b"]))
 

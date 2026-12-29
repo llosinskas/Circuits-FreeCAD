@@ -1,4 +1,4 @@
-"""Diálogo para definir o circuito e o quadro dos pontos selecionados."""
+"""Diálogos para definir o circuito dos pontos e a tecla do interruptor que comanda as luzes."""
 from freecad.Circuits.core.circuitos import DR_AUTO, OPCOES_DR
 from freecad.Circuits.qt import QtWidgets
 
@@ -59,3 +59,42 @@ class DefinirCircuitoDialog(QtWidgets.QDialog):
         quadro = None if escolhido == MANTER_QUADRO else "" if escolhido == QUALQUER_QUADRO else escolhido
         return {"circuito": self.circuito.currentText().strip(), "quadro": quadro,
                 "dr": {MANTER_DR: None, AUTOMATICO: DR_AUTO}.get(self.dr.currentText(), self.dr.currentText())}
+
+
+class TeclaDialog(QtWidgets.QDialog):
+    """Escolhe qual tecla do interruptor de mais de uma seção comanda as luzes selecionadas.
+
+    Args:
+        dados: de ``services.identificacao.teclas_do_interruptor``.
+    """
+
+    def __init__(self, dados):
+        super().__init__()
+        self.setWindowTitle("Ligar interruptor")
+        self.setMinimumWidth(380)
+        layout = QtWidgets.QVBoxLayout(self)
+        layout.addWidget(QtWidgets.QLabel(
+            f"{dados['interruptor']}: qual tecla comanda os pontos selecionados ({dados['luzes']})?"))
+        self.teclas = []
+        for i, texto in enumerate(dados["teclas"]):
+            opcao = QtWidgets.QRadioButton(texto)
+            opcao.setChecked(i == dados["sugerida"])
+            layout.addWidget(opcao)
+            self.teclas.append(opcao)
+        self.trocar = QtWidgets.QCheckBox("A tecla passa a comandar só os pontos selecionados")
+        self.trocar.setChecked(dados["trocar"])
+        self.trocar.setToolTip("Desmarcado, os pontos selecionados se juntam aos que a tecla já comanda.\n"
+                               "Marcado, os que ela comandava ficam sem comando, a não ser que outro interruptor "
+                               "também os comande.")
+        layout.addWidget(self.trocar)
+        botoes = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel)
+        botoes.button(QtWidgets.QDialogButtonBox.Ok).setText("Ligar")
+        botoes.button(QtWidgets.QDialogButtonBox.Cancel).setText("Cancelar")
+        botoes.accepted.connect(self.accept)
+        botoes.rejected.connect(self.reject)
+        layout.addWidget(botoes)
+
+    def get_dados(self):
+        """``tecla`` (a partir de 0) e ``trocar``."""
+        return {"tecla": next(i for i, opcao in enumerate(self.teclas) if opcao.isChecked()),
+                "trocar": self.trocar.isChecked()}
