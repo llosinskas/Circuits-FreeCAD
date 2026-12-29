@@ -12,8 +12,9 @@ import Part
 
 from freecad.Circuits.core import caixa_combinada
 from freecad.Circuits.core.caixa_combinada import caixa_de, quantas_tomadas, tomadas_da_caixa, tomadas_do_ponto
-from freecad.Circuits.core.simbolos import (CENTRO_DO_BOTAO, COR_INTERRUPTOR, FIXACOES, LUZES, MAXIMO_SECOES, ampliacao,
+from freecad.Circuits.core.simbolos import (COR_INTERRUPTOR, FIXACOES, LUZES, MAXIMO_SECOES, SINAIS, ampliacao,
                                              centro_da_luz, geometria_interruptor, sigla_interruptor)
+from freecad.Circuits.core.simbolos import textos_do_sinal as lugares_do_sinal
 from freecad.Circuits.objects.ponto import acompanhar_cota, cor_e_a_padrao, pintar, tamanho_do_ponto
 
 try:
@@ -61,13 +62,13 @@ def _angulo(obj):
 
 def centro_do_simbolo(obj):
     """Centro do desenho, na planta: o do círculo no interruptor fixado pela linha e na arandela,
-    o do quadrado no botão de campainha; senão, o ponto de inserção."""
+    o dos ``SINAIS`` (campainha, cigarra e botão); senão, o ponto de inserção."""
     simbolo = str(getattr(obj, "Simbolo", ""))
     if simbolo in LUZES:
         x, y = centro_da_luz(simbolo, tamanho_do_ponto(obj) * ampliacao(simbolo))
         return obj.Placement.multVec(App.Vector(x, y, 0)) if x or y else obj.Placement.Base
-    if simbolo == "botao_campainha":
-        return obj.Placement.multVec(App.Vector(CENTRO_DO_BOTAO * tamanho_do_ponto(obj), 0, 0))
+    if simbolo in SINAIS:
+        return obj.Placement.multVec(App.Vector(SINAIS[simbolo]["centro"] * tamanho_do_ponto(obj), 0, 0))
     if not fixado_pela_linha(obj):
         return obj.Placement.Base
     escala = float(getattr(obj, "Escala", 1.0) or 1.0)
@@ -76,10 +77,19 @@ def centro_do_simbolo(obj):
     return obj.Placement.multVec(App.Vector(distancia + distancia_da_parede(obj), 0, 0))
 
 
+def textos_do_sinal(obj, altura_fio=0.0, fios=0):
+    """((ponto, alinhamento) do texto, ponto do começo da fiação) da campainha, da cigarra e do botão; None nos outros."""
+    simbolo = str(getattr(obj, "Simbolo", ""))
+    if simbolo not in SINAIS:
+        return None
+    direcao, base = obj.Placement.Rotation.multVec(App.Vector(1, 0, 0)), obj.Placement.Base
+    (x, y, alinhamento), (fx, fy) = lugares_do_sinal(simbolo, direcao.x, direcao.y, tamanho_do_ponto(obj), altura_fio, fios)
+    return (base + App.Vector(x, y, 0), alinhamento), base + App.Vector(fx, fy, 0)
+
+
 def lado_do_ambiente(obj):
-    """1 se o interruptor fixado pela linha (ou o botão de campainha) está virado para cima na planta (parede embaixo dele), -1 se
-    para baixo, 0 nos outros casos. Diz de que lado do símbolo os textos não caem na parede."""
-    if not fixado_pela_linha(obj) and getattr(obj, "Simbolo", "") != "botao_campainha":
+    """1 se o interruptor fixado pela linha está virado para cima na planta (parede embaixo dele), -1 se para baixo, 0 nos outros casos. Diz de que lado do símbolo os textos não caem na parede."""
+    if not fixado_pela_linha(obj):
         return 0
     y = obj.Placement.Rotation.multVec(App.Vector(1, 0, 0)).y
     return 1 if y > 0.5 else -1 if y < -0.5 else 0

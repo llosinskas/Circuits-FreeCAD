@@ -7,7 +7,7 @@ from freecad.Circuits.core import identificacao, simbolos
 from freecad.Circuits.core.caixa_combinada import caixa_de, tomadas_da_caixa
 from freecad.Circuits.core.simbologia import tamanho_efetivo
 from freecad.Circuits.objects.ponto import DICA_DR
-from freecad.Circuits.objects.switch import centro_do_simbolo, lado_do_ambiente, secoes_do
+from freecad.Circuits.objects.switch import centro_do_simbolo, lado_do_ambiente, secoes_do, textos_do_sinal
 from freecad.Circuits.services import parametros, pavimentos, planilhas
 from freecad.Circuits.services.alinhamento import listar_simbolos
 from freecad.Circuits.services.transacao import transacao
@@ -334,10 +334,13 @@ def anotar(doc):
             posicao = App.Vector(base.x + tamanho * 0.7, base.y - tamanho * 0.05, base.z)
         elif lado_do_ambiente(obj) < 0:  # a sigla do tipo fica logo embaixo do círculo
             posicao = App.Vector(base.x + tamanho * 0.45, base.y - tamanho * 1.1, base.z)
+        alinhamento = None
         if tomadas_da_caixa(obj):
             posicao, alinhamento = ao_lado_da_caixa(obj, tamanho)
+        elif textos_do_sinal(obj):
+            posicao, alinhamento = textos_do_sinal(obj)[0]
         anotacao = Draft.make_text(linhas, placement=App.Placement(posicao, App.Rotation()), height=tamanho * 0.45)
-        if tomadas_da_caixa(obj) and anotacao.ViewObject is not None:
+        if alinhamento and anotacao.ViewObject is not None:
             anotacao.ViewObject.Justification = alinhamento
         anotacao.addProperty("App::PropertyString", "identificacao_de", "Identificação", "Símbolo identificado por este texto")
         anotacao.identificacao_de = obj.Name

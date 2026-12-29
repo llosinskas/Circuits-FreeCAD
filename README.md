@@ -90,7 +90,7 @@ O [Guia de uso](docs/Guia_de_uso.md) mostra este caminho passo a passo, com o qu
   - **Mudar:** selecione a caixa e clique de novo; com 0 tomadas, fica só o interruptor.
   - **Juntar:** selecione um interruptor e uma tomada que já estão na planta e clique no botão. A tomada vai para a caixa do interruptor, na altura dele.
   - A caixa anda, gira e muda de pavimento inteira. No 3D, na fiação automática e no quantitativo ela é uma caixa só (4x2 até 3 módulos, 4x4 acima).
-- **Campainha e cigarra:** o botão de campainha, preso à parede por uma linha como os interruptores, comanda as duas: selecione o botão e a campainha (ou a cigarra) e use **Ligar interruptor**. A **fotocélula** também: ligue-a às luminárias que ela acende ao anoitecer.
+- **Campainha e cigarra:** ficam apoiadas na parede, viradas para o ambiente. O botão de campainha, preso à parede por uma linha como os interruptores, comanda as duas: selecione o botão e a campainha (ou a cigarra) e use **Ligar interruptor**. A **fotocélula** também: ligue-a às luminárias que ela acende ao anoitecer.
 - **Caixa de passagem:** é um nó da rede de eletrodutos, encaixado por **Conectar às caixas**; não tem carga nem circuito.
 - A **tomada TUG antiga** saiu da barra; use as tomadas baixa, média, alta e de piso. Ela continua em **Elétrica > Outros**, e as já desenhadas continuam funcionando.
 

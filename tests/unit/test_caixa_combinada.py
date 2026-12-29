@@ -65,6 +65,42 @@ class TestCigarra(unittest.TestCase):
         self.assertEqual(r["IfcType"], "Alarm")
 
 
+class TestCampainha(unittest.TestCase):
+    def test_apoiada_na_parede_virada_para_o_ambiente(self):
+        formas = simbolos.geometria("campainha", 200)
+        self.assertIn(("linha", 0, -100.0, 0, 100.0), formas)  # a base, na parede
+        self.assertEqual([p[4:] for p in formas if p[0] == "arco"], [(-90, 90)])
+        badalo = next(p for p in formas if p[0] == "circulo")
+        self.assertGreaterEqual(badalo[1] - badalo[3], 90.0 - 1e-6)  # na frente da cúpula
+        self.assertEqual(simbolos.posicao_da_caixa("campainha"), "parede")
+
+
+class TestTextosDoSinal(unittest.TestCase):
+    """O texto e a fiação da campainha, da cigarra e do botão ficam no ambiente, nas quatro paredes."""
+
+    def test_nada_cai_na_parede_nem_em_cima_do_simbolo(self):
+        largura_texto, altura_texto, t, h, fios = 700.0, 90.0, 200.0, 100.0, 3
+        for simbolo in simbolos.SINAIS:
+            meia, alcance = simbolos.SINAIS[simbolo]["meia_largura"] * t, simbolos.SINAIS[simbolo]["alcance"] * t
+            for ux, uy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                (tx, ty, lado), (fx, fy) = simbolos.textos_do_sinal(simbolo, ux, uy, t, h, fios)
+                x0 = tx if lado == "Left" else tx - largura_texto
+                texto = (x0, ty, x0 + largura_texto, ty + altura_texto)
+                fiacao = (fx, fy - h / 2, fx + h / 2 * (fios + 1), fy + h / 2)
+                cantos = [(ux * a - uy * b, uy * a + ux * b) for a in (0, alcance) for b in (-meia, meia)]
+                desenho = (min(c[0] for c in cantos), min(c[1] for c in cantos),
+                           max(c[0] for c in cantos), max(c[1] for c in cantos))
+                with self.subTest(simbolo=simbolo, direcao=(ux, uy)):
+                    for c in (texto, fiacao):  # todos os cantos na frente da parede
+                        self.assertTrue(all(x * ux + y * uy > 0 for x in (c[0], c[2]) for y in (c[1], c[3])), c)
+                    for a, b in ((texto, fiacao), (texto, desenho), (fiacao, desenho)):
+                        separados = a[2] <= b[0] or b[2] <= a[0] or a[3] <= b[1] or b[3] <= a[1]
+                        self.assertTrue(separados, (a, b))
+
+    def test_outros_simbolos_seguem_a_regra_de_antes(self):
+        self.assertIsNone(simbolos.textos_do_sinal("tomada_baixa", 1, 0, 200, 100, 3))
+
+
 class TestBotaoDaCampainha(unittest.TestCase):
     def test_linha_de_fixacao_como_a_dos_interruptores(self):
         formas = simbolos.geometria("botao_campainha", 200)

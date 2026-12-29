@@ -85,6 +85,12 @@ def _faixa(volts):
 # Tomadas de parede: (abaixo de [mm do piso], símbolo). Os limites ficam no meio das alturas usuais (0,30, 1,30 e 2,00 m).
 TOMADAS_POR_ALTURA = ((800.0, "tomada_baixa"), (1650.0, "tomada_media"), (float("inf"), "tomada_alta"))
 CENTRO_DO_BOTAO = 0.55  # do botão de campainha à parede / tamanho do símbolo
+# Sinais apoiados na parede, em frações do tamanho: até onde o desenho vai no ambiente, meia largura e centro.
+SINAIS = {
+    "campainha": {"alcance": 0.65, "meia_largura": 0.5, "centro": 0.25},
+    "cigarra": {"alcance": 0.45, "meia_largura": 0.5, "centro": 0.25},
+    "botao_campainha": {"alcance": 0.9, "meia_largura": 0.35, "centro": CENTRO_DO_BOTAO},
+}
 TOMADAS_DE_PAREDE = tuple(simbolo for _, simbolo in TOMADAS_POR_ALTURA)
 
 
@@ -347,10 +353,10 @@ def _unitario(simbolo):
             ("linha", 0.15, 0.0, 0.6, 0.0),
         ]
     if simbolo == "campainha":
-        # Sino: cúpula com a base e o badalo embaixo.
-        return [("arco", 0, 0, 0.45, 0, 180), ("linha", -0.5, 0, 0.5, 0), ("circulo", 0, -0.14, 0.1)]
+        # Sino: base apoiada na parede, cúpula virada para o ambiente (+x) e o badalo na frente dela.
+        return [("arco", 0, 0, 0.45, -90, 90), ("linha", 0, -0.5, 0, 0.5), ("circulo", 0.55, 0, 0.1)]
     if simbolo == "cigarra":
-        # Cúpula apoiada na parede, virada para o ambiente (+x), com as ondas do zumbido no lugar do badalo.
+        # Como a campainha, com as ondas do zumbido no lugar do badalo.
         return [("linha", 0, -0.5, 0, 0.5)] + [("arco", 0, 0, raio, -90, 90) for raio in (0.45, 0.3, 0.15)]
     if simbolo == "botao_campainha":
         # Quadrado com o botão no meio, preso à parede pela linha, como os interruptores.
@@ -700,17 +706,41 @@ def limites(simbolo, tamanho=1.0):
     return limites_de(geometria(simbolo, tamanho))
 
 
+def textos_do_sinal(simbolo, ux, uy, tamanho, altura_fio, fios):
+    """Lugar do texto e da fiação de um dos ``SINAIS``, no ambiente e fora do desenho; None nos outros símbolos.
+
+    Args:
+        ux, uy: direção do ambiente na planta (o +x do símbolo).
+        tamanho: do símbolo; o texto tem 0,45 dele de altura.
+        altura_fio, fios: altura dos traços e número de condutores (``core.simbologia.fiacao``).
+    Returns:
+        ((x, y, alinhamento) da base do texto, (x, y) do começo da linha da fiação), a partir do ponto de inserção.
+    """
+    if simbolo not in SINAIS:
+        return None
+    t, meia, alcance = float(tamanho), SINAIS[simbolo]["meia_largura"], SINAIS[simbolo]["alcance"]
+    if abs(ux) >= abs(uy):  # parede na vertical: texto embaixo do símbolo, fiação na frente dele
+        y, x = -(meia + 0.6) * t, (alcance + 0.1) * t
+        if ux < 0:
+            return (-0.2 * t, y, "Right"), (-x - altura_fio / 2.0 * (fios + 1), 0.0)
+        return (0.2 * t, y, "Left"), (x, 0.0)
+    x = (meia + 0.2) * t  # parede na horizontal: os dois ao lado do símbolo, a fiação mais longe da parede
+    if uy > 0:
+        return (x, 0.1 * t, "Left"), (x, 0.7 * t + altura_fio / 2.0)
+    return (x, -0.55 * t, "Left"), (x, -0.75 * t - altura_fio / 2.0)
+
+
 def posicao_da_caixa(simbolo):
     """Onde fica o volume 3D da caixa em relação ao ponto de inserção.
 
-    - 'parede': tomadas de parede, cigarra e botão de campainha. O ponto de inserção é a face da parede (onde
+    - 'parede': tomadas de parede, campainha, cigarra e botão de campainha. O ponto de inserção é a face da parede (onde
       o traço do triângulo encosta) e a caixa entra na parede, para trás do
       triângulo, que aponta para o ambiente (+x do símbolo).
     - 'piso': tomada de piso, com o topo da caixa no piso.
     - 'centro': os outros símbolos, com a caixa centrada no ponto.
     """
     dados = CATALOGO.get(simbolo)
-    if simbolo in ("cigarra", "botao_campainha"):
+    if simbolo in SINAIS:
         return "parede"
     if dados is None or dados["categoria"] != TOMADA:
         return "centro"

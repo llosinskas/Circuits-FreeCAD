@@ -6,7 +6,7 @@ from freecad.Circuits.core import identificacao
 from freecad.Circuits.core.simbolos import CATALOGO, COMANDO, LUZES, SEM_CARGA, ampliacao, borda_da_luz
 from freecad.Circuits.core.simbologia import fiacao, lista_de_condutores
 from freecad.Circuits.objects.ponto import angulo_na_planta, tamanho_do_ponto
-from freecad.Circuits.objects.switch import centro_do_simbolo, lado_do_ambiente, secoes_do
+from freecad.Circuits.objects.switch import centro_do_simbolo, lado_do_ambiente, secoes_do, textos_do_sinal
 from freecad.Circuits.services import pavimentos
 from freecad.Circuits.services.documento import create_group
 from freecad.Circuits.services.estilo import pintar_sketch
@@ -142,6 +142,9 @@ def desenhar_cabos_planta(doc, pontos=None):
             centro = centro + App.Vector(recuo_do_simbolo(ponto), 0, 0)
         if lado_do_ambiente(ponto) < 0:  # parede logo em cima: a fiação fica ao lado do símbolo
             centro = centro + App.Vector(h * 0.1, -h * 0.85, 0)
+        sinal = textos_do_sinal(ponto, h, len(lista))
+        if sinal:  # sem o afastamento de _desenhar_simbolo_planta
+            centro = sinal[1] - App.Vector(h * 0.6, h * 0.9, 0)
         centro = lugar_da_fiacao(ponto, h) or centro
         _desenhar_simbolo_planta(doc, centro, lista, h, grupo, ponto.Name)
         desenhados += 1

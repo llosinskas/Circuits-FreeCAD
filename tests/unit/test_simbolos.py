@@ -68,7 +68,7 @@ class TestCatalogo(unittest.TestCase):
     def test_geometria_escala_com_o_tamanho(self):
         self.assertEqual(simbolos.geometria("luz_teto", 200)[0], ("circulo", 0, 0, 100.0))
         # Os ângulos do arco não mudam com a escala.
-        self.assertEqual(simbolos.geometria("campainha", 200)[0], ("arco", 0, 0, 90.0, 0, 180))
+        self.assertEqual(simbolos.geometria("campainha", 200)[0], ("arco", 0, 0, 90.0, -90, 90))
 
     def test_tomadas_se_distinguem_pela_hachura(self):
         baixa, media, alta = (len(simbolos.geometria(f"tomada_{t}")) for t in ("baixa", "media", "alta"))
