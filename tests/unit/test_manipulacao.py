@@ -107,6 +107,16 @@ class TestManipulacao(unittest.TestCase):
         self.assertEqual(self._base(a), (antes[0] + 10, antes[1], antes[2]))
         self.assertEqual(self._base(peca), (1000, 0, 0))
 
+    def test_caminho_da_selecao_passa_pelas_pecas_que_contem_o_objeto(self):
+        # sem ele, o FreeCAD 1.0 e o 26.3 atribuem a face ao link da peça, e não à peça
+        fora = Objeto("Fora")
+        peca = Objeto("Peca", pai=fora)
+        a = Objeto("A", pai=peca)
+        self.assertEqual(self.m.caminho(a, "Face1"), (fora, "Peca.A.Face1"))
+        self.assertEqual(self.m.caminho(a, ""), (fora, "Peca.A."))
+        self.assertEqual(self.m.caminho(fora, "Edge2"), (fora, "Edge2"))
+        self.assertEqual(self.m.caminho(fora), (fora, ""))
+
     def test_quem_vai_junto_com_a_peca_nao_anda_duas_vezes(self):
         peca = Objeto("Peca")
         filho = Objeto("Filho", (5, 0, 0), pai=Objeto("Meio", pai=peca))

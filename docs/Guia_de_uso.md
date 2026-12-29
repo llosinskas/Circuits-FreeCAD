@@ -424,13 +424,17 @@ O botão **Esconder/mostrar 3D**, na barra *Modelo e biblioteca* (e em **Modelo 
 | Arrastar com o botão esquerdo sobre um objeto **já selecionado** | Move todos os selecionados, com snap |
 | Arrastar com o botão do meio ou o direito | Move a vista |
 | Roda | Aproxima no ponto do cursor |
-| Clique (Ctrl soma) | Seleciona o objeto também no FreeCAD |
+| Clique | Seleciona a face, a aresta ou o vértice sob o cursor (fica verde), também no FreeCAD |
+| Clicar de novo no mesmo lugar | Seleciona o objeto inteiro |
+| Ctrl + clique | Soma à seleção ou tira dela |
 
 **Inserir e desenhar.** Clique em Tomadas, Iluminação, Comandos, Biblioteca, Eletroduto, Linha, Mover do Draft, Ambientes nas paredes e outros, e use o mouse na própria aba. As teclas são as de sempre (R gira, Espaço alinha, S, L e G mudam o snap, ESC encerra), e o marcador rosa mostra o ponto em que o snap prendeu.
 
+**Escolher um trecho ou uma ponta.** O que está sob o cursor fica amarelo, e o nome aparece embaixo (por exemplo, `Eletroduto.Edge3`). Assim, **Mudar altura** vale só para o trecho clicado, ou do vértice clicado em diante, e a **Subida vertical** sai da ponta clicada.
+
 **Mover arrastando.** Enquanto arrasta: R gira 90° (Shift+R, 45°), Shift mantém a direção, S, L e G mudam o snap e ESC cancela. A altura do objeto não muda, e tudo é um passo do Desfazer. Funciona olhando de cima ou inclinado; de frente ou de lado, o botão esquerdo só gira a vista.
 
-**O que ainda é na vista normal:** editar um Sketch (a bancada passa para ela sozinha) e selecionar uma face, aresta ou vértice. Para voltar a ela a qualquer momento, clique na aba do projeto, embaixo.
+**O que ainda é na vista normal:** editar um Sketch (a bancada passa para ela sozinha). Para voltar a ela a qualquer momento, clique na aba do projeto, embaixo.
 
 A aba acompanha as mudanças do projeto. **Comparar** gira o modelo nas duas vistas e mostra o tempo de cada quadro: quanto menor, mais leve. Os componentes da biblioteca aparecem também quando são links. As cotas do Draft ainda não aparecem nela.
 

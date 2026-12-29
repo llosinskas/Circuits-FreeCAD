@@ -47,6 +47,14 @@ def segmentos(indices):
     return pares[(pares >= 0).all(axis=1)]
 
 
+def arestas_dos_segmentos(indices):
+    """Número da aresta (a partir de 0) de cada par de ``segmentos``."""
+    indices = np.asarray(indices)
+    if len(indices) < 2:
+        return np.zeros(0, "i4")
+    return np.cumsum(indices < 0)[:-1][(indices[:-1] >= 0) & (indices[1:] >= 0)]
+
+
 # --- Montagem -------------------------------------------------------------------------------------
 def _rgba(cor):
     cor = tuple(cor)

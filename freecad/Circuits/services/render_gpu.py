@@ -141,6 +141,7 @@ class Desenhista:
         self.formato = formato
         self.cena, self.blocos, self._alvos = None, {}, {}
         self._rascunho, self._linhas_do_rascunho = None, 0
+        self._destaques = {}  # estado -> [(tubo, bloco, quantos)] das faces, arestas e vértices
         d = self.dispositivo
         uso = wgpu.BufferUsage
         self.uniforme = d.create_buffer(size=112, usage=uso.UNIFORM | uso.COPY_DST)
@@ -174,6 +175,7 @@ class Desenhista:
             "linha": tubo("linha", "cor_da_linha", formato, AMOSTRAS),
             "letra": tubo("letra", "cor_da_letra", formato, AMOSTRAS, grava=False, mistura=True),
             "vidro": tubo("malha", "cor_da_face", formato, AMOSTRAS, grava=False, mistura=True),
+            "destaque": tubo("malha", "cor_da_face", formato, AMOSTRAS, grava=False),
             "rascunho": tubo("linha", "cor_da_linha", formato, AMOSTRAS, grava=False, sempre=True)}
         self.tubos_numero = {nome: tubo(nome, "numero", "r32uint", 1) for nome in BLOCOS}
         self.tubos_numero["vidro"] = self.tubos_numero["malha"]
@@ -224,6 +226,16 @@ class Desenhista:
         self._linhas_do_rascunho = len(linhas)
         self._rascunho = self.dispositivo.create_buffer_with_data(data=linhas, usage=wgpu.BufferUsage.VERTEX) if len(
             linhas) else None
+
+    def destacar(self, linhas, faces, estado):
+        """Pinta faces (vetor ``VERTICE``) no lugar delas e arestas e vértices (``LINHA``) por cima, até a próxima chamada.
+
+        Args:
+            estado: ``SELECIONADO`` ou ``REALCADO``; cada um tem o seu destaque, o selecionado por cima.
+        """
+        self._destaques[estado] = [
+            (tubo, self.dispositivo.create_buffer_with_data(data=dados, usage=wgpu.BufferUsage.VERTEX), len(dados))
+            for tubo, dados in (("destaque", faces), ("rascunho", linhas)) if len(dados)]
 
     def marcar(self, numeros, estado):
         """Só estes objetos ficam com o estado (``SELECIONADO`` ou ``REALCADO``)."""
@@ -295,6 +307,11 @@ class Desenhista:
             depth_stencil_attachment={"view": fundura[2], "depth_load_op": "clear", "depth_store_op": "discard",
                                       "depth_clear_value": 1.0})
         self._chamadas(passe, self.tubos)
+        for estado in (REALCADO, SELECIONADO):
+            for tubo, bloco, quantos in self._destaques.get(estado, ()):
+                passe.set_pipeline(self.tubos[tubo])
+                passe.set_vertex_buffer(0, bloco)
+                passe.draw(*((6, quantos) if tubo == "rascunho" else (quantos,)))
         if self._rascunho is not None:
             passe.set_pipeline(self.tubos["rascunho"])
             passe.set_vertex_buffer(0, self._rascunho)

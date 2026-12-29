@@ -28,6 +28,10 @@ class TestLeitura(unittest.TestCase):
         self.assertEqual(c.segmentos(np.array([0, 1, 2, -1, 5, 6, -1])).tolist(), [[0, 1], [1, 2], [5, 6]])
         self.assertEqual(c.segmentos(np.array([], "i4")).tolist(), [])
 
+    def test_a_aresta_de_cada_segmento(self):
+        self.assertEqual(c.arestas_dos_segmentos(np.array([0, 1, 2, -1, 5, 6, -1])).tolist(), [0, 0, 1])
+        self.assertEqual(c.arestas_dos_segmentos(np.array([], "i4")).tolist(), [])
+
 
 class TestMontar(unittest.TestCase):
     def test_tudo_em_um_bloco_com_o_numero_de_cada_objeto(self):

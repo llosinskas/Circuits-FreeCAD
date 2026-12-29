@@ -84,6 +84,7 @@ def pecas_do_link(link, ident):
     if grupo is not None:
         base = _posicao_global(grupo)
     saida, vistos = [], 0
+    direto = eh_forma(link.getLinkedObject(True))
 
     def descer(obj, matriz):
         nonlocal vistos
@@ -117,6 +118,8 @@ def pecas_do_link(link, ident):
         if hasattr(obj, "Shape") and getattr(obj, "ViewObject", None) is not None:
             lida = peca(obj, ident, np.array(matriz.A, float).reshape(4, 4))
             if lida is not None:
+                if not direto:  # peça dentro do componente: o FreeCAD diria o objeto do arquivo, não o link
+                    lida["arestas"] = lida["vertices"] = None
                 saida.append(lida)
 
     descer(link, base.toMatrix())
@@ -140,8 +143,9 @@ def peca_da_malha(obj, ident):
 
 
 def _tesselar(obj):
-    """(pontos, normais, triângulos, segmentos, triângulos por face) de um objeto que a vista ainda não desenhou."""
-    pontos, normais, tri, seg, partes = [], [], [], [], []
+    """(pontos, normais, triângulos, segmentos, triângulos por face, aresta de cada segmento, início dos vértices) de um
+    objeto que a vista ainda não desenhou."""
+    pontos, normais, tri, seg, partes, arestas = [], [], [], [], [], []
     forma = obj.Shape.copy()
     forma.Placement = App.Placement()
     for face in forma.Faces:
@@ -155,7 +159,7 @@ def _tesselar(obj):
                 normais.append((0.0, 0.0, 0.0))
         tri += [tuple(inicio + i for i in f) for f in faces]
         partes.append(len(faces))
-    for aresta in forma.Edges:
+    for n, aresta in enumerate(forma.Edges):
         try:
             linha = aresta.discretize(Deflection=TOLERANCIA_MM)
         except Exception:
@@ -164,8 +168,13 @@ def _tesselar(obj):
         pontos += [tuple(p) for p in linha]
         normais += [(0.0, 0.0, 0.0)] * len(linha)
         seg += [(inicio + i, inicio + i + 1) for i in range(len(linha) - 1)]
+        arestas += [n] * (len(linha) - 1)
+    vertices = len(pontos)
+    pontos += [tuple(v.Point) for v in forma.Vertexes]
+    normais += [(0.0, 0.0, 0.0)] * (len(pontos) - vertices)
     return (np.array(pontos, "f4").reshape(-1, 3), np.array(normais, "f4").reshape(-1, 3),
-            np.array(tri, "i4").reshape(-1, 3), np.array(seg, "i4").reshape(-1, 2), partes)
+            np.array(tri, "i4").reshape(-1, 3), np.array(seg, "i4").reshape(-1, 2), partes,
+            np.array(arestas, "i4"), vertices)
 
 
 def peca(obj, ident, matriz=None):
@@ -186,13 +195,16 @@ def peca(obj, ident, matriz=None):
     modo = getattr(vista, "DisplayMode", "")
     faces, arestas = _no(raiz, "SoBrepFaceSet"), _no(raiz, "SoBrepEdgeSet")
     tri = regras.triangulos(_campo(faces, "coordIndex", "i4"))
-    seg = regras.segmentos(_campo(arestas, "coordIndex", "i4"))
+    indices = _campo(arestas, "coordIndex", "i4")
+    seg, da_aresta = regras.segmentos(indices), regras.arestas_dos_segmentos(indices)
+    dos_vertices = _no(raiz, "SoBrepPointSet")
+    vertices = dos_vertices.startIndex.getValue() if dos_vertices is not None else len(pontos)
     if pronta:
-        tri, seg = pronta[2], pronta[3]
+        tri, seg, da_aresta, vertices = pronta[2], pronta[3], pronta[5], pronta[6]
     if modo == "Wireframe":
         tri = tri[:0]
     elif modo == "Shaded" and len(tri):
-        seg = seg[:0]
+        seg, da_aresta, vertices = seg[:0], da_aresta[:0], len(pontos)
     normais = pronta[1] if pronta else _campo(_no(raiz, "SoNormal"), "vector", "f4", 3)
     todas = np.zeros_like(pontos)
     n = min(len(normais), len(pontos))
@@ -208,7 +220,7 @@ def peca(obj, ident, matriz=None):
             cores = [(*c[:3], (c[3] if opaco_e_um else 1.0 - c[3]) if len(c) > 3 else 1.0) for c in por_face]
     return {"ident": ident, "pontos": (pontos @ m[:3, :3].T + m[:3, 3]).astype("f4"),
             "normais": (todas @ m[:3, :3].T).astype("f4"), "triangulos": tri, "segmentos": seg, "cores": cores,
-            "partes": partes, "cor_linha": tuple(getattr(vista, "LineColor", (0, 0, 0)))[:3],
+            "partes": partes, "arestas": da_aresta, "vertices": vertices, "cor_linha": tuple(getattr(vista, "LineColor", (0, 0, 0)))[:3],
             "largura": float(getattr(vista, "LineWidth", 1.0)), "tracejado": str(getattr(vista, "DrawStyle", ""))}
 
 

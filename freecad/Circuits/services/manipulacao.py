@@ -21,6 +21,19 @@ def moveis(objetos):
     return saida
 
 
+def caminho(obj, elemento=""):
+    """(objeto de fora, "Peca.Objeto.Face1") para a seleção do FreeCAD, como a vista normal informa.
+
+    Args:
+        elemento: Face1, Edge1, Vertex1 ou "" para o objeto inteiro.
+    """
+    pai = obj.getParentGeoFeatureGroup()
+    while pai is not None:
+        elemento, obj = f"{obj.Name}.{elemento}", pai
+        pai = obj.getParentGeoFeatureGroup()
+    return obj, elemento
+
+
 def base_global(obj):
     return obj.getGlobalPlacement().Base if hasattr(obj, "getGlobalPlacement") else obj.Placement.Base
 

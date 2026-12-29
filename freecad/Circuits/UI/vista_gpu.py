@@ -1,6 +1,7 @@
 """Vista GPU (protótipo): aba do FreeCAD que mostra o modelo desenhado pela placa de vídeo com o wgpu.
 
-Sem ferramenta: o botão esquerdo gira (clique sem arrastar seleciona; Ctrl soma) e, sobre um objeto selecionado,
+Sem ferramenta: o botão esquerdo gira (clique sem arrastar seleciona a face, a aresta ou o vértice, e clicado de novo,
+o objeto inteiro; Ctrl soma) e, sobre um objeto selecionado,
 move o que está selecionado, com snap; o botão do meio ou o direito arrasta a vista e a roda aproxima.
 Com uma ferramenta esperando o mouse (inserção de símbolos, Draft, ambientes), o botão esquerdo e o movimento vão
 para ela pela ``ponte_gpu``.
@@ -13,7 +14,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 import numpy as np
 
-from freecad.Circuits.core import cena_gpu as regras, manipulacao_gpu
+from freecad.Circuits.core import cena_gpu as regras, manipulacao_gpu, selecao_gpu
 from freecad.Circuits.qt import QtCore, QtGui, QtWidgets
 from freecad.Circuits.services import alinhamento, andamento, cena_gpu, manipulacao, render_gpu
 from freecad.Circuits.UI import ponte_gpu
@@ -124,6 +125,7 @@ class Janela(QtWidgets.QWidget):
         self._arrasto = self._cursor = None
         self._andou = 0
         self.ponte = ponte_gpu.Ponte(doc.Name)
+        self._apontado = (None, "")  # (nome do objeto, elemento) realçado sob o cursor
         self._agarrado = self._arraste = None  # objeto selecionado sob o clique; movimento em andamento
         self._levados = []  # [(peça da cena, base do objeto)] do que está sendo movido
         self._na_mao, self._peca_na_mao = (), None  # nomes do objeto em inserção: fora da cena, desenhado por cima
@@ -208,6 +210,7 @@ class Janela(QtWidgets.QWidget):
             self.camera.centro = self.camera.centro + passo
             minimo, maximo = (np.array(v) for v in self._limites())
             self.camera.abranger(minimo, maximo)
+        self._apontar()  # o elemento apontado pode ter mudado de lugar ou de número
         self.tempos["montar"] = time.perf_counter() - inicio
         self._marcar_selecao()
         self.canvas.update()
@@ -275,10 +278,27 @@ class Janela(QtWidgets.QWidget):
             self._montar()
 
     def _marcar_selecao(self):
-        nomes = [o.Name for o in Gui.Selection.getSelection(self.nome_doc)]
-        numeros = [self.leitor.numeros[n] for n in nomes if n in self.leitor.numeros]
-        if self.desenhista.marcar(numeros, render_gpu.SELECIONADO):
-            self.canvas.update()
+        escolhidos = self._selecao()
+        self.desenhista.marcar([self.leitor.numeros[nome] for nome, elementos in escolhidos.items()
+                                if not elementos and nome in self.leitor.numeros], render_gpu.SELECIONADO)
+        self._destacar([(nome, e) for nome, elementos in escolhidos.items() for e in elementos],
+                       render_gpu.SELECIONADO, selecao_gpu.COR_SELECAO)
+        self.canvas.update()
+
+    def _selecao(self):
+        """{nome do objeto: [faces, arestas e vértices selecionados]}; a lista vazia é o objeto inteiro."""
+        saida = {}
+        for item in Gui.Selection.getSelectionEx(self.nome_doc):
+            if item.Object is not None and item.Object.Document.Name == self.nome_doc:
+                saida[item.ObjectName] = [n for n in item.SubElementNames if n]
+        return saida
+
+    def _objetos_selecionados(self):
+        return [self.doc.getObject(nome) for nome in self._selecao()]
+
+    def _destacar(self, itens, estado, cor):
+        pecas = [(peca, elemento) for nome, elemento in itens for peca in self.leitor.pecas.get(nome, ())]
+        self.desenhista.destacar(*selecao_gpu.destaque(pecas, cor, self.desenhista.cena["centro"]), estado)
 
     def objeto_em(self, x, y):
         """Objeto do documento no ponto da janela (pixels do Qt), ou None."""
@@ -287,23 +307,52 @@ class Janela(QtWidgets.QWidget):
         nome = self.leitor.nomes[numero] if numero < len(self.leitor.nomes) else None
         return self.doc.getObject(nome) if nome else None
 
+    def elemento_em(self, x, y):
+        """(objeto ou None, "Face1", "Edge1", "Vertex1" ou "" para o objeto inteiro, ponto global ou None)."""
+        obj = self.objeto_em(x, y)
+        pecas = self.leitor.pecas.get(obj.Name, ()) if obj is not None else ()
+        achado = None
+        if len(pecas) == 1:
+            largura, altura = max(self.canvas.width(), 1), max(self.canvas.height(), 1)
+            achado = selecao_gpu.elemento(pecas[0], self.camera, self.desenhista.cena["centro"], 2.0 * x / largura - 1.0,
+                                          1.0 - 2.0 * y / altura, largura / altura, self._mm_por_px())
+        return (obj, *achado) if achado else (obj, "", None)
+
     def _realcar(self):
         if self._fechada or self._cursor is None or self._arrasto is not None or self._havia_ferramenta:
             return
-        obj = self.objeto_em(*self._cursor)
-        if self.desenhista.marcar([self.leitor.numeros[obj.Name]] if obj else [], render_gpu.REALCADO):
-            self.canvas.update()
-            self.situacao.setText(obj.Label if obj else self.resumo())
+        obj, elemento, _ponto = self.elemento_em(*self._cursor)
+        if self._apontar(obj.Name if obj else None, elemento):
+            self.situacao.setText(f"{obj.Label}{'.' if elemento else ''}{elemento}" if obj else self.resumo())
+
+    def _apontar(self, nome=None, elemento=""):
+        """Realça o elemento, ou o objeto inteiro; devolve se mudou."""
+        if self._apontado == (nome, elemento):
+            return False
+        self._apontado = (nome, elemento)
+        self.desenhista.marcar([self.leitor.numeros[nome]] if nome and not elemento else [], render_gpu.REALCADO)
+        self._destacar([(nome, elemento)] if elemento else [], render_gpu.REALCADO, selecao_gpu.COR_REALCE)
+        self.canvas.update()
+        return True
 
     def selecionar(self, x, y, somar=False):
-        obj = self.objeto_em(x, y)
-        if not somar:
+        """Seleciona o que está sob o cursor, com o ponto clicado, como na vista normal."""
+        obj, elemento, ponto = self.elemento_em(x, y)
+        if obj is None:
+            if not somar:
+                Gui.Selection.clearSelection()
+            return
+        acao, elemento = selecao_gpu.clique(self._selecao(), obj.Name, elemento, somar)
+        topo, caminho = manipulacao.caminho(obj, elemento)
+        if acao == "tira":
+            Gui.Selection.removeSelection(*((topo, caminho) if caminho else (topo,)))
+            return
+        if acao == "so":
             Gui.Selection.clearSelection()
-        if obj is not None:
-            if somar and Gui.Selection.isSelected(obj):
-                Gui.Selection.removeSelection(obj)
-            else:
-                Gui.Selection.addSelection(self.nome_doc, obj.Name)
+        if ponto is None:
+            Gui.Selection.addSelection(self.nome_doc, topo.Name, caminho)
+        else:
+            Gui.Selection.addSelection(self.nome_doc, topo.Name, caminho, *(float(v) for v in ponto))
 
     # --- ferramentas do FreeCAD e da bancada -------------------------------------------------------
     def _na_frente(self):
@@ -333,7 +382,7 @@ class Janela(QtWidgets.QWidget):
     def _mostrar_ferramenta(self, ferramenta):
         """Desenha por cima da cena o que a ferramenta mostra; ao acabar, limpa."""
         if ferramenta and not self._havia_ferramenta:
-            self.desenhista.marcar([], render_gpu.REALCADO)
+            self._apontar()
         self._havia_ferramenta = ferramenta
         modo = ComponentInsertionMode._active_instance
         obj = modo.obj if ferramenta and modo is not None and modo.is_active else None
@@ -378,10 +427,11 @@ class Janela(QtWidgets.QWidget):
 
     def _agarrar(self, x, y):
         """O objeto selecionado sob o clique, se der para movê-lo nesta vista."""
-        if not Gui.Selection.getSelection(self.nome_doc):
+        selecionados = self._selecao()
+        if not selecionados:
             return None
         obj = self.objeto_em(x, y)
-        while obj is not None and not Gui.Selection.isSelected(obj):
+        while obj is not None and obj.Name not in selecionados:
             obj = obj.getParentGeoFeatureGroup()  # a peça selecionada que contém o que está sob o cursor
         if obj is None or not manipulacao.moveis([obj]):
             return None
@@ -390,7 +440,7 @@ class Janela(QtWidgets.QWidget):
 
     def _comecar_a_mover(self):
         obj, cursor = self._agarrado
-        objetos = manipulacao.moveis(Gui.Selection.getSelection(self.nome_doc))
+        objetos = manipulacao.moveis(self._objetos_selecionados())
         if obj not in objetos:
             objetos.append(obj)
         self._levados, partes = [], []
@@ -426,7 +476,7 @@ class Janela(QtWidgets.QWidget):
         arraste, self._arraste, self._agarrado, self._levados = self._arraste, None, None, []
         self._por_cima([])
         if aplicar and (arraste.dx or arraste.dy or arraste.graus):
-            quantos = manipulacao.mover(self.doc, Gui.Selection.getSelection(self.nome_doc), arraste.dx, arraste.dy,
+            quantos = manipulacao.mover(self.doc, self._objetos_selecionados(), arraste.dx, arraste.dy,
                                         arraste.graus)
             self.situacao.setText(f"{quantos} objeto(s) movido(s): {arraste.dx:.0f}; {arraste.dy:.0f} mm.")
             self._espera.start(0)
@@ -455,8 +505,7 @@ class Janela(QtWidgets.QWidget):
             return self._tecla(evento)
         if tipo == eventos.Leave:
             self._cursor = None
-            if self.desenhista.marcar([], render_gpu.REALCADO):
-                self.canvas.update()
+            self._apontar()
         return False
 
     def _para_a_ferramenta(self, evento, x, y):
