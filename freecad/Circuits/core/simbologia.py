@@ -96,6 +96,8 @@ def itens_de_legenda_fiacao(usados, tamanho, nos_eletrodutos=False):
     """
     descricoes = {"F": "condutor fase: traço simples", "N": "condutor neutro: traço em L invertido",
                   "R": "condutor retorno: traço com bandeirinha", "T": "condutor terra (PE): traço em T"}
+    if nos_eletrodutos:
+        descricoes["R"] += ", com a letra do comando embaixo no eletroduto"
     itens = []
     for letra in ORDEM_CONDUTORES:
         if letra not in usados:

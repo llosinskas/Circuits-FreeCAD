@@ -2,7 +2,7 @@
 
 Em cada trecho de eletroduto, um grupo de marcas por circuito cruza a linha (fase, neutro, retorno
 e terra, as mesmas marcas da fiação dos pontos, ``core.simbologia.fiacao``), com o número do circuito
-e a seção dos cabos embaixo do grupo dele. Onde os grupos não cabem na linha, eles vão para uma
+e a seção dos cabos embaixo do grupo dele, e a letra do comando embaixo de cada retorno. Onde os grupos não cabem na linha, eles vão para uma
 linha de chamada que sai do meio do trecho.
 """
 import math
@@ -16,6 +16,7 @@ ALTURA_TRACO = 1.2  # comprimento do traço de cada condutor
 LARGURA_LETRA = 0.62  # largura média de uma letra
 ENTRELINHA = 1.1  # de uma linha do texto à seguinte
 AFASTAMENTO_TEXTO = 0.2  # do pé dos traços ao topo do texto
+ESPACO_ENTRE_LETRAS = 0.3  # entre as letras de comando de dois retornos vizinhos
 ESPACO_ENTRE_CIRCUITOS = 1.2
 SOBRA_DA_CHAMADA = 0.6  # da linha de chamada antes do primeiro e depois do último grupo
 
@@ -90,22 +91,50 @@ def grupos(condutores):
     Args:
         condutores: [{'secao', 'funcao', 'circuito'}] de um trecho (``core.rede.analisar``).
     Returns:
-        [{'circuito', 'condutores': ['F', 'N', 'T'], 'linhas': ['C2', '#2,5']}].
+        [{'circuito', 'condutores': ['F', 'N', 'R'], 'comandos': ['', '', 'a'] (a letra de cada retorno),
+          'linhas': ['C2', '#2,5']}].
     """
     por_circuito = {}
     for c in condutores:
         por_circuito.setdefault((str(c.get("circuito") or ""), float(c["secao"])), []).append(c)
     ordem = sorted(por_circuito, key=lambda chave: (_ordem_natural(chave[0]), chave[1]))
-    return [{"circuito": circuito, "condutores": lista_de_condutores(condutores_do_circuito(por_circuito[circuito, secao])),
-             "linhas": ([circuito] if circuito else []) + [f"#{secao:g}".replace(".", ",")]}
-            for circuito, secao in ordem]
+    lista = []
+    for circuito, secao in ordem:
+        do_grupo = por_circuito[circuito, secao]
+        letras = lista_de_condutores(condutores_do_circuito(do_grupo))
+        retornos = iter(sorted((str(c.get("comando") or "") for c in do_grupo if c["funcao"] == "retorno"),
+                               key=lambda letra: (len(letra), letra)))
+        lista.append({"circuito": circuito, "condutores": letras,
+                      "comandos": [next(retornos) if letra == "R" else "" for letra in letras],
+                      "linhas": ([circuito] if circuito else []) + [f"#{secao:g}".replace(".", ",")]})
+    return lista
+
+
+def _posicoes(grupo, altura):
+    """(posição de cada traço a partir do meio do primeiro, folga antes do primeiro e depois do último):
+    os traços dos retornos se afastam para a letra de um não encostar na do outro."""
+    passo = altura * ALTURA_TRACO / 2.0
+    meias = [max(passo, (len(letra) * LARGURA_LETRA + ESPACO_ENTRE_LETRAS) * altura if letra else 0.0) / 2.0
+             for letra in grupo["comandos"]]
+    posicoes = [0.0]
+    for antes, depois in zip(meias, meias[1:]):
+        posicoes.append(posicoes[-1] + antes + depois)
+    return posicoes, meias[0], meias[-1]
 
 
 def _larguras(lista, altura):
     """Largura de cada grupo: a maior entre as marcas e o texto."""
-    passo = altura * ALTURA_TRACO / 2.0
-    return [max(len(g["condutores"]) * passo, max(len(linha) for linha in g["linhas"]) * LARGURA_LETRA * altura)
-            for g in lista]
+    larguras = []
+    for g in lista:
+        posicoes, antes, depois = _posicoes(g, altura)
+        larguras.append(max(antes + posicoes[-1] + depois,
+                            max(len(linha) for linha in g["linhas"]) * LARGURA_LETRA * altura))
+    return larguras
+
+
+def _linhas_de_letras(lista):
+    """1 se algum retorno do desenho tem letra (uma linha a mais entre os traços e os números), senão 0."""
+    return int(any(any(g["comandos"]) for g in lista))
 
 
 def _comprimento(lista, altura):
@@ -115,23 +144,30 @@ def _comprimento(lista, altura):
 def _marcas(lista, eixo, inicio, altura):
     """Os grupos sobre o eixo, a partir de ``inicio``: (segmentos, textos)."""
     h = altura * ALTURA_TRACO
-    segmentos, textos = [], []
+    base_letra = -h / 2.0 - (AFASTAMENTO_TEXTO + 1.0) * altura
+    base_numero = base_letra - _linhas_de_letras(lista) * ENTRELINHA * altura
+    segmentos, letras, textos = [], [], []
     s = inicio
     for grupo, largura in zip(lista, _larguras(lista, altura)):
         meio = s + largura / 2.0
-        n = len(grupo["condutores"])
-        origem = meio - h / 2.0 * (n + 1) / 2.0  # o meio dos traços no meio do grupo
-        for x1, y1, x2, y2 in fiacao(grupo["condutores"], h)["linhas"][1:]:  # a primeira linha é o próprio eletroduto
-            segmentos.append((*eixo.ponto(origem + x1, y1), *eixo.ponto(origem + x2, y2)))
-        x, y = eixo.ponto(meio, -h / 2.0 - (AFASTAMENTO_TEXTO + 1.0) * altura)
+        posicoes, antes, depois = _posicoes(grupo, altura)
+        primeiro = meio - (antes + posicoes[-1] + depois) / 2.0 + antes  # o conjunto no meio do grupo
+        for condutor, comando, posicao in zip(grupo["condutores"], grupo["comandos"], posicoes):
+            traco = primeiro + posicao
+            for x1, y1, x2, y2 in fiacao([condutor], h)["linhas"][1:]:  # a primeira linha é o próprio eletroduto
+                segmentos.append((*eixo.ponto(traco - h / 2.0 + x1, y1), *eixo.ponto(traco - h / 2.0 + x2, y2)))
+            if comando:
+                x, y = eixo.ponto(traco, base_letra)
+                letras.append({"x": x, "y": y, "angulo": eixo.angulo, "linhas": [comando]})
+        x, y = eixo.ponto(meio, base_numero)
         textos.append({"x": x, "y": y, "angulo": eixo.angulo, "linhas": grupo["linhas"]})
         s += largura + ESPACO_ENTRE_CIRCUITOS * altura
-    return segmentos, textos
+    return segmentos, textos + letras
 
 
 def _area(lista, eixo, inicio, altura):
     """Cantos da faixa que os grupos ocupam, dos traços ao pé do texto."""
-    linhas = max(len(g["linhas"]) for g in lista)
+    linhas = max(len(g["linhas"]) for g in lista) + _linhas_de_letras(lista)
     alto = altura * ALTURA_TRACO / 2.0
     baixo = -alto - (AFASTAMENTO_TEXTO + 1.0 + (linhas - 1) * ENTRELINHA + 0.2) * altura
     fim = inicio + _comprimento(lista, altura)
@@ -200,7 +236,7 @@ def _escolhidos(trechos):
             continue
         lista = grupos(trecho["condutores"])
         chave = (trecho.get("pavimento", ""), trecho["dono"],
-                 tuple((g["circuito"], *g["condutores"], *g["linhas"]) for g in lista))
+                 tuple((g["circuito"], *g["condutores"], *g["comandos"], *g["linhas"]) for g in lista))
         if chave not in escolhidos or trecho["comprimento"] > escolhidos[chave][0]["comprimento"]:
             escolhidos[chave] = (trecho, lista)
     return list(escolhidos.values())
@@ -215,7 +251,8 @@ def desenhar(trechos, altura=100.0, obstaculos=None):
         obstaculos: {pavimento: [polígonos]} dos símbolos e textos a não cobrir.
     Returns:
         [{'dono', 'pavimento', 'chamada' (bool), 'segmentos': [(x1, y1, x2, y2)], 'area' (cantos),
-          'textos': [{'x', 'y' (meio da base da primeira linha), 'angulo', 'linhas'}],
+          'textos': [{'x', 'y' (meio da base da primeira linha), 'angulo', 'linhas'}] (o número e a seção
+          de cada grupo e depois a letra de cada retorno),
           'condutores': 'F+N+T', 'circuitos': ['C1', 'C2']}].
     """
     ocupado = {pav: list(poligonos) for pav, poligonos in (obstaculos or {}).items()}

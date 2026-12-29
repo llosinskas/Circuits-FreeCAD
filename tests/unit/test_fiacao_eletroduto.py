@@ -30,8 +30,8 @@ class TestGrupos(unittest.TestCase):
     def test_um_grupo_por_circuito_com_o_numero_e_a_secao(self):
         self.assertEqual(
             fe.grupos(TOMADA + LUZ),
-            [{"circuito": "C1", "condutores": ["F", "R", "R"], "linhas": ["C1", "#1,5"]},
-             {"circuito": "C2", "condutores": ["F", "N", "T"], "linhas": ["C2", "#2,5"]}])
+            [{"circuito": "C1", "condutores": ["F", "R", "R"], "comandos": ["", "", ""], "linhas": ["C1", "#1,5"]},
+             {"circuito": "C2", "condutores": ["F", "N", "T"], "comandos": ["", "", ""], "linhas": ["C2", "#2,5"]}])
 
     def test_circuitos_em_ordem_numerica(self):
         condutores = cabos("C10", 2.5, ["fase"]) + cabos("C2", 2.5, ["fase"]) + cabos("QD2 C1", 2.5, ["fase"])
@@ -108,6 +108,51 @@ class TestDesenhoNaLinha(unittest.TestCase):
         outro, = fe.desenhar([trecho((0, 0), (6000, 0), TOMADA, pavimento="1º Pavimento")], altura=100,
                              obstaculos={"Térreo": [meio]})
         self.assertAlmostEqual(outro["textos"][0]["x"], 3000)  # o obstáculo é de outro pavimento
+
+
+class TestComandoDoRetorno(unittest.TestCase):
+    """A letra do comando fica embaixo do traço de cada retorno."""
+
+    DUPLO = cabos("C1", 1.5, ["fase", "neutro"]) + [
+        {"secao": 1.5, "funcao": "retorno", "circuito": "C1", "comando": letra} for letra in ("b", "a")]
+
+    def letras(self, item):
+        return [t for t in item["textos"] if not t["linhas"][0].startswith(("C", "#"))]
+
+    def test_grupo_traz_a_letra_de_cada_retorno_em_ordem(self):
+        grupo, = fe.grupos(self.DUPLO)
+        self.assertEqual((grupo["condutores"], grupo["comandos"]), (["F", "N", "R", "R"], ["", "", "a", "b"]))
+
+    def test_letra_embaixo_do_traco_dela(self):
+        item, = fe.desenhar([trecho((0, 0), (4000, 0), self.DUPLO + TOMADA)], altura=100)
+        xs = sorted(s[0] for s in tracos(item, 100))
+        letras = self.letras(item)
+        self.assertEqual([t["linhas"] for t in letras], [["a"], ["b"]])
+        for letra, x in zip(letras, xs[2:4]):
+            self.assertAlmostEqual(letra["x"], x)
+            self.assertLess(letra["y"] + 100, -60)  # o topo da letra abaixo do pé do traço
+        self.assertGreater(xs[3] - xs[2], 62)  # uma letra não encosta na outra
+        numeros = [t for t in item["textos"] if t not in letras]
+        self.assertEqual(len({round(t["y"], 6) for t in numeros}), 1)  # C1 e C2 na mesma altura
+        self.assertLess(numeros[0]["y"] + 100, letras[0]["y"])  # embaixo das letras
+
+    def test_textos_ficam_dentro_da_area(self):
+        for ate in ((4000, 0), (500, 0), (0, 4000)):
+            item, = fe.desenhar([trecho((0, 0), ate, self.DUPLO)], altura=100)
+            xs, ys = [p[0] for p in item["area"]], [p[1] for p in item["area"]]
+            for t in item["textos"]:
+                for x, y in fe.caixa_do_texto(t["x"], t["y"], t["angulo"], t["linhas"], 100, centrado=True):
+                    self.assertTrue(min(xs) - 1 <= x <= max(xs) + 1 and min(ys) - 1 <= y <= max(ys) + 1, (ate, t))
+
+    def test_sem_comando_o_desenho_nao_muda(self):
+        item, = fe.desenhar([trecho((0, 0), (4000, 0), LUZ)], altura=100)
+        self.assertEqual(self.letras(item), [])
+        self.assertAlmostEqual(item["textos"][0]["y"], -180.0)
+
+    def test_trechos_com_comandos_diferentes_nao_se_juntam(self):
+        a, b = ([{"secao": 1.5, "funcao": "retorno", "circuito": "C1", "comando": letra}] for letra in "ab")
+        itens = fe.desenhar([trecho((0, 0), (4000, 0), a), trecho((4000, 0), (8000, 0), b)], altura=100)
+        self.assertEqual([self.letras(i)[0]["linhas"] for i in itens], [["a"], ["b"]])
 
 
 class TestChamada(unittest.TestCase):

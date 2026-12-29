@@ -510,11 +510,12 @@ def analisar(caminhos, caixas, info_circuito, folga=FOLGA_PONTA_MM, tolerancia=T
 
     por_aresta = {}
 
-    def passar(arestas, secao, funcao, circuito, quantidade=1):
-        """Registra ``quantidade`` condutores nos trechos das arestas."""
+    def passar(arestas, secao, funcao, circuito, quantidade=1, **extra):
+        """Registra ``quantidade`` condutores nos trechos das arestas (``extra``: o comando do retorno)."""
         for aresta in arestas:
             por_aresta.setdefault(aresta, []).extend(
-                {"secao": float(secao), "funcao": funcao, "circuito": circuito} for _ in range(quantidade))
+                dict({"secao": float(secao), "funcao": funcao, "circuito": circuito}, **extra)
+                for _ in range(quantidade))
 
     def lance(origem, membros):
         """Comprimento de um condutor [m] da origem até todos os membros, com verticais e folgas.
@@ -617,11 +618,11 @@ def analisar(caminhos, caixas, info_circuito, folga=FOLGA_PONTA_MM, tolerancia=T
         retorno, _, _, arestas = lance(interruptores[0], interruptores[1:] + luzes)
         pav_comando = interruptores[0].get("pavimento", "")
         somar(secao, "retorno", retorno, pav_comando)
-        passar(arestas, secao, "retorno", rotulo)
+        passar(arestas, secao, "retorno", rotulo, comando=letra)
         if len(interruptores) > 1:  # paralelo e intermediário: dois condutores entre os interruptores
             entre, _, _, arestas = lance(interruptores[0], interruptores[1:])
             somar(secao, "retorno", 2 * entre, pav_comando)
-            passar(arestas, secao, "retorno", rotulo, 2)
+            passar(arestas, secao, "retorno", rotulo, 2, comando=letra)
 
     trechos = [
         {"dono": dono[0], "tipo": dono[1], "comprimento": round(rede.vizinhos[a][b] / 1000.0, 3),

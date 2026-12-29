@@ -191,7 +191,7 @@ Desenhe o trajeto com linhas, selecione e clique em **Eletrocalhas ▾ > Bandeja
 
 - **Fios e rotas ▾ > Rota do circuito:** mostra e seleciona por onde passa o cabo de cada circuito.
 - **Fios e rotas ▾ > Ocupação eletrodutos:** confere a taxa de ocupação (53/31/40 %) e oferece aumentar os eletrodutos pequenos.
-- **Fios e rotas ▾ > Fiação nos eletrodutos:** desenha em cada eletroduto os traços da fiação (fase, neutro, retorno e terra), separados por circuito, com o número (`C1`) e a seção (`#2,5`) de cada um. Refaz-se sozinha quando o circuito ou o eletroduto muda.
+- **Fios e rotas ▾ > Fiação nos eletrodutos:** desenha em cada eletroduto os traços da fiação (fase, neutro, retorno e terra), separados por circuito, com o número (`C1`) e a seção (`#2,5`) de cada um e a letra do comando (`a`, `b`) embaixo de cada retorno. Refaz-se sozinha quando o circuito ou o eletroduto muda.
 
 ### Descida até as caixas
 

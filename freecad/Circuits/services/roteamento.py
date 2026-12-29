@@ -257,7 +257,7 @@ def _posicao(x, y, z, angulo=0.0):
 
 
 def _desenhar_fiacao(doc, item, pav, z, altura):
-    """As marcas dos condutores num objeto só e um texto por circuito (número e seção)."""
+    """As marcas dos condutores num objeto só e um texto por circuito (número e seção) e por retorno (o comando)."""
     nome = _rotulo(doc, item["dono"])
     desenho = doc.addObject("Part::Feature", "Fiacao_eletroduto")
     desenho.Shape = forma_das_primitivas([("linha", *s) for s in item["segmentos"]])

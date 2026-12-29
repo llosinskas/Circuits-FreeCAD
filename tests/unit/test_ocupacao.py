@@ -137,6 +137,21 @@ class TestRoteamento(unittest.TestCase):
         r = rede.analisar(caminhos, caixas, info(secao=1.5))
         e2 = ocupacao.agrupar_trechos(r["trechos"])[("eletroduto", "E2")][0]["condutores"]
         self.assertEqual(sorted(c["funcao"] for c in e2), ["fase", "retorno"])
+        self.assertEqual([c.get("comando") for c in e2 if c["funcao"] == "retorno"], ["a"])
+
+    def test_retorno_leva_a_letra_da_tecla_e_do_paralelo(self):
+        caminhos = [caminho("E1", (0, 0), (2000, 0)), caminho("E2", (2000, 0), (2000, 1500))]
+        duplo = [caixa("QD", 0, 0, 1500, tipo="quadro"), caixa("L1", 2000, 0, 2800, circuito="1", comando="b"),
+                 caixa("L2", 0, 0, 2800, circuito="1", comando="a"),
+                 caixa("S1", 2000, 1500, 1100, tipo="interruptor", circuito="1", comando="a,b")]
+
+        def letras(caixas, dono):
+            trechos = ocupacao.agrupar_trechos(rede.analisar(caminhos, caixas, info(secao=1.5))["trechos"])
+            return sorted(c["comando"] for c in trechos[("eletroduto", dono)][0]["condutores"] if c["funcao"] == "retorno")
+        self.assertEqual((letras(duplo, "E1"), letras(duplo, "E2")), (["a"], ["a", "b"]))
+        paralelo = duplo[:2] + [caixa("S1", 2000, 1500, 1100, tipo="interruptor", circuito="1", comando="b"),
+                                caixa("S2", 0, 0, 1100, tipo="interruptor", circuito="1", comando="b")]
+        self.assertEqual(letras(paralelo, "E1"), ["b", "b", "b"])
 
     def test_cabo_passa_pela_eletrocalha(self):
         # o eletroduto do quadro e o do ponto param na borda da eletrocalha (300 mm de largura)
