@@ -420,10 +420,10 @@ O botão **Esconder/mostrar 3D**, na barra *Modelo e biblioteca* (e em **Modelo 
 
 | Ação | Efeito |
 |---|---|
-| Arrastar com o botão esquerdo no vazio | Gira |
+| Girar, mover e aproximar | Como na vista normal: os mesmos botões do seu estilo de navegação (no estilo CAD: botão do meio move, meio + esquerdo gira, roda aproxima) |
+| Clicar no cubo de navegação, no canto | Topo, Frente, Direita, isométrica pelos cantos do cubo, setas para girar |
+| Botão direito | Menu da vista do FreeCAD |
 | Arrastar com o botão esquerdo sobre um objeto **já selecionado** | Move todos os selecionados, com snap |
-| Arrastar com o botão do meio ou o direito | Move a vista |
-| Roda | Aproxima no ponto do cursor |
 | Clique | Seleciona a face, a aresta ou o vértice sob o cursor (fica verde), também no FreeCAD |
 | Clicar de novo no mesmo lugar | Seleciona o objeto inteiro |
 | Ctrl + clique | Soma à seleção ou tira dela |
@@ -432,7 +432,9 @@ O botão **Esconder/mostrar 3D**, na barra *Modelo e biblioteca* (e em **Modelo 
 
 **Escolher um trecho ou uma ponta.** O que está sob o cursor fica amarelo, e o nome aparece embaixo (por exemplo, `Eletroduto.Edge3`). Assim, **Mudar altura** vale só para o trecho clicado, ou do vértice clicado em diante, e a **Subida vertical** sai da ponta clicada.
 
-**Mover arrastando.** Enquanto arrasta: R gira 90° (Shift+R, 45°), Shift mantém a direção, S, L e G mudam o snap e ESC cancela. A altura do objeto não muda, e tudo é um passo do Desfazer. Funciona olhando de cima ou inclinado; de frente ou de lado, o botão esquerdo só gira a vista.
+**Mover arrastando.** Enquanto arrasta: R gira 90° (Shift+R, 45°), Shift mantém a direção, S, L e G mudam o snap e ESC cancela. A altura do objeto não muda, e tudo é um passo do Desfazer. Funciona olhando de cima ou inclinado; de frente ou de lado, ele não move o objeto.
+
+**Navegação.** O estilo é o escolhido no FreeCAD (canto inferior direito da janela, ou *Editar > Preferências > Exibição > Navegação*), assim como o canto e o tamanho do cubo, a animação e o centro do giro. Dá para mover e aproximar a vista no meio de um comando, por exemplo entre os dois pontos de um eletroduto.
 
 **O que ainda é na vista normal:** editar um Sketch (a bancada passa para ela sozinha). Para voltar a ela a qualquer momento, clique na aba do projeto, embaixo.
 

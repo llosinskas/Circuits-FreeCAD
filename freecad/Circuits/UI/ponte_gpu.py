@@ -24,6 +24,52 @@ def _modo_ambiente():
     return ModoAmbiente.ativo
 
 
+# --- câmera do Coin -----------------------------------------------------------------------------------
+def estado(no):
+    tamanho = no.heightAngle if hasattr(no, "heightAngle") else no.height
+    return tuple(round(v, 3) for v in (*no.position.getValue().getValue(), *no.orientation.getValue().getValue(),
+                                       tamanho.getValue()))
+
+
+def por_camera(no, tamanho, alvo, camera, mm_por_px, tela=(0.0, 0.0)):
+    """Põe a câmera do FreeCAD com ``alvo`` (global) no lugar ``tela`` (x, y de -1 a 1).
+
+    Args:
+        tamanho: da vista dela [px].
+    """
+    direita, cima, frente = camera.eixos()
+    largura, altura = max(tamanho[0], 1), max(tamanho[1], 1)
+    distancia = 2.0 * (camera._raio + float(np.linalg.norm(camera.centro - camera._meio))) + 1000.0
+    lugar = (np.asarray(alvo, float) - frente * distancia - direita * tela[0] * mm_por_px * largura / 2.0
+             - cima * tela[1] * mm_por_px * altura / 2.0)
+    eixos = coin.SbMatrix(*direita, 0.0, *cima, 0.0, *(-frente), 0.0, 0.0, 0.0, 0.0, 1.0)
+    no.orientation.setValue(coin.SbRotation(eixos))
+    no.position.setValue(*(float(v) for v in lugar))
+    no.focalDistance.setValue(distancia)
+    no.nearDistance.setValue(1.0)
+    no.farDistance.setValue(2.0 * distancia)
+    if hasattr(no, "heightAngle"):
+        no.heightAngle.setValue(2.0 * math.atan(mm_por_px * altura / 2.0 / distancia))
+    else:
+        no.height.setValue(mm_por_px * altura)
+
+
+def ler_camera(no, camera, centro, so_giro=False):
+    """Leva para ``camera`` o lugar, o giro e a escala da câmera do FreeCAD; False se a escala não vale."""
+    giro = no.orientation.getValue()
+    direita, frente = (np.array(giro.multVec(coin.SbVec3f(*eixo)).getValue()) for eixo in ((1, 0, 0), (0, 0, -1)))
+    distancia = no.focalDistance.getValue()
+    altura = (2.0 * distancia * math.tan(no.heightAngle.getValue() / 2.0) if hasattr(no, "heightAngle")
+              else no.height.getValue())
+    if altura <= 0:
+        return False
+    camera.orientar(direita, frente)
+    if not so_giro:
+        camera.altura = float(altura)
+        camera.olhar_para(np.array(no.position.getValue().getValue()) + frente * distancia - np.asarray(centro))
+    return True
+
+
 class Ponte:
     def __init__(self, nome_doc):
         self.nome_doc = nome_doc
@@ -76,31 +122,10 @@ class Ponte:
 
     # --- câmera ---------------------------------------------------------------------------------
     def _por_camera(self, vista, ponto, camera, mm_por_px, tela=(0.0, 0.0)):
-        """Põe a câmera normal com ``ponto`` (global) no lugar ``tela`` (x, y de -1 a 1)."""
-        direita, cima, frente = camera.eixos()
         area = self._area(vista)
-        largura, altura = max(area.width(), 1), max(area.height(), 1)
-        distancia = 2.0 * (camera._raio + float(np.linalg.norm(camera.centro - camera._meio))) + 1000.0
-        lugar = (np.asarray(ponto, float) - frente * distancia - direita * tela[0] * mm_por_px * largura / 2.0
-                 - cima * tela[1] * mm_por_px * altura / 2.0)
         no = vista.getCameraNode()
-        eixos = coin.SbMatrix(*direita, 0.0, *cima, 0.0, *(-frente), 0.0, 0.0, 0.0, 0.0, 1.0)
-        no.orientation.setValue(coin.SbRotation(eixos))
-        no.position.setValue(*(float(v) for v in lugar))
-        no.focalDistance.setValue(distancia)
-        no.nearDistance.setValue(1.0)
-        no.farDistance.setValue(2.0 * distancia)
-        if hasattr(no, "heightAngle"):
-            no.heightAngle.setValue(2.0 * math.atan(mm_por_px * altura / 2.0 / distancia))
-        else:
-            no.height.setValue(mm_por_px * altura)
-        self._posta = self._estado(no)
-
-    @staticmethod
-    def _estado(no):
-        tamanho = no.heightAngle if hasattr(no, "heightAngle") else no.height
-        return tuple(round(v, 3) for v in (*no.position.getValue().getValue(), *no.orientation.getValue().getValue(),
-                                           tamanho.getValue()))
+        por_camera(no, (area.width(), area.height()), ponto, camera, mm_por_px, tela)
+        self._posta = estado(no)
 
     def sincronizar(self, camera, centro):
         """A vista normal passa a olhar para o mesmo lugar; o plano de trabalho automático do Draft a segue."""
@@ -113,32 +138,16 @@ class Ponte:
         """Leva para ``camera`` a vista escolhida pelos comandos do FreeCAD (Topo, Ver tudo...).
 
         Returns:
-            False se a vista normal não mudou desde a última vez, ou se está tombada para um lado.
+            False se a vista normal não mudou desde a última vez.
         """
         vista = self.vista()
         if vista is None:
             return False
         no = vista.getCameraNode()
-        if self._estado(no) == self._posta:
+        if estado(no) == self._posta:
             return False
-        giro = no.orientation.getValue()
-        direita, frente = (np.array(giro.multVec(coin.SbVec3f(*eixo)).getValue()) for eixo in ((1, 0, 0), (0, 0, -1)))
-        cima_z = giro.multVec(coin.SbVec3f(0, 1, 0)).getValue()[2]
-        if abs(direita[2]) > 0.01 or cima_z < -0.01:
-            return False
-        distancia = no.focalDistance.getValue()
-        altura = (2.0 * distancia * math.tan(no.heightAngle.getValue() / 2.0) if hasattr(no, "heightAngle")
-                  else no.height.getValue())
-        if altura <= 0:
-            return False
-        camera.giro = math.degrees(math.atan2(direita[1], direita[0])) % 360.0
-        camera.inclinacao = math.degrees(math.asin(max(min(-frente[2], 1.0), -1.0)))
-        self._posta = self._estado(no)
-        if so_giro:
-            return True
-        camera.altura = float(altura)
-        camera.centro = np.array(no.position.getValue().getValue()) + frente * distancia - np.asarray(centro)
-        return True
+        self._posta = estado(no)
+        return ler_camera(no, camera, centro, so_giro)
 
     # --- eventos ----------------------------------------------------------------------------------
     @staticmethod
@@ -170,7 +179,7 @@ class Ponte:
             ponto = regras.raio(camera, *na_tela)
         else:
             usada = copy.copy(camera)
-            usada.inclinacao = 90.0
+            usada.inclinacao, usada.torcao = 90.0, 0.0
         area = self._area(vista)
         px, py = regras.lugar_na_vista(x, y, (area.width(), area.height()))
         tela = (2.0 * px / max(area.width(), 1) - 1.0, 2.0 * (area.height() - 1 - py) / max(area.height(), 1) - 1.0)

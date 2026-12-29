@@ -1,8 +1,8 @@
 """Vista GPU (protótipo): aba do FreeCAD que mostra o modelo desenhado pela placa de vídeo com o wgpu.
 
-Sem ferramenta: o botão esquerdo gira (clique sem arrastar seleciona a face, a aresta ou o vértice, e clicado de novo,
-o objeto inteiro; Ctrl soma) e, sobre um objeto selecionado,
-move o que está selecionado, com snap; o botão do meio ou o direito arrasta a vista e a roda aproxima.
+Sem ferramenta: o clique seleciona a face, a aresta ou o vértice (de novo, o objeto inteiro; Ctrl soma), e arrastar um
+objeto selecionado com o botão esquerdo o move, com snap. Tudo o mais é a navegação do FreeCAD, no estilo do usuário, e
+o cubo dele (``navegacao_gpu``).
 Com uma ferramenta esperando o mouse (inserção de símbolos, Draft, ambientes), o botão esquerdo e o movimento vão
 para ela pela ``ponte_gpu``.
 Este módulo só pode ser importado com os pacotes de ``services.dependencias.VISTA_GPU`` instalados.
@@ -17,7 +17,7 @@ import numpy as np
 from freecad.Circuits.core import cena_gpu as regras, manipulacao_gpu, selecao_gpu
 from freecad.Circuits.qt import QtCore, QtGui, QtWidgets
 from freecad.Circuits.services import alinhamento, andamento, cena_gpu, manipulacao, render_gpu
-from freecad.Circuits.UI import ponte_gpu
+from freecad.Circuits.UI import navegacao_gpu, ponte_gpu
 from freecad.Circuits.UI.dialogs.ComponentInserter import ComponentInsertionMode
 
 MEDIDAS_ATLAS = ((2048, 48), (4096, 48), (4096, 32), (4096, 22))  # (largura da imagem, altura das letras) [px]
@@ -25,6 +25,8 @@ ALTURA_MAXIMA_ATLAS = 8192
 ESPERA_MS = 300  # depois de uma mudança no documento
 ESPERA_REALCE_MS = 30
 ESPERA_FERRAMENTA_MS = 80  # de quanto em quanto tempo olha a ferramenta ativa e a câmera da vista normal
+ESPERA_NAVEGACAO_MS = 16  # enquanto a vista gira sozinha (cubo, animação)
+PARADA_NAVEGACAO = 30  # tantas esperas sem mudança encerram o acompanhamento
 ESPERA_DA_ARVORE_S = 1.0
 FOLGA_CLIQUE_PX = 4
 TOLERANCIA_SNAP_PX = 10
@@ -122,8 +124,9 @@ class Janela(QtWidgets.QWidget):
         self.leitor, self.camera = cena_gpu.Leitor(doc), regras.Camera()
         self._sujos, self._tudo, self._aparencia, self._fechada = set(), False, False, False
         self._textos_do_atlas = None
-        self._arrasto = self._cursor = None
-        self._andou = 0
+        self._cursor = None
+        self._clique = None  # onde o botão esquerdo foi apertado, enquanto ainda pode ser um clique
+        self._navegando = False  # botão apertado que pertence à navegação
         self.ponte = ponte_gpu.Ponte(doc.Name)
         self._apontado = (None, "")  # (nome do objeto, elemento) realçado sob o cursor
         self._agarrado = self._arraste = None  # objeto selecionado sob o clique; movimento em andamento
@@ -139,14 +142,12 @@ class Janela(QtWidgets.QWidget):
         self.canvas.setMouseTracking(True)
         self.canvas.setMinimumSize(320, 240)
         self.canvas.setFocusPolicy(QtCore.Qt.StrongFocus)
+        self.navegacao = navegacao_gpu.Navegacao(self.canvas, self.area, FUNDO)
+        self.navegacao.area.installEventFilter(self)
         self.canvas.installEventFilter(self)
 
         barra = QtWidgets.QHBoxLayout()
         for rotulo, acao, dica in (
-                ("Topo", lambda: self.mostrar("topo"), "Planta, vista de cima"),
-                ("Frente", lambda: self.mostrar("frente"), "Vista de frente"),
-                ("Direita", lambda: self.mostrar("direita"), "Vista da direita"),
-                ("Isométrica", lambda: self.mostrar("iso"), "Vista isométrica"),
                 ("Ver tudo", lambda: self.mostrar(None), "Enquadra o modelo inteiro"),
                 ("Atualizar", self.recarregar, "Lê o documento inteiro de novo"),
                 ("Comparar", self.comparar, "Gira o modelo aqui e na vista normal e compara o tempo de cada quadro")):
@@ -173,6 +174,10 @@ class Janela(QtWidgets.QWidget):
         self._ronda = QtCore.QTimer(self)
         self._ronda.timeout.connect(self._rondar)
         self._ronda.start(ESPERA_FERRAMENTA_MS)
+
+        self._parada, self._navegacao_em = 0, None
+        self._segue = QtCore.QTimer(self)
+        self._segue.timeout.connect(self._seguir_navegacao)
 
         self.recarregar(enquadrar=True)
         self._observador = _Observador(self)
@@ -319,7 +324,7 @@ class Janela(QtWidgets.QWidget):
         return (obj, *achado) if achado else (obj, "", None)
 
     def _realcar(self):
-        if self._fechada or self._cursor is None or self._arrasto is not None or self._havia_ferramenta:
+        if self._fechada or self._cursor is None or self._navegando or self._havia_ferramenta:
             return
         obj, elemento, _ponto = self.elemento_em(*self._cursor)
         if self._apontar(obj.Name if obj else None, elemento):
@@ -362,7 +367,7 @@ class Janela(QtWidgets.QWidget):
         return self.camera.altura / max(self.canvas.height(), 1)
 
     def _lugar_da_camera(self):
-        return self.camera.giro, self.camera.inclinacao, self.camera.altura, tuple(
+        return self.camera.giro, self.camera.inclinacao, self.camera.torcao, self.camera.altura, tuple(
             self.camera.centro + np.array(self.desenhista.cena["centro"]))
 
     def _rondar(self):
@@ -373,11 +378,48 @@ class Janela(QtWidgets.QWidget):
         if self.ponte.adotar(self.camera, centro, so_giro=ferramenta):
             self._camera_posta = None if ferramenta else self._lugar_da_camera()
             self.canvas.update()
-        elif not ferramenta and self._arrasto is None and self._camera_posta != self._lugar_da_camera():
+        elif not ferramenta and not self._navegando and not self._segue.isActive() and self._camera_posta != self._lugar_da_camera():
             self.ponte.sincronizar(self.camera, centro)
             self._camera_posta = self._lugar_da_camera()
         if ferramenta or self._havia_ferramenta:
             self._mostrar_ferramenta(ferramenta)
+        if not self._navegando and not self._segue.isActive():
+            self.navegacao.arrumar()
+            self._levar_navegacao()
+
+    # --- navegação do FreeCAD -----------------------------------------------------------------------
+    def _levar_navegacao(self, ponto=None):
+        """O cubo e a próxima navegação partem da vista atual."""
+        lugar = (self._lugar_da_camera(), self.canvas.width(), self.canvas.height())
+        if ponto is not None or lugar != self._navegacao_em:
+            self.navegacao.limites(*self.desenhista.cena["limites"])
+            self.navegacao.por(self.camera, np.array(self.desenhista.cena["centro"]), ponto)
+            self._navegacao_em = lugar
+
+    def _navegar(self, entregar, ponto=None):
+        """``entregar`` passa o evento à navegação; a cena acompanha na hora e enquanto houver animação."""
+        if not self._segue.isActive() and not self._navegando:
+            self._levar_navegacao(ponto)
+        entregar()
+        self._ler_navegacao()
+        self._acompanhar()
+
+    def _acompanhar(self):
+        self._parada = 0
+        if not self._segue.isActive():
+            self._segue.start(ESPERA_NAVEGACAO_MS)
+
+    def _ler_navegacao(self):
+        if not self.navegacao.ler(self.camera, self.desenhista.cena["centro"]):
+            return False
+        self._navegacao_em = (self._lugar_da_camera(), self.canvas.width(), self.canvas.height())
+        self.canvas.update()
+        return True
+
+    def _seguir_navegacao(self):
+        self._parada = 0 if self._fechada or self._ler_navegacao() else self._parada + 1
+        if self._fechada or self._parada >= PARADA_NAVEGACAO:
+            self._segue.stop()
 
     def _mostrar_ferramenta(self, ferramenta):
         """Desenha por cima da cena o que a ferramenta mostra; ao acabar, limpa."""
@@ -485,9 +527,15 @@ class Janela(QtWidgets.QWidget):
 
     # --- mouse e teclado ----------------------------------------------------------------------------
     def eventFilter(self, alvo, evento):  # noqa: N802
-        if alvo is not self.canvas or self._fechada:
+        if self._fechada or (alvo is self.canvas and self.navegacao.entregando):
             return False
         tipo, eventos = evento.type(), QtCore.QEvent
+        if alvo is not self.canvas:  # o mouse no cubo: ele faz o trabalho, a cena só acompanha
+            if tipo in (eventos.MouseButtonPress, eventos.MouseButtonRelease, eventos.Wheel):
+                if tipo == eventos.MouseButtonPress and not self._segue.isActive():
+                    self._levar_navegacao()
+                self._acompanhar()
+            return False
         if tipo in (eventos.MouseButtonPress, eventos.MouseMove, eventos.MouseButtonRelease,
                     eventos.MouseButtonDblClick):
             ponto = evento.position() if hasattr(evento, "position") else evento.localPos()
@@ -495,12 +543,10 @@ class Janela(QtWidgets.QWidget):
                 self._mouse(evento, ponto.x(), ponto.y())
             return True
         if tipo == eventos.Wheel:
-            ponto = evento.position()
-            largura, altura = max(self.canvas.width(), 1), max(self.canvas.height(), 1)
-            self.camera.aproximar(0.85 ** (evento.angleDelta().y() / 120.0), 2.0 * ponto.x() / largura - 1.0,
-                                  1.0 - 2.0 * ponto.y() / altura, largura / altura)
-            self.canvas.update()
+            self._navegar(lambda: self.navegacao.roda(evento))
             return True
+        if tipo == eventos.Resize:
+            self.navegacao.arrumar()
         if tipo in (eventos.ShortcutOverride, eventos.KeyPress, eventos.KeyRelease):
             return self._tecla(evento)
         if tipo == eventos.Leave:
@@ -511,7 +557,7 @@ class Janela(QtWidgets.QWidget):
     def _para_a_ferramenta(self, evento, x, y):
         """Com uma ferramenta ativa, o botão esquerdo e o movimento são dela."""
         esquerdo, movimento = QtCore.Qt.LeftButton, evento.type() == QtCore.QEvent.MouseMove
-        if self._arrasto is not None or self._arraste is not None:
+        if self._navegando or self._arraste is not None:
             return False
         # quem recebeu o apertar recebe o soltar, mesmo que o clique tenha encerrado a ferramenta: sem ele, a vista
         # normal do 26.3 perde o clique seguinte
@@ -532,43 +578,52 @@ class Janela(QtWidgets.QWidget):
         return True
 
     def _mouse(self, evento, x, y):
-        tipo, eventos, esquerdo = evento.type(), QtCore.QEvent, QtCore.Qt.LeftButton
-        if tipo == eventos.MouseMove:
-            self._mover(x, y, bool(evento.modifiers() & QtCore.Qt.ShiftModifier))
-        elif tipo == eventos.MouseButtonRelease:
-            botao, self._arrasto = self._arrasto and self._arrasto[0], None
-            if self._arraste is not None:
-                if evento.button() == esquerdo:
-                    self._soltar(aplicar=True)
-            elif botao == evento.button() == esquerdo and self._andou <= FOLGA_CLIQUE_PX:
-                self.selecionar(x, y, bool(evento.modifiers() & QtCore.Qt.ControlModifier))
-            self._agarrado = None
-        elif self._arraste is None:
-            self._arrasto, self._andou = (evento.button(), x, y), 0
-            self._agarrado = self._agarrar(x, y) if evento.button() == esquerdo else None
-
-    def _mover(self, x, y, eixo=False):
+        tipo, eventos, esquerdo, nenhum = evento.type(), QtCore.QEvent, QtCore.Qt.LeftButton, QtCore.Qt.NoButton
         self._cursor = (x, y)
-        if self._arraste is not None:
-            self._levar(x, y, eixo)
+        if self._arraste is not None:  # movendo os selecionados: a navegação fica parada
+            if tipo == eventos.MouseMove:
+                self._levar(x, y, bool(evento.modifiers() & QtCore.Qt.ShiftModifier))
+            elif tipo == eventos.MouseButtonRelease and evento.button() == esquerdo:
+                self._soltar(aplicar=True)
             return
-        if self._arrasto is None:
-            if not self._espera_realce.isActive():
-                self._espera_realce.start(ESPERA_REALCE_MS)
-            return
-        botao, x0, y0 = self._arrasto
-        self._andou += abs(x - x0) + abs(y - y0)
-        self._arrasto = (botao, x, y)
-        if botao == QtCore.Qt.LeftButton:
-            if self._andou > FOLGA_CLIQUE_PX:
+        if tipo == eventos.MouseMove:
+            if self._clique and abs(x - self._clique[0]) + abs(y - self._clique[1]) > FOLGA_CLIQUE_PX:
+                self._clique = None
                 if self._agarrado:
                     self._comecar_a_mover()
-                    self._levar(x, y, eixo)
+                    self._levar(x, y, bool(evento.modifiers() & QtCore.Qt.ShiftModifier))
                     return
-                self.camera.girar(x - x0, y - y0)
-        else:
-            self.camera.mover(x - x0, y - y0, self.canvas.height())
-        self.canvas.update()
+            if self._agarrado:
+                return
+            if evento.buttons() == nenhum and not self._espera_realce.isActive():
+                self._espera_realce.start(ESPERA_REALCE_MS)
+            if evento.buttons() != nenhum or evento.modifiers() != QtCore.Qt.NoModifier or self._segue.isActive():
+                self._navegar(lambda: self.navegacao.mouse(evento, x, y))  # há estilos que giram só com uma tecla
+            return
+        if tipo != eventos.MouseButtonRelease:
+            sozinho = evento.buttons() in (esquerdo, nenhum) and evento.button() == esquerdo
+            self._clique = (x, y) if sozinho else None
+            self._agarrado = self._agarrar(x, y) if sozinho else None
+            if self._agarrado is None:
+                self._navegar(lambda: self.navegacao.mouse(evento, x, y), self._ponto_sob(x, y))
+                self._navegando = True
+            return
+        clicou, self._clique = self._clique is not None and evento.button() == esquerdo, None
+        if self._agarrado is None:
+            self._navegar(lambda: self.navegacao.mouse(evento, x, y))
+        self._agarrado = None
+        self._navegando = evento.buttons() != nenhum
+        if clicou:
+            self.selecionar(x, y, bool(evento.modifiers() & QtCore.Qt.ControlModifier))
+
+    def _ponto_sob(self, x, y):
+        """Lugar global, sob o cursor, da face, aresta ou vértice que está ali, ou None."""
+        ponto = self.elemento_em(x, y)[2]
+        if ponto is None:
+            return None
+        centro, largura, altura = np.array(self.desenhista.cena["centro"]), self.canvas.width(), self.canvas.height()
+        return manipulacao_gpu.sob_o_cursor(self.camera, 2.0 * x / largura - 1.0, 1.0 - 2.0 * y / altura,
+                                            largura / altura, np.asarray(ponto) - centro) + centro
 
     def _tecla(self, evento):
         """Teclas do movimento em andamento; com uma ferramenta ativa, vão para ela."""
@@ -577,6 +632,8 @@ class Janela(QtWidgets.QWidget):
                 self.ponte.tecla(evento)
                 self._mostrar_ferramenta(self.ponte.ferramenta())
                 return True
+            if evento.type() != QtCore.QEvent.ShortcutOverride and evento.key() != QtCore.Qt.Key_Escape:
+                self._navegar(lambda: self.navegacao.tecla(evento))
             return False
         if evento.type() == QtCore.QEvent.ShortcutOverride:
             evento.accept()  # senão "R, O" e outros atalhos do FreeCAD ficam com a tecla
@@ -663,10 +720,13 @@ class Janela(QtWidgets.QWidget):
             self._espera.stop()
             self._espera_realce.stop()
             self._ronda.stop()
+            self._segue.stop()
+            self.navegacao.fechar()
             App.removeDocumentObserver(self._observador)
             Gui.removeDocumentObserver(self._observador_da_vista)
             Gui.Selection.removeObserver(self._observador)
             self.canvas.removeEventFilter(self)
+            self.navegacao.area.removeEventFilter(self)
             _janelas.pop(self.nome_doc, None)
 
     def mostrar_aba(self):

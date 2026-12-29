@@ -141,6 +141,39 @@ class TestCamera(unittest.TestCase):
         self.assertAlmostEqual(depois[1] - antes[1], -0.25, 3)
 
 
+    def test_orientacao_qualquer_vinda_da_navegacao(self):
+        # a navegação do FreeCAD também tomba a vista; os eixos dela têm de voltar iguais
+        for giro, inclinacao, torcao in ((30, 20, 0), (200, -50, 35), (310, 89, -120), (45, 90, 0), (10, -90, 0),
+                                         (75, 0, 180), (0, 60, 90)):
+            origem, cam = c.Camera(), c.Camera()
+            origem.giro, origem.inclinacao, origem.torcao = giro, inclinacao, torcao
+            direita, cima, frente = origem.eixos()
+            np.testing.assert_allclose(np.cross(direita, cima), -frente, atol=1e-9)
+            cam.orientar(direita, frente)
+            for a, b in zip(cam.eixos(), origem.eixos()):
+                np.testing.assert_allclose(a, b, atol=1e-6)
+
+    def test_planta_girada_fica_de_pe(self):
+        # em planta, girar em volta de z é giro, e não vista tombada
+        cam = c.Camera()
+        cam.orientar(np.array([0.0, 1.0, 0.0]), np.array([0.0, 0.0, -1.0]))
+        self.assertAlmostEqual(cam.giro, 90.0)
+        self.assertAlmostEqual(cam.torcao, 0.0)
+
+    def test_vista_pronta_nao_fica_tombada(self):
+        cam = c.Camera()
+        cam.torcao = 30.0
+        cam.vista("topo")
+        self.assertEqual(cam.torcao, 0.0)
+
+    def test_centro_na_altura_do_modelo(self):
+        cam = c.Camera()
+        cam.vista("topo")
+        cam.abranger(np.array([-10.0, -5.0, 0.0]), np.array([10.0, 5.0, 4.0]))
+        cam.olhar_para(np.array([3.0, 1.0, 9000.0]))  # de cima, só o x e o y importam
+        np.testing.assert_allclose(cam.centro, (3, 1, 2), atol=1e-9)
+
+
 class TestAlvo(unittest.TestCase):
     def test_o_mais_perto_do_cursor(self):
         imagem = np.zeros((5, 5), "u4")

@@ -171,6 +171,7 @@ class Camera:
 
     def __init__(self):
         self.giro, self.inclinacao = VISTAS["iso"]
+        self.torcao = 0.0  # graus que a vista está tombada em volta do eixo do olhar
         self.centro = np.zeros(3)
         self.altura = 1000.0  # mm mostrados na altura da janela
         self._meio, self._raio = np.zeros(3), 1000.0
@@ -181,7 +182,29 @@ class Camera:
         direita = np.array([math.cos(g), math.sin(g), 0.0])
         chao = np.array([-math.sin(g), math.cos(g), 0.0])
         z = np.array([0.0, 0.0, 1.0])
-        return direita, chao * math.sin(i) + z * math.cos(i), chao * math.cos(i) - z * math.sin(i)
+        cima, frente = chao * math.sin(i) + z * math.cos(i), chao * math.cos(i) - z * math.sin(i)
+        if self.torcao:
+            c, s = math.cos(math.radians(self.torcao)), math.sin(math.radians(self.torcao))
+            direita, cima = direita * c + cima * s, cima * c - direita * s
+        return direita, cima, frente
+
+    def orientar(self, direita, frente):
+        """Vira para os eixos dados (unitários), que podem vir tombados da navegação do FreeCAD."""
+        self.inclinacao = math.degrees(math.asin(max(min(-float(frente[2]), 1.0), -1.0)))
+        self.torcao = 0.0
+        if math.hypot(frente[0], frente[1]) < 1e-4:  # em planta não há o que tombar: é tudo giro
+            self.inclinacao = math.copysign(90.0, self.inclinacao)
+            self.giro = math.degrees(math.atan2(direita[1], direita[0])) % 360.0
+            return
+        self.giro = math.degrees(math.atan2(-frente[0], frente[1])) % 360.0
+        de_pe, cima, _ = self.eixos()
+        torcao = math.degrees(math.atan2(float(cima @ direita), float(de_pe @ direita)))
+        self.torcao = 0.0 if abs(torcao) < 1e-3 else torcao
+
+    def olhar_para(self, ponto):
+        """Põe ``ponto`` no meio da janela; o centro fica na profundidade do modelo."""
+        frente = self.eixos()[2]
+        self.centro = np.asarray(ponto, float) + frente * float((self._meio - ponto) @ frente)
 
     def matriz(self, proporcao):
         """Matriz 4 x 4 do modelo para o recorte da GPU (x e y de -1 a 1, z de 0, perto, a 1)."""
@@ -197,10 +220,7 @@ class Camera:
 
     def vista(self, nome):
         self.giro, self.inclinacao = VISTAS[nome]
-
-    def girar(self, dx, dy):
-        self.giro = (self.giro - dx * 0.4) % 360.0
-        self.inclinacao = min(max(self.inclinacao + dy * 0.4, -90.0), 90.0)
+        self.torcao = 0.0
 
     def mover(self, dx, dy, altura_px):
         """Arrasta a cena com o mouse [px]."""

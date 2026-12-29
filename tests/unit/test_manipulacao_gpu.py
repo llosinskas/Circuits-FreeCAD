@@ -130,5 +130,26 @@ class TestDesenhoPorCima(unittest.TestCase):
         self.assertTrue(np.allclose(linhas.reshape(-1, 3).max(axis=0), (1, 2, 3)))
 
 
+class TestSobOCursor(unittest.TestCase):
+    def test_fica_na_linha_do_cursor_na_profundidade_do_ponto(self):
+        # o vértice achado pode estar a alguns pixels do cursor; o giro é em volta do que está debaixo dele
+        camera = cena_gpu.Camera()
+        camera.vista("topo")
+        camera.centro, camera.altura = np.array([0.0, 0.0, 0.0]), 200.0
+        lugar = m.sob_o_cursor(camera, 0.5, 0.0, 2.0, np.array([97.0, 3.0, 40.0]))
+        np.testing.assert_allclose(lugar, (100, 0, 40), atol=1e-9)
+
+
+class TestCubo(unittest.TestCase):
+    def test_lugar_no_canto_escolhido(self):
+        # 0 a 3: em cima à esquerda, em cima à direita, embaixo à esquerda, embaixo à direita
+        lado = m.FOLGA_CUBO_PX + 132
+        self.assertEqual(m.lugar_do_cubo(1, 132, 800, 600), (800 - lado, 0, lado, lado))
+        self.assertEqual(m.lugar_do_cubo(0, 132, 800, 600)[:2], (0, 0))
+        self.assertEqual(m.lugar_do_cubo(2, 132, 800, 600)[:2], (0, 600 - lado))
+        self.assertEqual(m.lugar_do_cubo(3, 132, 800, 600)[:2], (800 - lado, 600 - lado))
+        self.assertEqual(m.lugar_do_cubo(1, 132, 100, 90), (0, 0, 100, 90))  # aba menor que o cubo
+
+
 if __name__ == "__main__":
     unittest.main()

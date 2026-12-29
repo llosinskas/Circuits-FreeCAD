@@ -56,7 +56,7 @@ Isso passa quase igual de um para o outro.
 ### Etapas
 | Etapa | O que fazer | Pronto quando |
 |---|---|---|
-| G0 | Protótipos na bancada: *Vista GPU* e *Folha GPU* | **Feito**, com inserção, snaps e mover na *Vista GPU*. Falta medir com placa de vídeo |
+| G0 | Protótipos na bancada: *Vista GPU* e *Folha GPU* | **Feito**, com inserção, snaps, mover, seleção de faces e a navegação do FreeCAD (com o cubo) na *Vista GPU*. Falta medir com placa de vídeo |
 | G1 | Medir em três computadores (placa integrada, dedicada e um antigo), com o mesmo projeto | Tabela com os tempos e os defeitos de cada um |
 | G2 | Conversar antes de codificar: levar as medidas e a proposta ao fórum e ouvir os mantenedores | Eles dizem se querem, e por onde começar |
 | G3 | **Folha do TechDraw primeiro:** um modo de visualização em QRhi, opcional, ao lado do atual | A mesma folha nos dois, igual ao PDF, e a página abre e se move sem travar |

@@ -9,6 +9,7 @@ INCLINACAO_MINIMA = 0.3  # seno do ângulo com o chão: mais deitada que isto, a
 MARCADOR_PX = 7.0
 BORDA_PX = 30  # da vista normal, para o snap procurar em volta do cursor
 CANTO_PX = 170  # o cubo de navegação, num dos cantos dela, fica com os cliques que caem nele
+FOLGA_CUBO_PX = 12
 PASSO_GRADE_MM = 100.0
 COR_SNAP = (0.85, 0.1, 0.75)
 COR_MOVENDO = (0.11, 0.55, 0.95)
@@ -20,6 +21,13 @@ def raio(camera, x, y, proporcao):
     """Ponto do plano da tela que passa pelo centro da câmera, sob o cursor (x, y de -1 a 1)."""
     direita, cima, _ = camera.eixos()
     return camera.centro + (direita * x * proporcao + cima * y) * camera.altura / 2.0
+
+
+def sob_o_cursor(camera, x, y, proporcao, ponto):
+    """Lugar na linha do cursor com a mesma profundidade de ``ponto`` (nas coordenadas da câmera)."""
+    frente = camera.eixos()[2]
+    lugar = raio(camera, x, y, proporcao)
+    return lugar + frente * float((np.asarray(ponto, float) - lugar) @ frente)
 
 
 def ponto_no_plano(camera, x, y, proporcao, z):
@@ -42,6 +50,17 @@ def lugar_na_vista(x, y, tamanho):
         return lado // 2 if lado <= 2 * margem else margem + int(v) % (lado - 2 * margem)
 
     return lugar(x, tamanho[0]), lugar(y, tamanho[1])
+
+
+def lugar_do_cubo(canto, lado, largura, altura):
+    """(x, y, largura, altura) do quadro do cubo de navegação na aba.
+
+    Args:
+        canto: a preferência do FreeCAD: 0 e 1 em cima (esquerda, direita), 2 e 3 embaixo.
+        lado: tamanho do cubo [px].
+    """
+    w, h = min(lado + FOLGA_CUBO_PX, largura), min(lado + FOLGA_CUBO_PX, altura)
+    return (largura - w if canto in (1, 3) else 0), (altura - h if canto in (2, 3) else 0), w, h
 
 
 class Arraste:
