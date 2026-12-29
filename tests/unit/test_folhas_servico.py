@@ -2,6 +2,7 @@
 import importlib
 import json
 import os
+import re
 import sys
 import tempfile
 import types
@@ -543,6 +544,92 @@ class TestFolhasServico(unittest.TestCase):
         self.assertEqual(self.s.Draft.make_wire.call_count, 4)  # duas setas, cada uma com haste e ponta
         resultado = self.s.organizar(self.doc, folha)
         self.assertEqual(resultado["escala"], 20)  # 8 × 3 m
+
+    # --- espessura das linhas ---------------------------------------------------------------------
+
+    def _planta(self, formato="A1"):
+        """Folha com a planta de um desenho de linha 0,35 mm (dada no SVG em 1, para ler o multiplicador)."""
+        self.eletroduto.svg = '<path d="M 0,0 L 10000,-6000" stroke-width="1"/>'
+        folha = self.s.nova_folha(self.doc, formato, "Planta baixa")
+        vista = self.s.inserir(self.doc, folha, [self.pav])[0]
+        self.s.organizar(self.doc, folha)
+        return folha, vista
+
+    def _traco(self, vista):
+        return float(re.search(r'stroke-width="([^"]*)"', vista.Symbol).group(1))
+
+    def test_folha_e_desenho_nascem_com_a_propriedade_da_espessura(self):
+        folha, vista = self._planta()
+        self.assertEqual((float(folha.EspessuraLinha or 0), float(vista.EspessuraLinha or 0)), (0.0, 0.0))
+        self.assertEqual(self._traco(vista), 1.0)
+
+    def test_mudar_a_espessura_redesenha_sem_ler_o_modelo_nem_mover(self):
+        folha, vista = self._planta()
+        lugar = (vista.X, vista.Y, vista.Scale)
+        self.eletroduto.svg = "mudou"
+        folha.EspessuraLinha = 0.7
+        self.assertEqual(self.s.aplicar_espessuras(self.doc), 1)
+        self.assertAlmostEqual(self._traco(vista), 2.0)
+        self.assertEqual((vista.X, vista.Y, vista.Scale), lugar)
+        self.assertEqual(self.s.aplicar_espessuras(self.doc), 0)  # nada mudou
+        vista.EspessuraLinha = 0.175  # a do desenho ganha da folha
+        self.s.aplicar_espessuras(self.doc)
+        self.assertAlmostEqual(self._traco(vista), 0.5)
+        vista.EspessuraLinha = folha.EspessuraLinha = 0
+        self.parametros.valores["espessura_linha"] = "1,05"
+        self.s.aplicar_espessuras(self.doc)
+        self.assertAlmostEqual(self._traco(vista), 3.0)
+
+    def test_atualizar_e_arrumar_mantem_a_espessura(self):
+        folha, vista = self._planta()
+        vista.EspessuraLinha = 0.7
+        self.s.atualizar(self.doc)
+        self.assertAlmostEqual(self._traco(vista), 2.0)
+        self.s.atualizar(self.doc)
+        self.s.organizar(self.doc, folha)
+        self.assertAlmostEqual(self._traco(vista), 2.0)
+
+    def test_projeto_antigo_ganha_a_propriedade_ao_atualizar(self):
+        folha, vista = self._planta()
+        del folha.EspessuraLinha, vista.EspessuraLinha
+        self.s.atualizar(self.doc)
+        self.assertTrue(hasattr(folha, "EspessuraLinha") and hasattr(vista, "EspessuraLinha"))
+
+    def test_espessura_do_desenho_dentro_do_recorte_do_detalhe(self):
+        self.eletroduto.svg = '<path d="M 0,0 L 10000,-6000" stroke-width="1"/>'
+        folha = self.s.nova_folha(self.doc, "A1", "Planta baixa")
+        regiao = desenho("R", "")
+        regiao.Shape = types.SimpleNamespace(BoundBox=types.SimpleNamespace(XMin=0, YMin=0, XMax=900, YMax=900))
+        self.doc.Objects.append(regiao)
+        with mock.patch.object(self.s, "_pavimento_ou_documento", return_value=[self.pav]), \
+                mock.patch.object(self.s, "_limites_xy", return_value=(0, 0, 900, 900)):
+            recorte = self.s.inserir_detalhe(self.doc, folha, regiao)
+            recorte = recorte[0] if isinstance(recorte, (list, tuple)) else recorte
+            self.s.organizar(self.doc, folha)
+        recorte.EspessuraLinha = 0.7
+        self.assertEqual(self.s.aplicar_espessuras(self.doc), 1)
+        self.assertAlmostEqual(self._traco(recorte.Views[0]), 2.0)
+
+    def test_tabela_inteira_usa_a_espessura_do_techdraw(self):
+        folha = self.s.nova_folha(self.doc, "A1", "Quantitativos")
+        planilha = planilha_falsa("Quantitativo", 5)
+        self.doc.Objects.append(planilha)
+        vista = self.s.inserir(self.doc, folha, [planilha])[0]
+        folha.EspessuraLinha = 0.7
+        self.s.aplicar_espessuras(self.doc)
+        self.assertAlmostEqual(vista.LineWidth, 0.7)
+
+    def test_refazer_as_folhas_mantem_as_espessuras_escolhidas(self):
+        folha, vista = self._planta()
+        folha.conteudo_folha = "planta:Terreo"
+        folha.EspessuraLinha, vista.EspessuraLinha = 0.5, 0.7
+        with self.s.mantendo_espessuras(self.doc):
+            for obj in (folha, vista):
+                self.doc.removeObject(obj.Name)
+            nova, outra = self._planta()
+            nova.conteudo_folha = "planta:Terreo"
+        self.assertEqual((float(nova.EspessuraLinha), float(outra.EspessuraLinha)), (0.5, 0.7))
+        self.assertAlmostEqual(self._traco(outra), 2.0)
 
 
 if __name__ == "__main__":

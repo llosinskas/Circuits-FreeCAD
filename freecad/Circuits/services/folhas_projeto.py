@@ -2,6 +2,7 @@
 detalhes (``services.detalhes``) e quantitativos. As folhas montadas pela bancada são marcadas
 (``detalhes.MARCA_CONTEUDO``) e, no clique seguinte, apagadas e montadas de novo, na ordem; as feitas à mão não
 mudam (vistas postas à mão numa folha da bancada se perdem)."""
+from freecad.Circuits.core import folhas as regras
 from freecad.Circuits.services import detalhes, folhas, pavimentos, quantitativos
 from freecad.Circuits.services import parametros as servico_parametros
 
@@ -23,25 +24,37 @@ def destaque_do_projeto(doc):
     return {"disciplina": textos.get("disciplina", ""), "fase": textos.get("fase", "")}
 
 
+def espessura_do_projeto(doc):
+    """Espessura da linha normal das folhas [mm no papel], dos parâmetros do projeto."""
+    return regras.espessura_da_linha(servico_parametros.textos(doc).get("espessura_linha", ""))
+
+
 def diagramas(doc):
     return [o for o in doc.Objects if any(hasattr(o, m) for m in MARCAS_DIAGRAMAS) and hasattr(o, "Group")]
 
 
 def montar(doc, formato="A1", plantas=True, com_diagramas=True, com_detalhes=True, com_quantitativos=True,
-           disciplina=None, fase=None):
+           disciplina=None, fase=None, espessura=None):
     """Monta (ou refaz) as folhas pedidas.
 
     ``disciplina`` e ``fase`` (da faixa colorida do carimbo), quando dados, vão para os parâmetros do
-    projeto e valem para todas as folhas.
+    projeto e valem para todas as folhas; ``espessura`` (da linha normal, em mm no papel), também. A espessura
+    escolhida numa folha ou num desenho continua nela (``folhas.mantendo_espessuras``).
 
     Returns:
         {'plantas': [rótulos das folhas], 'diagramas': [...], 'detalhes': [...], 'quantitativos': [...],
          'itens_detalhes': itens de ``detalhes.levantar``}.
     """
+    with folhas.mantendo_espessuras(doc):
+        return _montar(doc, formato, plantas, com_diagramas, com_detalhes, com_quantitativos,
+                       {"disciplina": disciplina, "fase": fase, "espessura_linha": espessura and f"{espessura:g}"})
+
+
+def _montar(doc, formato, plantas, com_diagramas, com_detalhes, com_quantitativos, parametros):
     resumo = {"plantas": [], "diagramas": [], "detalhes": [], "quantitativos": [], "itens_detalhes": []}
-    destaque = {chave: valor for chave, valor in (("disciplina", disciplina), ("fase", fase)) if valor}
-    if destaque:
-        servico_parametros.gravar(doc, destaque)
+    escolhidos = {chave: valor for chave, valor in parametros.items() if valor}
+    if escolhidos:
+        servico_parametros.gravar(doc, escolhidos)
     # as folhas da bancada dos tipos pedidos saem e voltam nesta ordem: plantas, diagramas, detalhes, quantitativos
     prefixos = tuple(p for p, pedido in (("planta:", plantas), ("diagramas", com_diagramas), ("detalhes", com_detalhes),
                                          (detalhes.CONTEUDO_QUADRO, com_detalhes),

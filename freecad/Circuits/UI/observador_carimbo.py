@@ -5,6 +5,8 @@
   foi criada ou apagada: ``folhas.atualizar_carimbos`` reescreve os carimbos de todas.
 - O usuário editou o carimbo na própria folha (dois cliques no campo): ``folhas.sincronizar_do_carimbo``
   leva o texto para a fonte, e ele aparece em todas as folhas.
+- Mudou a espessura das linhas (``EspessuraLinha`` da folha ou de um desenho dela, ou o parâmetro do projeto):
+  ``folhas.aplicar_espessuras`` leva aos desenhos.
 
 Espera ``ESPERA_MS`` depois da última mudança. Desligue pela preferência booleana
 ``CarimboParametrico`` em ``BaseApp/Preferences/Mod/Circuits``.
@@ -19,7 +21,7 @@ PREFERENCIAS = "User parameter:BaseApp/Preferences/Mod/Circuits"
 PREFERENCIA = "CarimboParametrico"
 ESPERA_MS = 400
 PROPRIEDADES_DA_FOLHA = (set(regras.CARIMBO_DA_FOLHA.values())
-                         | {prop for _, prop in regras.CARIMBO_DESTAQUE.values()} | {"Template"})
+                         | {prop for _, prop in regras.CARIMBO_DESTAQUE.values()} | {"Template", folhas.ESPESSURA})
 
 _observador = None
 
@@ -65,6 +67,8 @@ class ObservadorCarimbo:
                 self._agendar(obj)
             elif hasattr(obj, folhas.MARCA_FOLHA) and prop in PROPRIEDADES_DA_FOLHA:
                 self._agendar(obj)
+            elif prop == folhas.ESPESSURA and hasattr(obj, folhas.MARCA_VISTA):
+                self._agendar(obj)
             elif prop == "EditableTexts" and getattr(obj, "TypeId", "") == "TechDraw::DrawSVGTemplate":
                 folha = next((f for f in obj.InList if hasattr(f, folhas.MARCA_FOLHA)), None)
                 if folha is not None:
@@ -97,7 +101,8 @@ class ObservadorCarimbo:
                     folha = doc.getObject(nome)
                     if folha is not None:
                         folhas.sincronizar_do_carimbo(doc, folha)
-                if folhas.atualizar_carimbos(doc):
+                mudaram = folhas.atualizar_carimbos(doc)
+                if folhas.aplicar_espessuras(doc) or mudaram:
                     doc.recompute()
             except Exception as erro:
                 App.Console.PrintWarning(f"Circuits: carimbo das folhas não atualizado: {erro}\n")

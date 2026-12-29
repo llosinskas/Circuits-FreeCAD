@@ -339,7 +339,8 @@ class FolhasDoProjeto:
             return
         contagem = {"plantas": len(folhas_projeto.pavimentos_com_desenho(doc)),
                     "diagramas": len(folhas_projeto.diagramas(doc))}
-        dialogo = FolhasProjetoDialog(contagem, folhas_projeto.destaque_do_projeto(doc))
+        dialogo = FolhasProjetoDialog(contagem, folhas_projeto.destaque_do_projeto(doc),
+                                       folhas_projeto.espessura_do_projeto(doc))
         if not dialogo.exec_():
             return
         resumo = folhas_projeto.montar(doc, **dialogo.get_dados())

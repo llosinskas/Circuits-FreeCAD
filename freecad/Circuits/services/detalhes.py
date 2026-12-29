@@ -572,6 +572,11 @@ def _entrada(doc, item):
 def montar_folhas(doc, itens, formato="A1"):
     """Folhas de detalhes com cada detalhe desenhado na escala dele (os quadros com folha própria, cada um na
     dele, depois das outras); grava a ``folha`` de cada item."""
+    with folhas.mantendo_espessuras(doc):
+        return _montar_folhas(doc, itens, formato)
+
+
+def _montar_folhas(doc, itens, formato):
     proprias = [(i, _formato_do_quadro(i)) for i in itens]
     juntos = [i for i, f in proprias if not f]
     resultado = distribuir_em_folhas(doc, [_entrada(doc, i) for i in juntos], CONTEUDO_DETALHES, "Detalhes", formato)
@@ -731,7 +736,8 @@ def detalhar_quadro(doc, folha, config, tipo_barramento=None, na_folha=True):
     item = item_do_quadro(doc, folha)
     item["codigo"] = _codigo_do_detalhe(doc, item["chave"])
     desenhar(doc, [item], apagar=False)
-    pagina = _por_na_folha(doc, item) if na_folha else None
+    with folhas.mantendo_espessuras(doc):
+        pagina = _por_na_folha(doc, item) if na_folha else None
     item["folha"] = pagina.Label if pagina is not None else ""
     _atualizar_linha(doc, item)
     simbolo = quadro_3d.simbolo_da_planilha(doc, folha)

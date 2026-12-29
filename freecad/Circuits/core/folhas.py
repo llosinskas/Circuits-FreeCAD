@@ -664,6 +664,31 @@ def tipo_de_linha(svg, estilo, fator):
     return re.sub(r"stroke-dasharray:[^;\"]*", f"stroke-dasharray:{medidas}", svg)
 
 
+ESPESSURA_NORMAL_MM = 0.35  # no papel, da linha normal dos desenhos; as outras (corte, quadro, tabela) têm a sua
+
+
+def espessura_da_linha(*escolhas):
+    """Espessura [mm no papel] da linha normal: a primeira escolha maior que zero (a do desenho, a da folha, a do
+    projeto; número ou texto, com vírgula ou ponto), senão ``ESPESSURA_NORMAL_MM``."""
+    for escolha in escolhas:
+        try:
+            valor = float(str(escolha).strip().replace(",", "."))
+        except ValueError:
+            continue
+        if valor > 0:
+            return valor
+    return ESPESSURA_NORMAL_MM
+
+
+def engrossar(svg, razao):
+    """O SVG com todas as espessuras de linha multiplicadas por ``razao`` (as finas continuam mais finas que as
+    grossas); medidas, tracejados e textos não mudam."""
+    if abs(razao - 1.0) < 1e-6:
+        return svg
+    return re.sub(r'(stroke-width\s*(?:="|:)\s*)(' + _NUMERO + ")",
+                  lambda m: f"{m.group(1)}{float(m.group(2)) * razao:.6g}", svg)
+
+
 LARGURA_LETRA = 0.55  # largura média de uma letra em relação à altura da fonte
 
 

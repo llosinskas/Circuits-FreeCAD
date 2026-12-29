@@ -80,7 +80,7 @@ class DetalhamentosDialog(QtWidgets.QDialog):
 class FolhasProjetoDialog(QtWidgets.QDialog):
     """O que entra no jogo de folhas do projeto e o formato."""
 
-    def __init__(self, contagem, destaque=None, parent=None):
+    def __init__(self, contagem, destaque=None, espessura=regras_folhas.ESPESSURA_NORMAL_MM, parent=None):
         super().__init__(parent)
         destaque = destaque or {}
         self.setWindowTitle("Folhas do projeto")
@@ -113,6 +113,16 @@ class FolhasProjetoDialog(QtWidgets.QDialog):
         self.fase.setToolTip("Fase do projeto no carimbo: pré-projeto, executivo, para execução, as built...")
         carimbo.addRow("Disciplina (carimbo):", self.disciplina)
         carimbo.addRow("Fase do projeto:", self.fase)
+        self.espessura = QtWidgets.QDoubleSpinBox()
+        self.espessura.setRange(0.05, 2.0)
+        self.espessura.setSingleStep(0.05)
+        self.espessura.setDecimals(2)
+        self.espessura.setSuffix(" mm")
+        self.espessura.setValue(espessura)
+        self.espessura.setToolTip("Da linha normal dos desenhos no papel impresso (padrão 0,35 mm); as mais finas e "
+                                  "as mais grossas mudam na mesma proporção.\nDepois, a propriedade Espessura Linha "
+                                  "(grupo Impressão) muda uma folha ou um desenho só")
+        carimbo.addRow("Espessura das linhas:", self.espessura)
         layout.addLayout(carimbo)
         _botoes(self, layout)
 
@@ -120,4 +130,5 @@ class FolhasProjetoDialog(QtWidgets.QDialog):
         return {"formato": self.formato.currentData(), "plantas": self.plantas.isChecked(),
                 "com_diagramas": self.diagramas.isChecked(), "com_detalhes": self.detalhes.isChecked(),
                 "com_quantitativos": self.quantitativos.isChecked(),
-                "disciplina": self.disciplina.currentText().strip(), "fase": self.fase.currentText().strip()}
+                "disciplina": self.disciplina.currentText().strip(), "fase": self.fase.currentText().strip(),
+                "espessura": self.espessura.value()}

@@ -49,6 +49,7 @@ MARCA_DETALHE = "regiao_de_detalhe"
 MARCA_MARCA = "marca_de_folha"  # setas e letras dos cortes e detalhes na planta
 ALTURA_TEXTO_TITULO = 3.5  # mm na folha
 ESCALA_BASE_CORTES = 1e-5  # a vista de cima, base dos cortes, vira um ponto no canto da folha
+ESPESSURA = "EspessuraLinha"  # na folha e em cada desenho dela [mm no papel]; 0 = a de cima (folha, projeto)
 CAMPOS_COPIADOS = ("Obra", "Cliente", "Desenho", "Responsavel", "Registro", "Revisao")
 ENTRELINHA = 1.1  # da base de uma linha do texto à da seguinte, em alturas do texto (a do Draft some na folha)
 ALTURA_DA_LINHA = 0.75  # da linha da planilha, na tabela dividida (30 px dão 6 mm: mais itens por folha)
@@ -272,6 +273,13 @@ DICAS_DA_FOLHA = {
 }
 
 
+def _garantir_espessura(obj, acima):
+    if not hasattr(obj, ESPESSURA):
+        obj.addProperty("App::PropertyLength", ESPESSURA, "Impressão",
+                        f"Espessura da linha normal no papel impresso; as mais finas e as mais grossas mudam na mesma "
+                        f"proporção. 0 = a {acima}")
+
+
 def _propriedades_da_folha(folha):
     """{propriedade: texto} das fontes do carimbo guardadas na folha."""
     nomes = list(regras.CARIMBO_DA_FOLHA.values()) + [prop for _, prop in regras.CARIMBO_DESTAQUE.values()]
@@ -293,6 +301,7 @@ def _garantir_propriedades(folha):
     for _, prop in regras.CARIMBO_DESTAQUE.values():
         if not hasattr(folha, prop):
             folha.addProperty("App::PropertyString", prop, "Carimbo", DICAS_DA_FOLHA[prop])
+    _garantir_espessura(folha, "dos parâmetros do projeto")
 
 
 def _cores_do_modelo(modelo):
@@ -605,6 +614,8 @@ def _nova_vista(doc, folha, tipo_td, nome, rotulo, info, titulo=None):
     vista = doc.addObject(tipo_td, nome)
     _gravar_info(vista, info)
     vista.Label = rotulo
+    if _tem_espessura(vista, info):
+        _garantir_espessura(vista, "da folha")
     if hasattr(vista, "ScaleType"):
         vista.ScaleType = "Custom"
     folha.addView(vista)
@@ -1215,11 +1226,128 @@ def _tamanho(doc, vista, info, provavel=1.0):
     return info.get("largura", 100.0), info.get("altura", 100.0)
 
 
-def _aplicar_desenho(doc, vista, info, fator, centro):
+# --- espessura das linhas ----------------------------------------------------------------------
+
+def _tem_espessura(vista, info):
+    """Desenhos feitos pela bancada e a tabela inteira (o corte do TechDraw tem a espessura dele, na aba Vista)."""
+    return _eh_desenho(vista, info) or vista.TypeId == "TechDraw::DrawViewSpreadsheet"
+
+
+def _espessura_escolhida(obj):
+    try:
+        return max(0.0, _mm(getattr(obj, ESPESSURA)))
+    except (AttributeError, TypeError, ValueError):
+        return 0.0
+
+
+def _espessura_do_projeto(doc):
+    if _lote is None:
+        return servico_parametros.textos(doc).get("espessura_linha", "")
+    if "espessura" not in _lote:
+        _lote["espessura"] = servico_parametros.textos(doc).get("espessura_linha", "")
+    return _lote["espessura"]
+
+
+def _espessura(doc, folha, vista):
+    """Espessura da linha normal da vista [mm no papel]: a dela, a da folha ou a do projeto."""
+    return regras.espessura_da_linha(_espessura_escolhida(vista), _espessura_escolhida(folha),
+                                     _espessura_do_projeto(doc))
+
+
+def aplicar_espessuras(doc, folhas=None):
+    """Leva às vistas a espessura escolhida na vista, na folha ou nos parâmetros do projeto. Só as linhas mudam: o
+    desenho não é lido de novo do modelo (isso é ``atualizar``) nem sai do lugar.
+
+    Returns:
+        Quantas vistas mudaram.
+    """
+    mudaram = 0
+    projeto = _espessura_do_projeto(doc)
+    for folha in folhas or listar_folhas(doc):
+        for vista in _vistas(folha):
+            info = _info(vista)
+            if not _tem_espessura(vista, info):
+                continue
+            espessura = regras.espessura_da_linha(_espessura_escolhida(vista), _espessura_escolhida(folha), projeto)
+            antes = info.get("espessura", regras.ESPESSURA_NORMAL_MM)
+            if abs(espessura - antes) < 1e-6:
+                continue
+            if _eh_desenho(vista, info):
+                desenho = _desenho_do_detalhe(vista) if info["tipo"] == "detalhe" else vista
+                if desenho is None or "fator" not in info:  # ainda não desenhada: já nasce com a espessura
+                    continue
+                _por(desenho, Symbol=regras.engrossar(desenho.Symbol, espessura / antes))
+            else:
+                _por(vista, LineWidth=espessura)
+            info["espessura"] = espessura
+            _gravar_info(vista, info)
+            mudaram += 1
+    return mudaram
+
+
+def _folhas_com_chave(doc):
+    """[(folha, (conteúdo, ordem entre as de mesmo conteúdo))]: a mesma folha antes e depois de refazer o jogo."""
+    contagem, resultado = {}, []
+    for folha in listar_folhas(doc):
+        conteudo_ = str(getattr(folha, MARCA_CONTEUDO, "") or folha.Name)
+        contagem[conteudo_] = contagem.get(conteudo_, 0) + 1
+        resultado.append((folha, (conteudo_, contagem[conteudo_])))
+    return resultado
+
+
+def _chaves_da_vista(folha, vista):
+    info = _info(vista)
+    da_folha = str(getattr(folha, MARCA_CONTEUDO, "") or folha.Name)
+    do_desenho = (info.get("tipo"), tuple(info.get("fontes", [])), info.get("regiao"))
+    return (da_folha, *do_desenho), do_desenho
+
+
+_mantendo = False
+
+
+@contextlib.contextmanager
+def mantendo_espessuras(doc):
+    """Refazer as folhas apaga e cria de novo as vistas: no fim do bloco, a folha de mesmo conteúdo e o desenho da
+    mesma coisa voltam a ter a espessura que o usuário escolheu."""
+    global _mantendo
+    if _mantendo:
+        yield
+        return
+    folhas_antes, vistas_antes, soltas = {}, {}, {}
+    for folha, chave_da_folha in _folhas_com_chave(doc):
+        folhas_antes[chave_da_folha] = _espessura_escolhida(folha)
+        for vista in _vistas(folha):
+            chave, solta = _chaves_da_vista(folha, vista)
+            vistas_antes.setdefault(chave, _espessura_escolhida(vista))
+            soltas.setdefault(solta, _espessura_escolhida(vista))
+    _mantendo = True
+    try:
+        yield
+    finally:
+        _mantendo = False
+    if not any((*folhas_antes.values(), *vistas_antes.values())):
+        return
+    for folha, chave_da_folha in _folhas_com_chave(doc):
+        valor = folhas_antes.get(chave_da_folha, 0.0)
+        if valor and not _espessura_escolhida(folha):
+            setattr(folha, ESPESSURA, valor)
+        for vista in _vistas(folha):
+            chave, solta = _chaves_da_vista(folha, vista)
+            valor = vistas_antes.get(chave, soltas.get(solta, 0.0))
+            if valor and hasattr(vista, ESPESSURA) and not _espessura_escolhida(vista):
+                setattr(vista, ESPESSURA, valor)
+    if aplicar_espessuras(doc):
+        _recomputar(doc)
+
+
+def _aplicar_desenho(doc, vista, info, fator, centro, folha=None):
     """Refaz o SVG da vista (ou do desenho dentro do recorte do detalhe) e põe o centro em ``centro``."""
     svg, limites = conteudo(doc, info, fator)
     if limites is None:
         return
+    _garantir_espessura(vista, "da folha")
+    espessura = _espessura(doc, folha, vista)
+    svg = regras.engrossar(svg, espessura / regras.ESPESSURA_NORMAL_MM)
     if info["tipo"] == "detalhe":
         desenho, regiao = _desenho_do_detalhe(vista), _regiao(doc, info)
         if desenho is None or regiao is None:
@@ -1232,7 +1360,7 @@ def _aplicar_desenho(doc, vista, info, fator, centro):
     _por(vista, X=centro[0], Y=centro[1])  # o TechDraw centra o desenho do símbolo no X, Y
     if info["tipo"] == "corte":
         info["pontos"] = _pontos_do_corte(doc, info)
-    info.update(limites=list(limites), fator=fator)
+    info.update(limites=list(limites), fator=fator, espessura=espessura)
     _gravar_info(vista, info)
 
 
@@ -1277,7 +1405,7 @@ def _organizar(doc, folha, escala):
     for (vista, info), arranjo in zip(vistas, resultado["vistas"]):
         centro = (arranjo["x"], arranjo["y"])
         if _eh_desenho(vista, info):
-            _aplicar_desenho(doc, vista, info, arranjo["fator"], centro)
+            _aplicar_desenho(doc, vista, info, arranjo["fator"], centro, folha)
         else:
             _por(vista, Scale=arranjo["fator"], X=centro[0], Y=centro[1])
             info.update(fator=arranjo["fator"])
@@ -1295,6 +1423,7 @@ def _organizar(doc, folha, escala):
         if info["tipo"] != "tabela"])
     if texto:
         preencher(folha, {"Escala": texto})
+    aplicar_espessuras(doc, [folha])
     _recomputar(doc)
     return resultado
 
@@ -1318,7 +1447,7 @@ def atualizar(doc, folhas=None):
     Returns:
         Quantidade de vistas refeitas.
     """
-    with em_lote(doc):
+    with em_lote(doc), mantendo_espessuras(doc):
         return _atualizar(doc, folhas)
 
 
@@ -1328,6 +1457,7 @@ def _atualizar(doc, folhas):
         for vista in _vistas(folha):
             info = _info(vista)
             if info.get("tipo") == "tabela" and not info.get("quebrada"):
+                _garantir_espessura(vista, "da folha")
                 total += ajustar_fonte(vista)
                 continue
             if info.get("tipo") == "corte":
@@ -1341,8 +1471,9 @@ def _atualizar(doc, folhas):
             if not _eh_desenho(vista, info) or "fator" not in info:
                 continue
             # no lugar atual, mesmo que o usuário tenha arrastado a vista
-            _aplicar_desenho(doc, vista, info, info["fator"], (_mm(vista.X), _mm(vista.Y)))
+            _aplicar_desenho(doc, vista, info, info["fator"], (_mm(vista.X), _mm(vista.Y)), folha)
             total += 1
     atualizar_carimbos(doc)
+    aplicar_espessuras(doc, folhas)  # as tabelas inteiras, que o TechDraw desenha
     _recomputar(doc)
     return total

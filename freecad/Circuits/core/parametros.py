@@ -54,6 +54,9 @@ CAMPOS = {
     "fase": ("Projeto executivo", "Carimbo: fase do projeto",
              "Estudo preliminar, Pré-projeto, Anteprojeto, Para aprovação, Projeto básico, Projeto executivo, "
              "Para execução ou As built; cada uma com a sua cor no carimbo"),
+    "espessura_linha": (0.35, "Folhas: espessura das linhas (mm)",
+                        "Da linha normal dos desenhos no papel impresso; as mais finas e as mais grossas mudam na "
+                        "mesma proporção. Cada folha e cada desenho podem ter a sua (propriedade Espessura Linha)"),
 }
 PADROES = {nome: dados[0] for nome, dados in CAMPOS.items()}
 _ESCOLHAS = {

@@ -592,6 +592,11 @@ def scenario(doc):
     run("AtualizarFolhas")
     result["steps"]["corte"] = [(o.TypeId, o.Label, "evenodd" in o.Symbol, len(o.Symbol) > 500)
                                 for o in doc.Objects if '"tipo": "corte"' in str(getattr(o, "vista_circuits", ""))]
+    servico_folhas = importlib.import_module("freecad.Circuits.services.folhas")
+    folha_do_corte = servico_folhas.listar_folhas(doc)[0]
+    folha_do_corte.EspessuraLinha = 0.2
+    result["steps"]["espessura"] = [servico_folhas.aplicar_espessuras(doc), sorted(
+        servico_folhas._info(v).get("espessura", 0) for v in servico_folhas._vistas(folha_do_corte))]
     folhas_bancada = [o for o in doc.Objects if o.TypeId == "TechDraw::DrawPage"]
     result["steps"]["detalhamentos"] = {
         "detalhes": sorted(o.Label for o in doc.Objects if hasattr(o, "detalhe_tipico")),

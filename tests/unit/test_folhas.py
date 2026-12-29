@@ -291,5 +291,26 @@ class TestSvgDoCorte(unittest.TestCase):
         self.assertEqual(folhas.svg_do_corte([], [], 0.02), "")
 
 
+class TestEspessuraDasLinhas(unittest.TestCase):
+    """A espessura escolhida na folha impressa: em mm da linha normal, as outras na mesma proporção."""
+
+    def test_vale_a_do_desenho_depois_a_da_folha_depois_a_do_projeto(self):
+        self.assertEqual(folhas.espessura_da_linha(0.2, 0.5, 0.7), 0.2)
+        self.assertEqual(folhas.espessura_da_linha(0, 0.5, 0.7), 0.5)
+        self.assertEqual(folhas.espessura_da_linha(0, 0, "0,25"), 0.25)  # texto da planilha de parâmetros
+        self.assertEqual(folhas.espessura_da_linha(0, None, "fina"), folhas.ESPESSURA_NORMAL_MM)
+
+    def test_multiplica_as_espessuras_e_nao_mexe_no_resto(self):
+        svg = ('<path d="M 0,0 L 17.5,0" stroke-width="17.5 px" style="stroke-width:17.5;stroke-miterlimit:4"/>'
+               '<path stroke-width="0.25"/><text stroke-width="0" font-size="17.5">a</text>')
+        self.assertEqual(folhas.engrossar(svg, 2.0),
+                         '<path d="M 0,0 L 17.5,0" stroke-width="35 px" style="stroke-width:35;stroke-miterlimit:4"/>'
+                         '<path stroke-width="0.5"/><text stroke-width="0" font-size="17.5">a</text>')
+
+    def test_sem_mudanca_o_desenho_e_o_mesmo(self):
+        svg = '<path stroke-width="17.500001 px"/>'
+        self.assertIs(folhas.engrossar(svg, 1.0), svg)
+
+
 if __name__ == "__main__":
     unittest.main()

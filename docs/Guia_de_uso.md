@@ -486,6 +486,7 @@ A janela acompanha as mudanças da folha. Cotas, balões, hachuras, cortes, linh
 | O símbolo entrou no pavimento errado | Ative o pavimento certo (**Projeto ▾ > Pavimento** ou duplo clique no nível do BIM) ou use **Mover para pavimento**. |
 | O 3D dos eletrodutos não acompanha a mudança | Confira a preferência `AtualizarVerticais` ou use **Modelo 3D completo**. |
 | A folha mostra a planta antiga | **Folhas ▾ > Atualizar folhas**. |
+| As linhas saem grossas ou finas demais na impressão | Mude a **Espessura das linhas** em **Folhas do projeto** ou, na folha ou no desenho selecionado na árvore, a propriedade **Espessura Linha** (grupo *Impressão*), em mm no papel. O padrão é 0,35; 0,13 a 0,25 deixa os símbolos pequenos mais nítidos. |
 | A tabela da folha (quantitativo, circuitos) sai com símbolos no lugar das letras | **Folhas ▾ > Atualizar folhas** troca a fonte da tabela por uma comum. |
 | Os diagramas ficaram brancos depois de abrir o projeto | Projetos gravados antes desta versão: **Documentos ▾ > Sketches em preto** uma vez e salve. |
 | A descida até a tomada não aparece no 3D | Gere o **Modelo 3D**: ela sai junto com o tubo do eletroduto. |
