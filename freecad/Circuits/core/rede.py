@@ -22,7 +22,7 @@ Como a fiação é estimada:
 import heapq
 import math
 
-from freecad.Circuits.core.identificacao import letras_do_comando
+from freecad.Circuits.core.identificacao import letras_do_comando, luz_do_interruptor
 from freecad.Circuits.core.tables.eletrodutos import DIAMETROS_EXTERNOS
 
 TOLERANCIA_ALTURA_MM = 10.0
@@ -488,6 +488,10 @@ def analisar(caminhos, caixas, info_circuito, folga=FOLGA_PONTA_MM, tolerancia=T
         referencia = str(caixa.get("quadro", "")).strip()
         if referencia:
             return next((q for q in quadros if referencia in q.get("refs", ())), None)
+        if caixa["tipo"] == "interruptor":  # ele não informa o quadro: é o da luz que ele comanda
+            luz = luz_do_interruptor(caixa, [c for c in caixas if c["id"] in ligadas])
+            if luz:
+                return quadro_de(luz)
         dist, _ = rede.distancias(ligadas[caixa["id"]][0])
         alcancaveis = [(dist[ligadas[q["id"]][0]], q["id"]) for q in quadros if ligadas[q["id"]][0] in dist]
         if not alcancaveis:
@@ -553,7 +557,9 @@ def analisar(caminhos, caixas, info_circuito, folga=FOLGA_PONTA_MM, tolerancia=T
     for (quadro_id, numero), membros in sorted(grupos.items(), key=lambda item: (item[0][0], item[0][1])):
         quadro = next(q for q in quadros if q["id"] == quadro_id)
         rotulo = (f"{quadro['nome']} " if varios_quadros else "") + (f"C{numero}" if numero.isdigit() else numero)
-        rotulo_por_circuito[(quadro_id, numero)] = rotulo
+        # na planta sai só o número; o rótulo com o quadro separa os circuitos de mesmo número
+        nome = {"numero": f"C{numero}" if numero.isdigit() else numero} if varios_quadros else {}
+        rotulo_por_circuito[(quadro_id, numero)] = rotulo, nome
         info = info_circuito(quadro, numero, membros)
         pontos = [m for m in membros if m["tipo"] != "interruptor"] or membros
         fase, trajeto, sem_caminho, arestas_fase = lance(quadro, membros)
@@ -561,13 +567,13 @@ def analisar(caminhos, caixas, info_circuito, folga=FOLGA_PONTA_MM, tolerancia=T
         avisos += [f"{m['nome']}: a rede não chega até ele a partir de {quadro['nome']}." for m in sem_caminho]
         pav_quadro = quadro.get("pavimento", "")
         somar(info["secao"], "fase", fase * info["fases"], pav_quadro)
-        passar(arestas_fase, info["secao"], "fase", rotulo, info["fases"])
+        passar(arestas_fase, info["secao"], "fase", rotulo, info["fases"], **nome)
         if info["neutro"]:
             somar(info["secao"], "neutro", neutro_terra, pav_quadro)
-            passar(arestas_pontos, info["secao"], "neutro", rotulo)
+            passar(arestas_pontos, info["secao"], "neutro", rotulo, **nome)
         if info["terra"]:
             somar(info["secao"], "terra", neutro_terra, pav_quadro)
-            passar(arestas_pontos, info["secao"], "terra", rotulo)
+            passar(arestas_pontos, info["secao"], "terra", rotulo, **nome)
         info_por_circuito[(quadro_id, numero)] = info
         _, anterior = rede.distancias(ligadas[quadro["id"]][0])
         por_ponto, ordem = {}, []
@@ -607,22 +613,22 @@ def analisar(caminhos, caixas, info_circuito, folga=FOLGA_PONTA_MM, tolerancia=T
         luzes = [m for m in membros if m["tipo"] == "ponto"]
         if not interruptores or not luzes:
             continue
-        secao, rotulo = 1.5, ""
+        secao, rotulo, nome = 1.5, "", {}
         for luz in luzes:
             quadro = quadro_de(luz) if str(luz.get("circuito", "")).strip() else None
             info = info_por_circuito.get((quadro["id"], str(luz["circuito"]).strip())) if quadro else None
             if info:
                 secao = info["secao"]
-                rotulo = rotulo_por_circuito.get((quadro["id"], str(luz["circuito"]).strip()), "")
+                rotulo, nome = rotulo_por_circuito[(quadro["id"], str(luz["circuito"]).strip())]
                 break
         retorno, _, _, arestas = lance(interruptores[0], interruptores[1:] + luzes)
         pav_comando = interruptores[0].get("pavimento", "")
         somar(secao, "retorno", retorno, pav_comando)
-        passar(arestas, secao, "retorno", rotulo, comando=letra)
+        passar(arestas, secao, "retorno", rotulo, comando=letra, **nome)
         if len(interruptores) > 1:  # paralelo e intermediário: dois condutores entre os interruptores
             entre, _, _, arestas = lance(interruptores[0], interruptores[1:])
             somar(secao, "retorno", 2 * entre, pav_comando)
-            passar(arestas, secao, "retorno", rotulo, 2, comando=letra)
+            passar(arestas, secao, "retorno", rotulo, 2, comando=letra, **nome)
 
     trechos = [
         {"dono": dono[0], "tipo": dono[1], "comprimento": round(rede.vizinhos[a][b] / 1000.0, 3),

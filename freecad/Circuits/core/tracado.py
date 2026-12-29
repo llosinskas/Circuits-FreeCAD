@@ -26,7 +26,7 @@ Comprimentos em mm; os eletrodutos são retos, de caixa a caixa.
 """
 import math
 
-from freecad.Circuits.core.identificacao import letras_do_comando
+from freecad.Circuits.core.identificacao import letras_do_comando, luz_do_interruptor
 
 TETO = "teto"
 PISO = "piso"
@@ -215,7 +215,10 @@ def tracar(caixas, linhas=(), tolerancia=TOLERANCIA_MM):
                 if pontos else []}
     por_quadro = [[] for _ in quadros]
     for caixa in pontos:
-        por_quadro[quadro_da_caixa(caixa, quadros)].append(caixa)
+        luz = None  # o interruptor não informa o quadro: é o da luz que ele comanda
+        if caixa.get("tipo") == INTERRUPTOR and not caixa.get("quadro"):
+            luz = luz_do_interruptor(caixa, pontos)
+        por_quadro[quadro_da_caixa(luz or caixa, quadros)].append(caixa)
     trechos, ja_ligadas = [], []
     for quadro, minhas in zip(quadros, por_quadro):
         if not minhas:

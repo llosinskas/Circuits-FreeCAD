@@ -2,13 +2,13 @@
 
 Em cada trecho de eletroduto, um grupo de marcas por circuito cruza a linha (fase, neutro, retorno
 e terra, as mesmas marcas da fiação dos pontos, ``core.simbologia.fiacao``), com o número do circuito
-e a seção dos cabos embaixo do grupo dele, e a letra do comando embaixo de cada retorno. Onde os grupos não cabem na linha, eles vão para uma
-linha de chamada que sai do meio do trecho.
+(sem o quadro) e a seção dos cabos embaixo do grupo dele, e a letra do comando embaixo de cada retorno.
+Onde os grupos não cabem na linha, eles vão para uma linha de chamada que sai do meio do trecho.
 """
 import math
 import re
 
-from freecad.Circuits.core.ocupacao import condutores_do_circuito
+from freecad.Circuits.core.ocupacao import condutores_do_circuito, numero_do_circuito
 from freecad.Circuits.core.simbologia import fiacao, lista_de_condutores
 
 # Medidas em alturas de texto
@@ -81,7 +81,7 @@ def caixa_do_texto(x, y, angulo, linhas, altura, centrado=False):
 # --- grupos ---------------------------------------------------------------------------------------
 
 def _ordem_natural(texto):
-    """'C2' antes de 'C10', e os circuitos com o nome do quadro depois dos sem nome."""
+    """'C2' antes de 'C10'."""
     return [(1, int(parte), "") if parte.isdigit() else (0, 0, parte) for parte in re.split(r"(\d+)", texto) if parte]
 
 
@@ -89,7 +89,8 @@ def grupos(condutores):
     """Um grupo por circuito (e por seção, se o circuito tiver cabos diferentes), em ordem de número.
 
     Args:
-        condutores: [{'secao', 'funcao', 'circuito'}] de um trecho (``core.rede.analisar``).
+        condutores: [{'secao', 'funcao', 'circuito'}] de um trecho (``core.rede.analisar``); com mais de um
+            quadro, 'numero' é o circuito sem o nome do quadro, o que se escreve na planta.
     Returns:
         [{'circuito', 'condutores': ['F', 'N', 'R'], 'comandos': ['', '', 'a'] (a letra de cada retorno),
           'linhas': ['C2', '#2,5']}].
@@ -97,7 +98,8 @@ def grupos(condutores):
     por_circuito = {}
     for c in condutores:
         por_circuito.setdefault((str(c.get("circuito") or ""), float(c["secao"])), []).append(c)
-    ordem = sorted(por_circuito, key=lambda chave: (_ordem_natural(chave[0]), chave[1]))
+    numeros = {chave: str(numero_do_circuito(do_grupo[0]) or "") for chave, do_grupo in por_circuito.items()}
+    ordem = sorted(por_circuito, key=lambda chave: (_ordem_natural(numeros[chave]), chave))
     lista = []
     for circuito, secao in ordem:
         do_grupo = por_circuito[circuito, secao]
@@ -106,7 +108,7 @@ def grupos(condutores):
                                key=lambda letra: (len(letra), letra)))
         lista.append({"circuito": circuito, "condutores": letras,
                       "comandos": [next(retornos) if letra == "R" else "" for letra in letras],
-                      "linhas": ([circuito] if circuito else []) + [f"#{secao:g}".replace(".", ",")]})
+                      "linhas": ([numeros[circuito, secao]] if circuito else []) + [f"#{secao:g}".replace(".", ",")]})
     return lista
 
 

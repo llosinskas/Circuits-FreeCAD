@@ -217,6 +217,28 @@ class TestFiosNaEletrocalha(unittest.TestCase):
                   "condutores": self.condutores("C1", 2.5, ["fase"])}  # core.fiacao_eletroduto
         self.assertEqual(ocupacao.identificacao_das_bandejas([trecho]), [])
 
+    def test_eletrocalha_sem_o_nome_do_quadro(self):
+        condutores = [dict(c, numero=c["circuito"].split()[-1]) for c in
+                      self.condutores("QD1 C1", 2.5, ["fase"]) + self.condutores("QD2 C3", 2.5, ["fase"])]
+        self.assertEqual(ocupacao.texto_da_bandeja(condutores), "C1, C3 · 2 cabos")
+
+    def test_com_dois_quadros_o_condutor_leva_o_numero_sem_o_quadro(self):
+        caixas = [caixa("QD 1", 0, 0, 1500, tipo="quadro"), caixa("QD 2", 3000, 0, 1500, tipo="quadro"),
+                  dict(caixa("T1", 3000, 0, circuito="1"), quadro="QD 1"),
+                  dict(caixa("L1", 0, 0, 2800, circuito="1", comando="a"), quadro="QD 2"),
+                  dict(caixa("S1", 3000, 0, 1100, tipo="interruptor", circuito="1", comando="a"), quadro="QD 2")]
+        r = rede.analisar([caminho("E1", (0, 0), (3000, 0))], caixas, info())
+        condutores = r["trechos"][0]["condutores"]
+        self.assertEqual({(c["circuito"], c["numero"]) for c in condutores}, {("QD 1 C1", "C1"), ("QD 2 C1", "C1")})
+        self.assertEqual([c["numero"] for c in condutores if c["funcao"] == "retorno"], ["C1"])
+
+    def test_interruptor_sem_quadro_segue_a_luz_que_comanda(self):
+        caixas = [caixa("QD1", 0, 0, 1500, tipo="quadro"), caixa("QD2", 9000, 0, 1500, tipo="quadro"),
+                  caixa("S1", 1000, 0, 1100, tipo="interruptor", circuito="1", comando="b"),
+                  dict(caixa("L1", 6000, 0, 2800, circuito="1", comando="b"), quadro="QD2")]
+        r = rede.analisar([caminho("E1", (0, 0), (1000, 0), (6000, 0), (9000, 0))], caixas, info())
+        self.assertEqual([(c["quadro"], c["pontos"]) for c in r["circuitos"]], [("QD2", 2)])
+
     def test_trechos_da_rede_tem_as_pontas(self):
         r = rede.analisar([caminho("E1", (0, 0), (3000, 0))],
                           [caixa("QD", 0, 0, 1500, tipo="quadro"), caixa("T1", 3000, 0, circuito="1")], info())

@@ -125,6 +125,11 @@ def _rotulo(condutores):
     return " + ".join(partes).replace(".", ",")
 
 
+def numero_do_circuito(condutor):
+    """O circuito como sai na planta, sem o nome do quadro ('C1', e não 'QD1 C1')."""
+    return condutor.get("numero") or condutor.get("circuito")
+
+
 def _circuitos(condutores):
     vistos = []
     for c in condutores:
@@ -221,10 +226,10 @@ def condutores_do_circuito(condutores):
 
 
 def texto_da_bandeja(condutores):
-    """Texto de um trecho de eletrocalha: os circuitos e o total de cabos (``C1, C2 · 9 cabos``)."""
+    """Texto de um trecho de eletrocalha: os circuitos, sem o quadro, e o total de cabos (``C1, C2 · 9 cabos``)."""
     if not condutores:
         return ""
-    circuitos = _circuitos(condutores) or ["sem circuito"]
+    circuitos = list(dict.fromkeys(filter(None, map(numero_do_circuito, condutores)))) or ["sem circuito"]
     return f"{', '.join(circuitos)} · {len(condutores)} cabo{'s' if len(condutores) > 1 else ''}"
 
 

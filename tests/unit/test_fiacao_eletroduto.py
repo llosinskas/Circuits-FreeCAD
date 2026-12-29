@@ -37,6 +37,13 @@ class TestGrupos(unittest.TestCase):
         condutores = cabos("C10", 2.5, ["fase"]) + cabos("C2", 2.5, ["fase"]) + cabos("QD2 C1", 2.5, ["fase"])
         self.assertEqual([g["circuito"] for g in fe.grupos(condutores)], ["C2", "C10", "QD2 C1"])
 
+    def test_nao_escreve_o_quadro_so_o_numero(self):
+        condutores = [dict(c, numero="C1") for c in cabos("QD2 C1", 2.5, ["fase"]) + cabos("QD1 C1", 2.5, ["fase"])]
+        condutores += [dict(c, numero="C2") for c in cabos("QD1 C2", 2.5, ["fase"])]
+        lista = fe.grupos(condutores)  # o C1 de cada quadro continua num grupo próprio
+        self.assertEqual([g["circuito"] for g in lista], ["QD1 C1", "QD2 C1", "QD1 C2"])
+        self.assertEqual([g["linhas"][0] for g in lista], ["C1", "C1", "C2"])
+
     def test_secoes_diferentes_do_mesmo_circuito_ficam_separadas(self):
         condutores = cabos("C1", 4, ["fase", "neutro"]) + cabos("C1", 1.5, ["retorno"])
         self.assertEqual([(g["condutores"], g["linhas"]) for g in fe.grupos(condutores)],

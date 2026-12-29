@@ -3,6 +3,7 @@
 Sem FreeCAD. O *comando* é a letra minúscula que liga um interruptor aos
 pontos de luz que ele aciona (a, b, c...), como nas plantas elétricas usuais.
 """
+import math
 import re
 import string
 
@@ -23,6 +24,22 @@ def letras_do_comando(comando):
 
 def _todas_as_letras(comandos):
     return {letra for comando in comandos for letra in letras_do_comando(comando)}
+
+
+def luz_do_interruptor(interruptor, caixas):
+    """A luz que o interruptor comanda (a letra em comum, no mesmo pavimento), ou None: ele não informa o
+    quadro, que é o dela. Entre várias, a do mesmo circuito e depois a mais perto.
+
+    Args:
+        interruptor, caixas: caixas da planta (``services.rede.listar_caixas``).
+    """
+    letras = set(letras_do_comando(interruptor.get("comando")))
+    luzes = [c for c in caixas if c.get("tipo") == "ponto" and letras.intersection(letras_do_comando(c.get("comando")))
+             and c.get("pavimento", "") == interruptor.get("pavimento", "")]
+    circuito = str(interruptor.get("circuito") or "").strip()
+    return min(luzes, default=None, key=lambda c: (
+        str(c.get("circuito") or "").strip() != circuito,
+        math.dist((c["x"], c["y"]), (interruptor["x"], interruptor["y"]))))
 
 
 def proximo_comando(usados):

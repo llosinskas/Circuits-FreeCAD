@@ -103,6 +103,11 @@ class TestArvore(unittest.TestCase):
         do = {tr["ate"]: tr["quadro"] for tr in trechos}
         self.assertEqual(do, {"L1": "QA", "L2": "QB", "T1": "QA"})
 
+    def test_interruptor_vai_para_o_quadro_da_luz_que_comanda(self):
+        caixas = [quadro("QA", 0, 0, ("QD1",)), quadro("QB", 9000, 0, ("QD2",)),
+                  dict(luz("L1", 6000, 0, "b"), quadro="QD2"), interruptor("S1", 1000, 0, "b")]  # perto do QD1
+        self.assertEqual(ligacoes(t.tracar(caixas)["trechos"]), {("QB", "L1"), ("L1", "S1")})
+
 
 class TestRedeDesenhada(unittest.TestCase):
     def test_usa_a_rede_que_chega_ao_quadro(self):
