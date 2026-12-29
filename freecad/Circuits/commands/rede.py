@@ -35,7 +35,7 @@ class ConectarEletrodutos:
             "conectar_caixas.svg",
             "Conectar às caixas",
             "Prende os vértices dos eletrodutos selecionados (ou de todos) nas caixas próximas (10 cm; muda em "
-            "Parâmetros do projeto, Raio de encaixe do eletroduto)",
+            "Parâmetros do projeto, Raio de encaixe)",
         )
 
 

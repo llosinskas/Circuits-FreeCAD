@@ -303,7 +303,10 @@ class TestServico(unittest.TestCase):
                 mock.patch.object(self.servico.bandejas, "listar", return_value=["B"]), \
                 mock.patch.object(self.servico.bandejas, "_caminho", return_value=calha), \
                 mock.patch.object(self.servico.bandejas, "_nome_pavimento", return_value=""):
-            self.assertEqual(self.servico.encaixar_nas_bandejas(doc), 1)
+            with mock.patch.object(self.servico.parametros, "ler", return_value={"raio_encaixe": 100.0}):
+                self.assertEqual(self.servico.encaixar_nas_bandejas(doc), 0)  # a 15 cm da borda
+            with mock.patch.object(self.servico.parametros, "ler", return_value={"raio_encaixe": 200.0}):
+                self.assertEqual(self.servico.encaixar_nas_bandejas(doc), 1)
             self.assertEqual((eletroduto.Points[-1].x, eletroduto.Points[-1].y), (2000.0, 150.0))
             resultado = self.servico.analisar(doc)[""]
         self.assertEqual([s["tipo"] for s in resultado["saidas"]], ["horizontal"])

@@ -6,7 +6,7 @@ quadro ou caixa de passagem (o raio de snap do Draft, ``snapRange``, em pixels: 
 estar sobre o símbolo), o ponto vai direto para a caixa do símbolo (``SnapPoints``, o ponto de
 inserção), com o marcador do snap especial, em vez do ponto mais próximo da linha do
 desenho, que o snap "Próximo" do Draft escolheria. Sobre uma eletrocalha ou leito (a linha
-de centro ou o contorno em linha dupla), o ponto vai para a borda dela, do lado do cursor,
+de centro ou o contorno em linha dupla) e à mesma distância da borda, o ponto vai para ela,
 na perpendicular (``core.bandejas.ponto_na_borda``): onde a ponta do eletroduto vira uma
 saída de eletrocalha.
 
@@ -60,9 +60,9 @@ def mais_perto(pontos, alvo):
     return min(pontos, key=lambda p: math.hypot(p.x - alvo.x, p.y - alvo.y))
 
 
-def ponto_na_eletrocalha(obj, cursor):
-    """Ponto da borda da eletrocalha sob o cursor, ou None se o objeto não é eletrocalha nem o
-    contorno dela. No contorno (um objeto por pavimento), vale a eletrocalha mais perto."""
+def ponto_na_eletrocalha(obj, cursor, raio=math.inf):
+    """Ponto da borda da eletrocalha sob o cursor, a até ``raio`` [mm] dele, ou None se o objeto não é
+    eletrocalha nem o contorno dela. No contorno (um objeto por pavimento), vale a eletrocalha mais perto."""
     if bandejas.eh_bandeja(obj):
         candidatas = [obj]
     elif hasattr(obj, "contorno_bandejas_de"):
@@ -81,18 +81,20 @@ def ponto_na_eletrocalha(obj, cursor):
     if achado is None:
         return None
     caminho, (x, y) = achado
+    if math.hypot(x - cursor.x, y - cursor.y) > raio:
+        return None
     objeto = caminho["objeto"]
     z = objeto.Placement.multVec(objeto.Points[0]).z if objeto.Points else cursor.z
     return App.Vector(x, y, z)
 
 
 def ponto_de_ligacao(obj, cursor, raio=math.inf):
-    """Onde a linha prende: a caixa do símbolo, se está a até ``raio`` [mm] do cursor, ou a borda da eletrocalha."""
+    """Onde a linha prende, a até ``raio`` [mm] do cursor: a caixa do símbolo ou a borda da eletrocalha."""
     pontos = pontos_de_ligacao(obj)
     if pontos:
         ponto = mais_perto(pontos, cursor)
         return ponto if math.hypot(ponto.x - cursor.x, ponto.y - cursor.y) <= raio else None
-    return ponto_na_eletrocalha(obj, cursor)
+    return ponto_na_eletrocalha(obj, cursor, raio)
 
 
 def _cursor(snapper):

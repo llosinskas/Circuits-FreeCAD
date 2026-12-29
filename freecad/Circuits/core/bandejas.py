@@ -50,7 +50,7 @@ TIPOS_SUPORTE = {
 }
 TIPO_SUPORTE_PADRAO = "trapezio"
 TOLERANCIA_MM = 50.0
-TOLERANCIA_JUNCAO_MM = 300.0  # ponta solta até esta distância de outra bandeja é encaixada nela
+TOLERANCIA_JUNCAO_MM = 100.0  # ponta solta a até isto da borda da vizinha é encaixada nela (``raio_encaixe``)
 RAIO_CURVA_FATOR = 1.0  # raio da linha de centro da curva, em larguras da bandeja
 COMPRIMENTO_REDUCAO_MM = 300.0  # comprimento usual de catálogo da redução
 FOLGA_PERFILADO_MM = 100.0  # o perfilado passa 5 cm de cada lado da bandeja
@@ -282,33 +282,35 @@ def _pecas_do_no(rede, indice):
     return pecas, verticais
 
 
-def encaixar(caminhos, tolerancia=TOLERANCIA_JUNCAO_MM):
+def encaixar(caminhos, tolerancia=TOLERANCIA_JUNCAO_MM, larguras=None):
     """Junta as pontas soltas às bandejas vizinhas.
 
     Cada ponta (primeiro ou último vértice) que não está ligada a outra bandeja
-    e fica a até ``tolerancia`` dela é levada ao vértice mais próximo (vira
+    e fica a até ``tolerancia`` da borda dela é levada ao vértice mais próximo (vira
     curva, tê ou cruzeta) ou, sem vértice perto, ao ponto mais próximo do
     trecho (vira tê). Os vértices do meio não mudam.
 
     Args:
         caminhos: listas de (x, y) [mm], uma por bandeja.
+        larguras: largura de cada uma [mm]; None (eletrodutos) conta a distância da linha.
     Returns:
         (novas listas de pontos, quantidade de junções feitas).
     """
     novos = [[(float(x), float(y)) for x, y in pontos] for pontos in caminhos]
+    alcances = [tolerancia + float(largura) / 2.0 for largura in larguras or [0.0] * len(novos)]
     juncoes = 0
     for i, pontos in enumerate(novos):
         if len(pontos) < 2:
             continue
         for ponta in (0, len(pontos) - 1):
             p = pontos[ponta]
-            outros = [c for j, c in enumerate(novos) if j != i and len(c) >= 2]
-            vertices = [v for c in outros for v in c]
+            outros = [(c, alcance) for j, (c, alcance) in enumerate(zip(novos, alcances)) if j != i and len(c) >= 2]
+            vertices = [v for c, alcance in outros for v in c if _distancia(p, v) <= alcance]
             no_meio = []
-            for c in outros:
+            for c, alcance in outros:
                 for a, b in zip(c, c[1:]):
                     t, distancia = _projecao(p, a, b)
-                    if 0.0 < t < 1.0:
+                    if 0.0 < t < 1.0 and distancia <= alcance:
                         no_meio.append((distancia, (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)))
             vertice = min(vertices, key=lambda v: _distancia(p, v), default=None)
             meio = min(no_meio, default=None)
@@ -316,9 +318,9 @@ def encaixar(caminhos, tolerancia=TOLERANCIA_JUNCAO_MM):
                 (meio is not None and meio[0] <= TOLERANCIA_MM)
             if ja_ligada:
                 continue
-            if vertice is not None and _distancia(p, vertice) <= tolerancia:
+            if vertice is not None:
                 pontos[ponta] = vertice
-            elif meio is not None and meio[0] <= tolerancia:
+            elif meio is not None:
                 pontos[ponta] = (round(meio[1][0], 6), round(meio[1][1], 6))
             else:
                 continue

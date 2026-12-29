@@ -12,7 +12,7 @@ import FreeCAD as App
 import Part
 
 from freecad.Circuits.core import bandejas as regras
-from freecad.Circuits.services import pavimentos
+from freecad.Circuits.services import parametros, pavimentos
 from freecad.Circuits.services.estilo import nova_peca_3d
 
 COR_BANDEJA = (0.45, 0.45, 0.45)
@@ -180,7 +180,8 @@ def _gravar_pontos(obj, pontos_xy):
 
 
 def encaixar(doc, objetos=None):
-    """Junta as pontas soltas das bandejas às vizinhas do mesmo pavimento (``core.bandejas.encaixar``).
+    """Junta as pontas soltas das bandejas às vizinhas do mesmo pavimento (``core.bandejas.encaixar``),
+    a até o raio de encaixe do projeto (parâmetro ``raio_encaixe``) da borda delas.
 
     Args:
         objetos: bandejas recém-marcadas; só os pavimentos delas são tratados.
@@ -192,12 +193,13 @@ def encaixar(doc, objetos=None):
     for obj in listar(doc):
         por_pavimento.setdefault(_nome_pavimento(doc, obj), []).append(obj)
     alvo = {obj.Name for obj in objetos} if objetos is not None else None
+    raio = parametros.ler(doc)["raio_encaixe"]
     juncoes = 0
     for objs in por_pavimento.values():
         if alvo is not None and not any(obj.Name in alvo for obj in objs):
             continue
         antes = [_pontos(obj) for obj in objs]
-        novos, feitas = regras.encaixar(antes)
+        novos, feitas = regras.encaixar(antes, raio, [_mm(obj.Largura) for obj in objs])
         for obj, pontos, ajustados in zip(objs, antes, novos):
             if [(float(x), float(y)) for x, y in pontos] != ajustados:
                 _gravar_pontos(obj, ajustados)

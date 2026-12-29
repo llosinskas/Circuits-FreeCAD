@@ -85,13 +85,19 @@ class TestPecaDeSaida3D(unittest.TestCase):
 
 class TestEncaixeNaEletrocalha(unittest.TestCase):
     def test_ponta_perto_vai_para_a_borda_ou_para_o_centro(self):
-        caminhos = [eletroduto("E", [(2000, 3000), (2000, 300)], 2650),  # na altura: vai à borda (y = 150)
-                    eletroduto("F", [(3000, 3000), (3000, 350)], 300),  # abaixo e fora: vai ao centro
+        caminhos = [eletroduto("E", [(2000, 3000), (2000, 230)], 2650),  # na altura: vai à borda (y = 150)
+                    eletroduto("F", [(3000, 3000), (3000, 240)], 300),  # abaixo e fora: vai ao centro
                     eletroduto("G", [(4000, 3000), (4000, 100)], 300),  # abaixo e já sobre a eletrocalha: fica
-                    eletroduto("H", [(5000, 3000), (5000, 900)], 2650)]  # longe: fica
+                    eletroduto("H", [(5000, 3000), (5000, 300)], 2650)]  # a 15 cm da borda: fica
         novos, movidas = p.encaixar_nas_bandejas(caminhos, [BANDEJA])
         self.assertEqual(movidas, 2)
-        self.assertEqual([n[-1] for n in novos], [(2000, 150), (3000, 0), (4000, 100), (5000, 900)])
+        self.assertEqual([n[-1] for n in novos], [(2000, 150), (3000, 0), (4000, 100), (5000, 300)])
+
+    def test_terminado_no_centro_vai_para_a_borda_do_lado_de_onde_vem(self):
+        for y, borda in ((3000, 150), (-3000, -150)):
+            for fim in (0, -20, 20):
+                novos, _ = p.encaixar_nas_bandejas([eletroduto("E", [(2000, y), (2000, fim)], 2650)], [BANDEJA])
+                self.assertEqual(novos[0][-1], (2000, borda))
 
 
 if __name__ == "__main__":

@@ -64,7 +64,7 @@ SAIDA_HORIZONTAL = "Saída horizontal para eletroduto"  # na lateral (aba) da el
 SAIDA_VERTICAL = "Saída vertical para eletroduto"  # no fundo da eletrocalha
 GRUPO_BANDEJAS = "Bandejas e leitos"
 TOLERANCIA_SAIDA_MM = 50.0  # ponta a até isto da borda da eletrocalha é saída
-TOLERANCIA_ENCAIXE_BANDEJA_MM = 300.0  # ponta a até isto da borda vai para a eletrocalha
+TOLERANCIA_ENCAIXE_BANDEJA_MM = 100.0  # ponta a até isto da borda vai para a eletrocalha (``raio_encaixe``)
 # Peça de saída no 3D: flange quadrada encostada na eletrocalha e luva com anel para o eletroduto [mm]
 ABA_FLANGE_MM = 20.0  # a flange passa o diâmetro externo do eletroduto disto de cada lado
 ESPESSURA_FLANGE_MM = 3.0
@@ -457,7 +457,8 @@ def encaixar_nas_bandejas(caminhos, bandejas, tolerancia=TOLERANCIA_ENCAIXE_BAND
     """Leva à eletrocalha as pontas de eletroduto que pararam perto dela.
 
     A ponta a até ``tolerancia`` da borda vai para a borda, se o eletroduto está na
-    altura da eletrocalha (saída horizontal), ou para a linha de centro, se está
+    altura da eletrocalha (saída horizontal; terminando dentro dela, a borda do lado
+    de onde o eletroduto vem), ou para a linha de centro, se está
     acima ou abaixo (saída vertical) e caiu fora da largura. Pontas que já estão
     sobre a eletrocalha, na saída vertical, ficam onde estão.
 
@@ -476,6 +477,10 @@ def encaixar_nas_bandejas(caminhos, bandejas, tolerancia=TOLERANCIA_ENCAIXE_BAND
             altura = float(caminho.get("altura") or 0)
             base, topo = float(bandeja["altura"]), float(bandeja["altura"]) + float(bandeja.get("aba") or 0)
             if base - TOLERANCIA_ALTURA_MM <= altura <= topo + TOLERANCIA_ALTURA_MM:
+                vizinho = pontos[1] if indice == 0 else pontos[-2]
+                lado = (vizinho[0] - projecao[0]) * normal[0] + (vizinho[1] - projecao[1]) * normal[1]
+                if distancia <= meia - TOLERANCIA_SAIDA_MM and lado < -1e-6:
+                    normal = (-normal[0], -normal[1])
                 alvo = (projecao[0] + normal[0] * meia, projecao[1] + normal[1] * meia)
             elif distancia > meia:
                 alvo = projecao

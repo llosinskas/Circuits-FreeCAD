@@ -224,7 +224,8 @@ def eletrocalhas_por_pavimento(doc):
 
 
 def encaixar_nas_bandejas(doc, objetos=None):
-    """Leva à eletrocalha do mesmo pavimento as pontas de eletroduto que pararam a até 300 mm dela
+    """Leva à eletrocalha do mesmo pavimento as pontas de eletroduto que pararam a até o raio de
+    encaixe do projeto (parâmetro ``raio_encaixe``) da borda dela
     (``core.pecas_eletroduto.encaixar_nas_bandejas``).
 
     Returns:
@@ -232,6 +233,7 @@ def encaixar_nas_bandejas(doc, objetos=None):
     """
     calhas = eletrocalhas_por_pavimento(doc)
     alvo = {obj.Name for obj in objetos} if objetos is not None else None
+    raio = parametros.ler(doc)["raio_encaixe"]
     movidas = 0
     for obj in rede.listar_eletrodutos(doc):
         if not hasattr(obj, "Points") or (alvo is not None and obj.Name not in alvo):
@@ -240,7 +242,7 @@ def encaixar_nas_bandejas(doc, objetos=None):
         if not lista:
             continue
         dados = caminho(obj)
-        novos, feitas = regras.encaixar_nas_bandejas([dados], lista)
+        novos, feitas = regras.encaixar_nas_bandejas([dados], lista, raio)
         if feitas:
             rede._gravar_pontos(obj, novos[0])
             movidas += feitas

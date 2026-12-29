@@ -298,7 +298,7 @@ Depois de gravar, gere o Unifilar de novo para atualizar as fases no diagrama.
 | Queda máxima nos terminais e total | 4 % e 7 % |
 | Curva dos disjuntores | B na iluminação, C nas tomadas e no uso específico |
 | Sensibilidade do DR | 30 mA |
-| Raio de encaixe do eletroduto nas caixas e em outros eletrodutos | 100 mm |
+| Raio de encaixe dos eletrodutos (nas caixas, em outros eletrodutos e nas eletrocalhas) e das eletrocalhas entre si | 100 mm |
 | Corrente de curto na entrada e tempo de atuação | 5 kA e 0 (0 não verifica o curto) |
 
 ### Quadro de cargas
@@ -327,7 +327,7 @@ Depois de gravar, gere o Unifilar de novo para atualizar as fases no diagrama.
 1. Desenhe os eletrodutos com **Eletrodutos > Eletroduto** (sem nada selecionado, abre a ferramenta de linha). O snap do Draft pode prender no ponto de inserção de cada símbolo (a caixa).
 2. Selecione as linhas e clique de novo em **Eletroduto**. No formulário, escolha diâmetro, tipo (flexível ou rígido), material (no flexível: PVC normal, PVC reforçado, PEAD ou aço; no rígido: PVC, aço galvanizado ou alumínio; a janela avisa quando o material não é o usual para o lugar), instalação (teto ou parede, piso ou aparente) e altura. A bancada, como nas eletrocalhas:
    - guarda as linhas na pasta *Eletrodutos* do pavimento e muda o tipo de linha pela instalação (NBR 5444): teto ou parede com linha cheia, piso com linha pontilhada, aparente com traço e ponto; a espessura cresce com o diâmetro. O tipo acompanha a altura: ao baixar um eletroduto para o piso (**Mudar altura**), ele fica pontilhado; ao trocar a *Instalacao* no painel de propriedades, a altura vai para a padrão dela. A legenda explica os tipos usados;
-   - junta a ponta solta a até 10 cm de outro eletroduto (no vértice, ou no meio do trecho, como derivação) e puxa para a caixa os vértices e trechos a até 10 cm dela; mais longe, o eletroduto fica como foi desenhado (a distância é o *Raio de encaixe do eletroduto* dos **Parâmetros do projeto**);
+   - junta a ponta solta a até 10 cm de outro eletroduto (no vértice, ou no meio do trecho, como derivação) e puxa para a caixa os vértices e trechos a até 10 cm dela; mais longe, o eletroduto fica como foi desenhado (a distância é o *Raio de encaixe* dos **Parâmetros do projeto**);
    - cria uma **caixa de passagem** em cada derivação embutida sem caixa; no aparente, a derivação leva condulete;
    - escreve o diâmetro (`Ø3/4"`) em cada eletroduto, com o material nos que são diferentes do mais usado (`Ø3/4" PEAD`), e a sigla das curvas e conduletes (C90, C45, CT, CX), e avisa das pontas soltas.
 
@@ -429,7 +429,7 @@ Para levar um eletroduto ou uma eletrocalha de um pavimento a outro, desenhe o t
 
 1. Desenhe o trajeto com linhas (o botão **Bandeja/leito** sem nada selecionado abre a ferramenta de linha). Um ramal que sai do meio de outra bandeja é desenhado com a ponta sobre ela.
 2. Selecione as linhas e clique em **Eletrocalhas > Bandeja/leito**: escolha eletrocalha perfurada, lisa ou leito para cabos, largura, aba, altura de instalação (do piso à base) e tampa.
-   - **Junções automáticas:** a ponta de uma bandeja a até 30 cm de outra é levada até ela: para o vértice mais próximo (vira curva ou cruzeta) ou, sem vértice perto, para o meio do trecho (vira tê). Não é preciso acertar o encontro com o snap.
+   - **Junções automáticas:** a ponta de uma bandeja a até 10 cm da borda de outra (o *Raio de encaixe* dos **Parâmetros do projeto**) é levada até ela: para o vértice mais próximo (vira curva ou cruzeta) ou, sem vértice perto, para o meio do trecho (vira tê). Não é preciso acertar o encontro com o snap.
    - **Cruzamentos:** duas bandejas na mesma altura que se cruzam viram cruzeta; em alturas diferentes, uma passa sob a outra.
 3. A bancada guarda as linhas na pasta *Bandejas e leitos* do pavimento, desenha a bandeja em linha dupla na planta, gera o modelo 3D (fundo e abas, ou longarinas e travessas no leito) com as peças montadas, e escreve na planta a sigla de cada conexão. As curvas são em arco, com raio igual à largura da bandeja; os tês e as cruzetas têm o fundo quadrado na largura da principal, fechado nos lados sem ramal e dos dois lados de um ramal mais estreito. Os trechos retos são recortados para as peças encaixarem:
 
@@ -455,7 +455,7 @@ Nos quantitativos, entram no total e em cada pavimento:
 
 ### Saídas de eletroduto nas eletrocalhas
 
-Termine o eletroduto na eletrocalha (ou a até 30 cm dela) e marque-o com o botão **Eletroduto**; ou desenhe a eletrocalha depois, por cima das pontas. A bancada leva a ponta até a eletrocalha e cria a saída:
+Termine o eletroduto na eletrocalha (ou a até 10 cm da borda dela) e marque-o com o botão **Eletroduto**; ou desenhe a eletrocalha depois, por cima das pontas. A bancada leva a ponta até a eletrocalha e cria a saída:
 
 | Altura do eletroduto | Saída | Na planta |
 |---|---|---|

@@ -124,23 +124,31 @@ class TestJuncoes(unittest.TestCase):
     """Encaixe das pontas soltas: junção com outra bandeja no vértice (curva, cruzeta) ou no meio (tê)."""
 
     def test_ponta_perto_do_meio_de_outra_bandeja_vira_te(self):
-        novos, juncoes = regras.encaixar([[(0, 0), (6000, 0)], [(3000, 250), (3000, 3000)]])
+        novos, juncoes = regras.encaixar([[(0, 0), (6000, 0)], [(3000, 90), (3000, 3000)]])
         self.assertEqual((novos[1][0], juncoes), ((3000.0, 0.0), 1))
         self.assertIn(regras.TE, pecas(regras.analisar([caminho(novos[0]), caminho(novos[1])])))
 
     def test_pontas_proximas_viram_um_no_so(self):
-        novos, juncoes = regras.encaixar([[(0, 0), (3000, 0)], [(3100, 150), (3100, 3000)]])
+        novos, juncoes = regras.encaixar([[(0, 0), (3000, 0)], [(3060, 70), (3060, 3000)]])
         self.assertEqual((novos[0][-1], juncoes), (novos[1][0], 1))  # uma das pontas vai até a outra
         self.assertIn("Curva horizontal 90°", pecas(regras.analisar([caminho(novos[0]), caminho(novos[1])])))
 
     def test_prefere_o_vertice_ao_meio_do_trecho(self):
-        novos, _ = regras.encaixar([[(0, 0), (3000, 0), (3000, 3000)], [(2900, 100), (0, 3000)]])
+        novos, _ = regras.encaixar([[(0, 0), (3000, 0), (3000, 3000)], [(2935, 70), (0, 3000)]])
         self.assertEqual(novos[1][0], (3000.0, 0.0))
 
     def test_longe_ou_ja_ligada_fica_como_esta(self):
         caminhos = [[(0, 0), (6000, 0)], [(3000, 500), (3000, 3000)], [(6000, 0), (6000, 2000)]]
         novos, juncoes = regras.encaixar(caminhos)
         self.assertEqual((novos, juncoes), ([[(float(x), float(y)) for x, y in c] for c in caminhos], 0))
+
+    def test_a_distancia_conta_da_borda_da_vizinha(self):
+        """Quem para na borda de uma eletrocalha larga se junta; a 25 cm dela, não."""
+        tronco = [(0, 0), (6000, 0)]
+        for y, larguras, esperado in ((300, [600, 100], 1), (390, [600, 100], 1), (550, [600, 100], 0),
+                                      (300, [100, 600], 0)):
+            novos, juncoes = regras.encaixar([tronco, [(3000, y), (3000, 3000)]], larguras=larguras)
+            self.assertEqual((juncoes, novos[1][0][1]), (esperado, 0.0 if esperado else float(y)))
 
     def test_vertice_do_meio_nao_e_movido(self):
         novos, juncoes = regras.encaixar([[(0, 0), (6000, 0)], [(3000, 2000), (3000, 100), (5000, 600)]])
@@ -495,7 +503,10 @@ class TestServicoJuncoes(TestServico):
     def test_encaixar_grava_as_pontas_nas_linhas(self):
         a, b = self.bandeja("A", [(0, 0), (6000, 0)]), self.bandeja("B", [(3000, 250), (3000, 3000)])
         doc = DocumentoFalso(a, b)
-        self.assertEqual(self.servico.encaixar(doc), 1)
+        with mock.patch.object(self.servico.parametros, "ler", return_value={"raio_encaixe": 100.0}):
+            self.assertEqual(self.servico.encaixar(doc), 0)  # a 15 cm da borda: fica onde foi desenhada
+        with mock.patch.object(self.servico.parametros, "ler", return_value={"raio_encaixe": 150.0}):
+            self.assertEqual(self.servico.encaixar(doc), 1)
         self.assertEqual([(p.x, p.y, p.z) for p in b.Points], [(3000.0, 0.0, 0.0), (3000.0, 3000.0, 0.0)])
         self.assertEqual([(p.x, p.y) for p in a.Points], [(0.0, 0.0), (6000.0, 0.0)])  # a outra não muda
 

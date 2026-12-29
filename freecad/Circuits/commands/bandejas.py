@@ -74,7 +74,7 @@ class CableTray:
             "eletrocalha.svg",
             "Bandeja/leito",
             "Eletrocalha ou leito: selecione as linhas do trajeto para definir tipo, largura, aba e altura. "
-            "Junta as pontas a até 30 cm de outra bandeja, cruza as da mesma altura e monta curvas, tês e "
+            "Junta as pontas a até 10 cm da borda de outra bandeja, cruza as da mesma altura e monta curvas, tês e "
             "cruzetas no 3D e no contorno da planta",
         )
 

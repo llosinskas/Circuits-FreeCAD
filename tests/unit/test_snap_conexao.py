@@ -130,11 +130,17 @@ class TestSnapConexao(unittest.TestCase):
         self.app.ParamGet.return_value.SetBool.assert_called_once_with("SnapConexao", False)
 
     def test_sobre_a_eletrocalha_prende_na_borda_do_lado_do_cursor(self):
-        self.cursor_sobre("Calha", 3000, 5040)
+        self.cursor_sobre("Calha", 3000, 5100)
         self.assertEqual(self.snapper.snapToObject(None, True, False, None, None), Vetor(3000, 5150, 0))
         self.cursor_sobre("Calha", 3000, 4900)
         self.assertEqual(self.snapper.snapToObject(None, True, False, None, None), Vetor(3000, 4850, 0))
         self.assertEqual(self.snapper.cursor, "special")
+
+    def test_no_centro_da_eletrocalha_nao_puxa_para_a_borda(self):
+        self.cursor_sobre("Calha", 3000, 5010)  # a 140 mm da borda, com o raio em 60 mm
+        self.assertEqual(self.snapper.snapToObject(None, True, False, None, None), "ponto do Draft")
+        self.cursor_sobre("Contorno", 3000, 5230)  # fora, a 80 mm da borda
+        self.assertEqual(self.snapper.snapToObject(None, True, False, None, None), "ponto do Draft")
 
     def test_contorno_em_linha_dupla_acha_a_eletrocalha(self):
         self.cursor_sobre("Contorno", 6000, 5148)
