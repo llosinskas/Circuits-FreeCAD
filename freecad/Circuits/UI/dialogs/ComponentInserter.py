@@ -558,6 +558,7 @@ class ComponentInsertionMode:
                 passo_grade=self.passo_grade if self.snap_grade_ativo else 0.0,
                 usar_geometria=self.snap_geometrico,
                 usar_alinhamento=self.automatico,
+                linhas=self.alvos_snap.get("linhas"),
             )
             pnt.x, pnt.y = snap["ponto"]
             self._ultimo_snap = snap

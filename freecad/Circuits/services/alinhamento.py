@@ -1,5 +1,6 @@
 """Posições dos símbolos da planta e alinhamento de objetos selecionados."""
 import FreeCAD as App
+import numpy as np
 
 from freecad.Circuits.core import alinhamento
 from freecad.Circuits.services.tomadas import listar_tomadas
@@ -62,18 +63,44 @@ def distribuir_objetos(doc, objetos):
     return _mover(doc, objetos, alinhamento.distribuir, "Distribuir símbolos")
 
 
+_linhas_lidas = {}  # (documento, objeto) -> (forma, linhas): ler dezenas de milhares de arestas demora
+
+
+def _linhas_da_camada(obj):
+    """Linhas (n, 4) de uma camada de desenho importado, lidas do que a vista já calculou."""
+    from freecad.Circuits.services import cena_gpu  # só aqui: precisa do pivy
+
+    chave = (obj.Document.Name, obj.Name)
+    guardada = _linhas_lidas.get(chave)
+    if guardada is not None and guardada[0].isSame(obj.Shape):
+        return guardada[1]
+    peca = cena_gpu.peca(obj, 1)
+    linhas = np.zeros((0, 4))
+    if peca is not None and peca.get("arestas") is not None:
+        linhas = np.concatenate(alinhamento.linhas_da_vista(np.asarray(peca["pontos"], float), peca["segmentos"],
+                                                            peca["arestas"]))
+    _linhas_lidas[chave] = (obj.Shape, linhas)
+    return linhas
+
+
 def alvos_de_snap(doc, exceto=None, cota=None, limite_arestas=2000):
     """Extrai vértices, pontos médios e segmentos 2D de objetos visíveis do documento.
 
     Ignora o objeto em inserção (``exceto``), símbolos elétricos já capturados por
     ``posicoes_dos_simbolos``, textos e planilhas. O limite de arestas evita lentidão
-    em modelos muito carregados.
+    em modelos muito carregados. As linhas dos desenhos DWG e DXF importados não entram
+    nele: vão todas em ``linhas`` (veja ``core.alinhamento.snap_ponto``).
     """
     if doc is None or not hasattr(doc, "Objects"):
         return {"vertices": [], "meios": [], "segmentos": []}
     vertices, meios, segmentos = [], [], []
     vistos_v, vistos_m = set(), set()
-    arestas_lidas, fora = 0, _nomes(exceto)
+    arestas_lidas, fora, do_desenho = 0, _nomes(exceto), []
+
+    def alvos():
+        return {"vertices": vertices, "meios": meios, "segmentos": segmentos,
+                "linhas": np.concatenate(do_desenho) if do_desenho else None}
+
     for obj in doc.Objects:
         if getattr(obj, "Name", None) in fora:
             continue
@@ -87,13 +114,20 @@ def alvos_de_snap(doc, exceto=None, cota=None, limite_arestas=2000):
         vo = getattr(obj, "ViewObject", None)
         if vo is not None and getattr(vo, "Visibility", True) is False:
             continue
+        if hasattr(obj, "Group"):  # a forma do nível do BIM repete a de tudo o que está nele
+            continue
+        if hasattr(obj, "camada"):
+            do_desenho.append(_linhas_da_camada(obj))
+            continue
+        if arestas_lidas >= limite_arestas:
+            continue
         shape = getattr(obj, "Shape", None)
         arestas = getattr(shape, "Edges", None) if shape is not None else None
         if not arestas:
             continue
         for aresta in arestas:
             if arestas_lidas >= limite_arestas:
-                return {"vertices": vertices, "meios": meios, "segmentos": segmentos}
+                break
             verts = getattr(aresta, "Vertexes", None) or ()
             if len(verts) != 2:
                 continue
@@ -117,4 +151,4 @@ def alvos_de_snap(doc, exceto=None, cota=None, limite_arestas=2000):
                 vistos_m.add(chave_m)
                 meios.append((mx, my))
             segmentos.append(((x1, y1), (x2, y2)))
-    return {"vertices": vertices, "meios": meios, "segmentos": segmentos}
+    return alvos()

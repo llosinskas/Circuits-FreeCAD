@@ -97,7 +97,8 @@ class MoverParaPavimento:
         doc = documento_ou_aviso()
         if not doc:
             return
-        selecao = [obj for obj in Gui.Selection.getSelection() if servico.chave_do_objeto(obj)]
+        selecao = [obj for obj in Gui.Selection.getSelection()
+                   if servico.chave_do_objeto(obj) or hasattr(obj, "desenho_importado")]
         if not selecao:
             pedir_selecao("Mover para pavimento", "os símbolos que quer mover (Ctrl + clique)")
             return

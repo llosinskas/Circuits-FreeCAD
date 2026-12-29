@@ -1,8 +1,10 @@
 """Alinhamento de símbolos: travas, atração automática, alinhar e distribuir."""
 import unittest
 
+import numpy as np
+
 from tests import ROOT  # noqa: F401  (configura o caminho do pacote)
-from freecad.Circuits.core import alinhamento
+from freecad.Circuits.core import alinhamento, alinhamento as a
 
 
 class TestTravas(unittest.TestCase):
@@ -96,6 +98,34 @@ class TestSnapGeometrico(unittest.TestCase):
         # Grade quando nenhum alvo está no raio
         s5 = alinhamento.snap_ponto((830.0, 440.0), 20.0, verts, meios, segs, refs, passo_grade=100.0)
         self.assertEqual((s5["tipo"], s5["ponto"]), ("grade", (800.0, 400.0)))
+
+
+class TestLinhasDoDesenho(unittest.TestCase):
+    """Muitas linhas (planta em DWG ou DXF) numa tabela: só as perto do cursor entram na conta."""
+
+    LINHAS = np.array([(0, 0, 1000, 0), (1000, 0, 1000, 800), (5000, 5000, 6000, 5000)], float)
+
+    def snap(self, x, y, **k):
+        return a.snap_ponto((x, y), 20.0, linhas=self.LINHAS, **k)
+
+    def test_vertice_meio_e_aresta(self):
+        self.assertEqual((self.snap(990, 5)["tipo"], self.snap(990, 5)["ponto"]), ("vertice", (1000.0, 0.0)))
+        self.assertEqual((self.snap(505, 8)["tipo"], self.snap(505, 8)["ponto"]), ("meio", (500.0, 0.0)))
+        self.assertEqual((self.snap(200, 8)["tipo"], self.snap(200, 8)["ponto"]), ("aresta", (200.0, 0.0)))
+        self.assertIsNone(self.snap(200, 90)["tipo"])
+
+    def test_junto_com_os_outros_alvos(self):
+        self.assertEqual(self.snap(200, 8, vertices=[(203, 9)])["ponto"], (203, 9))
+
+    def test_desligado_com_a_geometria(self):
+        self.assertIsNone(self.snap(990, 5, usar_geometria=False)["tipo"])
+
+    def test_arestas_dos_segmentos_lidos_da_vista(self):
+        pontos = np.array([(0, 0, 3), (10, 0, 3), (10, 5, 3), (12, 7, 3), (10, 9, 3)], float)
+        segmentos = np.array([(0, 1), (2, 3), (3, 4)])
+        retas, pontas = a.linhas_da_vista(pontos, segmentos, np.array([0, 1, 1]))  # a aresta 1 é uma curva
+        self.assertEqual(retas.tolist(), [[0.0, 0.0, 10.0, 0.0]])
+        self.assertEqual(pontas.tolist(), [[10.0, 5.0, 10.0, 5.0], [10.0, 9.0, 10.0, 9.0]])
 
 
 if __name__ == "__main__":

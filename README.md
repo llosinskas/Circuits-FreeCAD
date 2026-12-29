@@ -209,7 +209,8 @@ Pavimentos
 - **Projeto > Ajustar cotas** recoloca todos os símbolos no piso do pavimento deles e acerta as tomadas (baixa, média ou alta) pela altura; use uma vez em projetos feitos antes destas regras.
 - **Projeto > Pavimento** escolhe o pavimento ativo ou cria um novo, com cota e altura de piso a piso, e sugere o próximo.
 - **Projeto > Nível do BIM** cria um nível da bancada BIM e o ativa.
-- **Projeto > Mover para pavimento** leva os símbolos selecionados para outro pavimento, já na cota do piso dele.
+- **Projeto > Mover para pavimento** leva os símbolos selecionados (ou a pasta de um desenho importado) para outro pavimento, já na cota do piso dele.
+- **Projeto > Importar DWG/DXF** põe a planta de arquitetura no piso do pavimento selecionado na árvore, na pasta *Desenhos importados* dele, com um objeto por camada. A janela mostra o tamanho em metros para conferir a unidade, deixa escolher as camadas e pode pôr tudo em cinza. O mesmo arquivo de novo substitui o anterior no mesmo lugar. O DXF abre direto; o DWG precisa de um conversor instalado, como o ODA File Converter (gratuito).
 
 As caixas e os eletrodutos 3D somam a cota do pavimento à altura de montagem e ficam numa subpasta 3D dentro da pasta do elemento, por exemplo *Térreo > Tomadas > Tomadas 3D*.
 

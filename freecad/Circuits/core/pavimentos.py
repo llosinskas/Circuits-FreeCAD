@@ -28,6 +28,7 @@ PASTAS = {
     "busway": "Busway e medição",
     "prumadas": "Prumadas",
     "spda": "SPDA",
+    "desenhos": "Desenhos importados",
 }
 
 _PASTA_DA_CATEGORIA = {

@@ -88,7 +88,7 @@ Em cada parte: **objetivo**, **prepare antes**, **roteiro** (o que clicar e o qu
 2. Aceite. Mostre a árvore: edifício do BIM com o nível *Térreo* e as pastas *Planilhas*, e mais tarde *Diagramas*, *Documentos* e *Folhas*.
 3. **Projeto ▾ > Parâmetros**: abra a planilha de parâmetros e mostre que dá para editar depois.
 4. Clique de novo em **Novo projeto**: ele abre como *Editar projeto elétrico*, com tudo preenchido.
-5. Mencione: **Pavimento** (definir ou ativar), **Nível do BIM**, **Mover para pavimento** e **Importar QET** (QElectroTech).
+5. Mencione: **Pavimento** (definir ou ativar), **Nível do BIM**, **Mover para pavimento**, **Importar DWG/DXF** (a planta de arquitetura no pavimento selecionado) e **Importar QET** (QElectroTech).
 
 **Resultado para mostrar:** árvore organizada e planilha de parâmetros.
 

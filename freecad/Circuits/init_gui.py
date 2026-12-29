@@ -88,6 +88,7 @@ PROJECT_TOOLS = [
     "AdicionarNivelBIM",
     "MoverParaPavimento",
     "AjustarCotas",
+    "ImportarDesenho",
     "ImportQET",
 ]
 ROOM_TOOLS = ["AmbientesNasParedes", "SeparadorAmbiente", "GerarAmbientes", "PontosAutomaticos"]
@@ -180,7 +181,7 @@ EXTRA_TOOLS = [
 # O botão mostra o ícone do último comando usado; a seta abre os demais.
 # Os IDs ficam gravados nas barras personalizadas dos usuários: não mude os que já existem.
 GROUPS = {
-    "Grupo_Projeto": ("Projeto", "Novo projeto, parâmetros, pavimentos e níveis do BIM, cotas e importação do QElectroTech", PROJECT_TOOLS),
+    "Grupo_Projeto": ("Projeto", "Novo projeto, parâmetros, pavimentos e níveis do BIM, cotas e importação de DWG, DXF e do QElectroTech", PROJECT_TOOLS),
     "Grupo_Ambientes": ("Ambientes", "Ambientes nas paredes (como o Room do Revit), separador, ambientes dos espaços e pontos automáticos pela NBR 5410", ROOM_TOOLS),
     "Grupo_Tomadas": ("Tomadas", "Tomadas baixa, média, alta e de piso", OUTLET_TOOLS),
     "Grupo_Energia": ("Energia", "Chuveiro, ar-condicionado, ventilador, ponto de força e campainha", POWER_TOOLS),
@@ -358,6 +359,7 @@ class CircuitsWorkbench(gui.Workbench):
             generate_3d,
             gerar_unifilar,
             import_QEletrotech,
+            desenhos,
             insert_component,
             new_project,
             paredes,

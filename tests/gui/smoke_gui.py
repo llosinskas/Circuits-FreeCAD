@@ -503,6 +503,18 @@ def scenario(doc):
     result["steps"]["verticais_detalhes"] = [o.Label for o in doc.Objects if o.Name.startswith("Detalhe_V")]
 
     run("ImportQET")
+    # DXF de uma linha e um texto, na pasta do pavimento, com a janela aceita como abre
+    entidades = "0\nLINE\n8\nPAREDES\n10\n0\n20\n0\n11\n8\n21\n0\n0\nTEXT\n8\nTEXTOS\n10\n1\n20\n1\n40\n0.2\n1\nSALA\n"
+    caminho_dxf = os.path.join(tempfile.mkdtemp(), "planta.dxf")
+    with open(caminho_dxf, "w", encoding="utf-8") as arquivo_dxf:
+        arquivo_dxf.write(f"0\nSECTION\n2\nENTITIES\n{entidades}0\nENDSEC\n0\nEOF\n")
+    abrir_arquivo = QtWidgets.QFileDialog.getOpenFileName
+    QtWidgets.QFileDialog.getOpenFileName = staticmethod(lambda *a, **k: (caminho_dxf, ""))
+    locate("freecad.Circuits.UI.dialogs.desenho_dialog:DesenhoDialog").exec_ = lambda self: 1
+    run("ImportarDesenho")
+    QtWidgets.QFileDialog.getOpenFileName = abrir_arquivo
+    result["steps"]["desenho"] = [(g.Label, g.UnidadeDesenho, [o.Label for o in g.Group])
+                                  for g in App.ActiveDocument.Objects if hasattr(g, "desenho_importado")]
     result["steps"]["qet"] = [o for o in snapshot(doc) if "circuits_smoke_sample" in o["name"]]
 
     pdf_cls = locate("freecad.Circuits.services.pdf_generator:PDFGenerator",

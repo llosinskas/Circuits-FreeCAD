@@ -134,6 +134,11 @@ def _pavimento_selecionado(doc, selecao):
     return None
 
 
+def pavimento_do_desenho(doc, selecao=()):
+    """Pavimento em que o desenho importado entra: o selecionado na árvore ganha até do nível ativo do BIM."""
+    return _pavimento_selecionado(doc, selecao) or pavimento_para_insercao(doc, selecao)
+
+
 def pavimento_para_insercao(doc, selecao=()):
     """Pavimento em que o próximo símbolo entra, que passa a ser o ativo.
 
@@ -495,6 +500,19 @@ def _subir(obj, diferenca):
     obj.Placement = posicao
 
 
+def _mover_desenho(doc, grupo, pavimento):
+    """Leva a pasta do desenho DWG ou DXF, com tudo dentro, para o pavimento e a cota dele."""
+    subir = elevacao(pavimento) - elevacao_do_objeto(doc, grupo)
+    guardado = _pai(grupo)
+    if guardado is not None:
+        guardado.removeObject(grupo)
+    pasta(doc, pavimento, "desenhos").addObject(grupo)
+    for obj in grupo.Group:
+        for item in [obj, *getattr(obj, "Group", [])]:
+            if hasattr(item, "Placement"):
+                _subir(item, subir)
+
+
 def mover(doc, objetos, pavimento):
     """Move os símbolos para as pastas do pavimento, em uma única operação de desfazer.
 
@@ -507,6 +525,10 @@ def mover(doc, objetos, pavimento):
     movidos = 0
     with transacao(doc, "Mover para pavimento"):
         for obj in objetos:
+            if hasattr(obj, "desenho_importado"):
+                _mover_desenho(doc, obj, pavimento)
+                movidos += 1
+                continue
             if chave_do_objeto(obj) is None:
                 continue
             antes = elevacao_do_objeto(doc, obj)

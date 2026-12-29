@@ -5,8 +5,9 @@ eixos em um valor: ("x", 1500.0) mantém o símbolo na vertical que passa por
 x = 1500, e ("y", 800.0) na horizontal que passa por y = 800.
 """
 
-
 import math
+
+import numpy as np
 
 
 def mais_proximo(ponto, referencias):
@@ -138,11 +139,50 @@ def _mais_proximo_no_raio(ponto, alvos, tolerancia):
     return melhor
 
 
+def linhas_da_vista(pontos, segmentos, arestas):
+    """(retas, pontas das curvas) dos segmentos que a vista 3D desenha, em linhas x1, y1, x2, y2.
+
+    Args:
+        arestas: número da aresta de cada segmento; a de mais de um segmento é uma curva, e só as pontas dela contam.
+    """
+    if not len(segmentos):
+        return np.zeros((0, 4)), np.zeros((0, 4))
+    _, inicio, quantos = np.unique(arestas, return_index=True, return_counts=True)
+    p, q = pontos[segmentos[inicio, 0], :2], pontos[segmentos[inicio + quantos - 1, 1], :2]
+    curva = quantos > 1
+    pontas = np.concatenate([p[curva], q[curva]])
+    return np.hstack([p[~curva], q[~curva]]), np.hstack([pontas, pontas])
+
+
+def _perto(linhas, ponto, tolerancia):
+    """Vértices, meios e segmentos das linhas a até ``tolerancia`` do ponto, na caixa de cada uma."""
+    x, y = ponto
+    serve = ((np.minimum(linhas[:, 0], linhas[:, 2]) <= x + tolerancia)
+             & (np.maximum(linhas[:, 0], linhas[:, 2]) >= x - tolerancia)
+             & (np.minimum(linhas[:, 1], linhas[:, 3]) <= y + tolerancia)
+             & (np.maximum(linhas[:, 1], linhas[:, 3]) >= y - tolerancia))
+    vertices, meios, segmentos = [], [], []
+    for x1, y1, x2, y2 in linhas[serve].tolist():
+        vertices += [(x1, y1), (x2, y2)]
+        if math.hypot(x2 - x1, y2 - y1) > 1.0:
+            meios.append(((x1 + x2) / 2.0, (y1 + y2) / 2.0))
+            segmentos.append(((x1, y1), (x2, y2)))
+    return vertices, meios, segmentos
+
+
 def snap_ponto(ponto, tolerancia, vertices=(), meios=(), segmentos=(), referencias=(),
-               passo_grade=0.0, usar_geometria=True, usar_alinhamento=True):
-    """Calcula o snap 2D priorizando vértice > meio > aresta > alinhamento > grade."""
+               passo_grade=0.0, usar_geometria=True, usar_alinhamento=True, linhas=None):
+    """Calcula o snap 2D priorizando vértice > meio > aresta > alinhamento > grade.
+
+    Args:
+        linhas: vetor do numpy (n, 4) com as linhas dos desenhos importados, que podem ser dezenas de milhares.
+    """
     ponto = (float(ponto[0]), float(ponto[1]))
     if usar_geometria and tolerancia > 0:
+        if linhas is not None and len(linhas):
+            vertices, meios, segmentos = (
+                [*dados, *do_desenho] for dados, do_desenho in zip((vertices, meios, segmentos),
+                                                                   _perto(linhas, ponto, tolerancia)))
         vertice = _mais_proximo_no_raio(ponto, vertices, tolerancia)
         if vertice is not None:
             return {"ponto": vertice, "tipo": "vertice", "angulo": None, "guia_x": None, "guia_y": None}

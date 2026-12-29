@@ -111,6 +111,19 @@ Escolha o símbolo nos grupos **Tomadas ▾**, **Energia ▾**, **Iluminação �
 
 Cada ponto já vem com potência, tensão, ligação (F+N, F+F, 3F) e altura de montagem. Para mudar, selecione e edite no painel de propriedades.
 
+### Importar a planta em DWG ou DXF
+
+1. Selecione o pavimento na árvore (sem seleção, vale o ativo) e clique em **Projeto ▾ > Importar DWG/DXF**. Escolha o arquivo.
+2. Confira a **unidade** pelo tamanho mostrado ao lado ("O desenho fica com 12,40 × 8,10 m"). A bancada já sugere a que dá um tamanho de planta, mesmo que o arquivo diga outra.
+3. **Posição:** *Coordenadas do arquivo*, *Canto do desenho na origem do projeto* (sugerida se o desenho está muito longe da origem) ou *A mesma do desenho...*, para o pavimento seguinte ficar em cima do primeiro.
+4. Desmarque as **camadas** que não interessam (as desligadas no CAD já vêm desmarcadas) e clique em **Importar**.
+
+O desenho fica no piso do pavimento, em *Desenhos importados > nome do arquivo*: um objeto por camada, que você esconde ou pinta à parte, e os textos numa pasta. No fim ele fica todo selecionado, pronto para o **Mover** do Draft. Os símbolos e os eletrodutos prendem nas linhas dele, e ele sai nas folhas com o pavimento.
+
+**Revisão da arquitetura.** Importe o arquivo novo, com o mesmo nome, no mesmo pavimento: ele substitui o anterior e mantém o lugar, as cores e as camadas escondidas.
+
+**DWG.** O FreeCAD não lê DWG sozinho: instale o ODA File Converter (gratuito) ou salve o desenho como DXF no CAD. Hachuras, imagens e sólidos 3D não são importados. Paredes do AutoCAD Architecture só saem depois do comando `EXPORTTOAUTOCAD`, no AutoCAD.
+
 ### Paredes por sketch
 
 1. Ative o pavimento e clique em **Paredes por sketch** (barra *Arquitetura*). Escolha espessura, altura (começa com a do pavimento) e alinhamento.

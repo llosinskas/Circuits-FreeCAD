@@ -89,7 +89,7 @@ class Arraste:
             solto, tolerancia, vertices=self.alvos.get("vertices", ()), meios=self.alvos.get("meios", ()),
             segmentos=self.alvos.get("segmentos", ()), referencias=self.referencias,
             passo_grade=PASSO_GRADE_MM if self.grade else 0.0, usar_geometria=self.geometria,
-            usar_alinhamento=self.alinhado)
+            usar_alinhamento=self.alinhado, linhas=self.alvos.get("linhas"))
         self.dx, self.dy = preso["ponto"][0] - self.base[0], preso["ponto"][1] - self.base[1]
         self.tipo = preso["tipo"]
         if eixo:
