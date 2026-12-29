@@ -1,7 +1,8 @@
 """Vista GPU (protótipo): aba do FreeCAD que mostra o modelo desenhado pela placa de vídeo com o wgpu.
 
 Sem ferramenta: o clique seleciona a face, a aresta ou o vértice (de novo, o objeto inteiro; Ctrl soma), e arrastar um
-objeto selecionado com o botão esquerdo o move, com snap. Tudo o mais é a navegação do FreeCAD, no estilo do usuário, e
+objeto selecionado com o botão esquerdo o move, com snap. Arrastar fora dele desenha a área de seleção (com o botão
+"Selecionar área" ou Shift+B nos estilos de navegação em que o esquerdo gira a vista). Tudo o mais é a navegação do FreeCAD, no estilo do usuário, e
 o cubo dele (``navegacao_gpu``).
 Com uma ferramenta esperando o mouse (inserção de símbolos, Draft, ambientes), o botão esquerdo e o movimento vão
 para ela pela ``ponte_gpu``.
@@ -29,6 +30,7 @@ ESPERA_NAVEGACAO_MS = 16  # enquanto a vista gira sozinha (cubo, animação)
 PARADA_NAVEGACAO = 30  # tantas esperas sem mudança encerram o acompanhamento
 ESPERA_DA_ARVORE_S = 1.0
 FOLGA_CLIQUE_PX = 4
+COR_AREA_DENTRO, COR_AREA_TOCA = (30, 100, 220), (30, 150, 60)
 TOLERANCIA_SNAP_PX = 10
 FUNDO = (0.95, 0.96, 0.98, 1.0)
 QUADROS_COMPARACAO = 40
@@ -108,6 +110,13 @@ class _Quadro(QtWidgets.QWidget):
         imagem, _dados = self.janela.imagem()
         pintor = QtGui.QPainter(self)
         pintor.drawImage(0, 0, imagem)
+        if self.janela._area is not None:
+            tocar = self.janela._area_toca()
+            cor = QtGui.QColor(*(COR_AREA_TOCA if tocar else COR_AREA_DENTRO))
+            pintor.setPen(QtGui.QPen(cor, 1, QtCore.Qt.DashLine if tocar else QtCore.Qt.SolidLine))
+            cor.setAlpha(40)
+            pintor.setBrush(cor)
+            pintor.drawRect(QtCore.QRectF(*(QtCore.QPointF(*p) for p in self.janela._area)).normalized())
         pintor.end()
 
 
@@ -127,6 +136,8 @@ class Janela(QtWidgets.QWidget):
         self._cursor = None
         self._clique = None  # onde o botão esquerdo foi apertado, enquanto ainda pode ser um clique
         self._navegando = False  # botão apertado que pertence à navegação
+        self._area = None  # [(x, y) do começo, (x, y) do cursor] da área de seleção sendo desenhada
+        self._marcando = True  # falso enquanto muitos objetos entram na seleção de uma vez
         self.ponte = ponte_gpu.Ponte(doc.Name)
         self._apontado = (None, "")  # (nome do objeto, elemento) realçado sob o cursor
         self._agarrado = self._arraste = None  # objeto selecionado sob o clique; movimento em andamento
@@ -156,6 +167,12 @@ class Janela(QtWidgets.QWidget):
             botao.setFocusPolicy(QtCore.Qt.NoFocus)
             botao.clicked.connect(lambda *_, f=acao: f())
             barra.addWidget(botao)
+        self.botao_area = QtWidgets.QPushButton("Selecionar área")
+        self.botao_area.setCheckable(True)
+        self.botao_area.setFocusPolicy(QtCore.Qt.NoFocus)
+        self.botao_area.setToolTip("Arraste um retângulo (Shift+B): da esquerda para a direita, só o que está inteiro "
+                                   "dentro; da direita para a esquerda, tudo o que ele toca. Ctrl soma à seleção")
+        barra.addWidget(self.botao_area)
         barra.addStretch(1)
         self.situacao = QtWidgets.QLabel()
         layout = QtWidgets.QVBoxLayout(self)
@@ -283,6 +300,8 @@ class Janela(QtWidgets.QWidget):
             self._montar()
 
     def _marcar_selecao(self):
+        if not self._marcando:
+            return
         escolhidos = self._selecao()
         self.desenhista.marcar([self.leitor.numeros[nome] for nome, elementos in escolhidos.items()
                                 if not elementos and nome in self.leitor.numeros], render_gpu.SELECIONADO)
@@ -358,6 +377,52 @@ class Janela(QtWidgets.QWidget):
             Gui.Selection.addSelection(self.nome_doc, topo.Name, caminho)
         else:
             Gui.Selection.addSelection(self.nome_doc, topo.Name, caminho, *(float(v) for v in ponto))
+
+    # --- área de seleção --------------------------------------------------------------------------
+    def _area_toca(self):
+        """Da direita para a esquerda, basta tocar; da esquerda para a direita, só o que está inteiro dentro."""
+        return self._area[1][0] < self._area[0][0]
+
+    def _esticar_area(self, x, y):
+        self._area[1] = (x, y)
+        self.situacao.setText("Área: tudo o que ela toca." if self._area_toca() else
+                              "Área: só o que está inteiro dentro.")
+        self.canvas.update()
+
+    def _fechar_area(self, somar=False, aplicar=True):
+        area, tocar, self._area = self._area, self._area_toca(), None
+        self.botao_area.setChecked(False)
+        self.canvas.update()
+        if not aplicar:
+            self.situacao.setText(self.resumo())
+        elif sum(abs(a - b) for a, b in zip(*area)) <= FOLGA_CLIQUE_PX:  # foi só um clique
+            self.selecionar(*area[0], somar)
+        else:
+            self.selecionar_area(*area, tocar, somar)
+
+    def selecionar_area(self, canto, oposto, tocar, somar=False):
+        """Seleciona os objetos no retângulo da janela [px do Qt]; devolve quantos."""
+        largura, altura = max(self.canvas.width(), 1), max(self.canvas.height(), 1)
+        cantos = [(2.0 * x / largura - 1.0, 1.0 - 2.0 * y / altura) for x, y in (canto, oposto)]
+        cena = self.desenhista.cena
+        numeros = selecao_gpu.na_area(self.leitor.todas(), cena["textos"], self.camera, cena["centro"], *cantos,
+                                      largura / altura, tocar)
+        self._marcando = False
+        try:
+            if not somar:
+                Gui.Selection.clearSelection()
+            atual = self._selecao()
+            for numero in sorted(numeros):
+                obj = self.doc.getObject(self.leitor.nomes[numero])
+                if obj is None or atual.get(obj.Name) == []:
+                    continue
+                topo, caminho = manipulacao.caminho(obj)
+                Gui.Selection.addSelection(self.nome_doc, topo.Name, caminho)
+        finally:
+            self._marcando = True
+        self._marcar_selecao()
+        self.situacao.setText(f"{len(numeros)} objeto(s) na área.")
+        return len(numeros)
 
     # --- ferramentas do FreeCAD e da bancada -------------------------------------------------------
     def _na_frente(self):
@@ -557,7 +622,7 @@ class Janela(QtWidgets.QWidget):
     def _para_a_ferramenta(self, evento, x, y):
         """Com uma ferramenta ativa, o botão esquerdo e o movimento são dela."""
         esquerdo, movimento = QtCore.Qt.LeftButton, evento.type() == QtCore.QEvent.MouseMove
-        if self._navegando or self._arraste is not None:
+        if self._navegando or self._arraste is not None or self._area is not None:
             return False
         # quem recebeu o apertar recebe o soltar, mesmo que o clique tenha encerrado a ferramenta: sem ele, a vista
         # normal do 26.3 perde o clique seguinte
@@ -586,12 +651,25 @@ class Janela(QtWidgets.QWidget):
             elif tipo == eventos.MouseButtonRelease and evento.button() == esquerdo:
                 self._soltar(aplicar=True)
             return
+        if self._area is not None:
+            if tipo == eventos.MouseMove:
+                self._esticar_area(x, y)
+            elif tipo == eventos.MouseButtonRelease and evento.button() == esquerdo:
+                if self._navegando:  # ela recebeu o apertar do botão
+                    self._navegando = False
+                    self._navegar(lambda: self.navegacao.mouse(evento, x, y))
+                self._fechar_area(bool(evento.modifiers() & QtCore.Qt.ControlModifier))
+            return
         if tipo == eventos.MouseMove:
             if self._clique and abs(x - self._clique[0]) + abs(y - self._clique[1]) > FOLGA_CLIQUE_PX:
-                self._clique = None
+                comeco, self._clique = self._clique, None
                 if self._agarrado:
                     self._comecar_a_mover()
                     self._levar(x, y, bool(evento.modifiers() & QtCore.Qt.ShiftModifier))
+                    return
+                if evento.buttons() == esquerdo and self.navegacao.esquerdo_livre():
+                    self._area = [comeco, (x, y)]
+                    self._esticar_area(x, y)
                     return
             if self._agarrado:
                 return
@@ -602,6 +680,10 @@ class Janela(QtWidgets.QWidget):
             return
         if tipo != eventos.MouseButtonRelease:
             sozinho = evento.buttons() in (esquerdo, nenhum) and evento.button() == esquerdo
+            if sozinho and self.botao_area.isChecked():
+                self._area = [(x, y), (x, y)]
+                self._apontar()
+                return
             self._clique = (x, y) if sozinho else None
             self._agarrado = self._agarrar(x, y) if sozinho else None
             if self._agarrado is None:
@@ -627,6 +709,22 @@ class Janela(QtWidgets.QWidget):
 
     def _tecla(self, evento):
         """Teclas do movimento em andamento; com uma ferramenta ativa, vão para ela."""
+        if self._area is not None or self.botao_area.isChecked():
+            if evento.key() == QtCore.Qt.Key_Escape:
+                if evento.type() == QtCore.QEvent.ShortcutOverride:
+                    evento.accept()
+                elif evento.type() == QtCore.QEvent.KeyPress and self._area is None:
+                    self.botao_area.setChecked(False)
+                elif evento.type() == QtCore.QEvent.KeyPress:
+                    self._fechar_area(aplicar=False)
+                return True
+        if (evento.key() == QtCore.Qt.Key_B and evento.modifiers() == QtCore.Qt.ShiftModifier and self._arraste is None
+                and not self.ponte.ferramenta()):  # o atalho do FreeCAD desenharia a área na vista normal, escondida
+            if evento.type() == QtCore.QEvent.ShortcutOverride:
+                evento.accept()
+            elif evento.type() == QtCore.QEvent.KeyPress and self._area is None:
+                self.botao_area.toggle()
+            return True
         if self._arraste is None:
             if evento.type() != QtCore.QEvent.ShortcutOverride and self.ponte.ferramenta():
                 self.ponte.tecla(evento)

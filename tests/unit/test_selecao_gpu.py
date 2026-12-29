@@ -105,6 +105,53 @@ class TestDesenho(unittest.TestCase):
         self.assertEqual([len(b) for b in s.destaque([], (1, 0, 0), (0, 0, 0))], [0, 0])
 
 
+def linha(ident, a, b):
+    return {"ident": ident, "pontos": np.array([a, b], "f4"), "triangulos": np.zeros((0, 3), int),
+            "segmentos": np.array([(0, 1)])}
+
+
+class TestArea(unittest.TestCase):
+    """Janela de 400 x 400 mm vista de cima, com o meio no ponto (50, 50); o cubo vai de 0 a 100."""
+
+    def na_area(self, pecas, x0, y0, x1, y1, tocar, textos=None):
+        camera = cena_gpu.Camera()
+        camera.vista("topo")
+        camera.altura = 400.0
+        cantos = [((x - 50.0) / 200.0, (y - 50.0) / 200.0) for x, y in ((x0, y0), (x1, y1))]
+        return s.na_area(pecas, textos, camera, (50.0, 50.0, 50.0), *cantos, 1.0, tocar)
+
+    def test_inteiro_dentro(self):
+        self.assertEqual(self.na_area([caixa()], -10, -10, 110, 110, tocar=False), {1})
+        self.assertEqual(self.na_area([caixa()], 110, 110, -10, -10, tocar=False), {1})  # a ordem não importa
+        self.assertEqual(self.na_area([caixa()], -10, -10, 90, 110, tocar=False), set())
+
+    def test_basta_tocar(self):
+        self.assertEqual(self.na_area([caixa()], -10, -10, 10, 10, tocar=True), {1})
+        self.assertEqual(self.na_area([caixa()], -30, -30, -10, -10, tocar=True), set())
+
+    def test_area_dentro_de_uma_face(self):
+        self.assertEqual(self.na_area([caixa()], 60, 20, 70, 30, tocar=True), {1})
+
+    def test_linha_que_atravessa_sem_ponta_dentro(self):
+        diagonal = linha(2, (-100, -100, 0), (200, 200, 0))
+        self.assertEqual(self.na_area([diagonal], 40, 40, 60, 60, tocar=True), {2})
+        self.assertEqual(self.na_area([diagonal], 40, 80, 60, 100, tocar=True), set())  # passa ao lado do canto
+        self.assertEqual(self.na_area([diagonal], 40, 40, 60, 60, tocar=False), set())
+
+    def test_objeto_de_varias_pecas_so_entra_com_todas(self):
+        partes = [linha(3, (0, 0, 0), (10, 0, 0)), linha(3, (90, 0, 0), (100, 0, 0))]
+        self.assertEqual(self.na_area(partes, -5, -5, 50, 5, tocar=False), set())
+        self.assertEqual(self.na_area(partes, -5, -5, 105, 5, tocar=False), {3})
+        self.assertEqual(self.na_area(partes, -5, -5, 50, 5, tocar=True), {3})
+
+    def test_textos(self):
+        textos = np.zeros(1, cena_gpu.TEXTO)  # já sem o centro da cena: de (50, 50) a (90, 60)
+        textos["lado"], textos["alto"], textos["ident"] = (40, 0, 0), (0, 10, 0), 4
+        self.assertEqual(self.na_area([], 45, 45, 95, 65, False, textos), {4})
+        self.assertEqual(self.na_area([], 45, 45, 80, 65, False, textos), set())
+        self.assertEqual(self.na_area([], 60, 52, 62, 54, True, textos), {4})
+
+
 class TestClique(unittest.TestCase):
     """O que o clique faz com a seleção, como na vista normal: [(objeto, elementos; vazio = inteiro)]."""
 

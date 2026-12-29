@@ -74,7 +74,9 @@ def eh_texto(obj):
 
 
 def eh_forma(obj):
-    return hasattr(obj, "Shape") and not hasattr(obj, "Group") and not obj.isDerivedFrom("App::Link")
+    # no 1.0, os eixos e planos de origem das peças têm forma e se dizem visíveis, mesmo escondidos pela origem
+    return (hasattr(obj, "Shape") and not hasattr(obj, "Group") and not obj.isDerivedFrom("App::Link")
+            and not obj.isDerivedFrom("App::OriginFeature"))
 
 
 def pecas_do_link(link, ident):

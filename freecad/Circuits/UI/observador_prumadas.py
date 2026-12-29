@@ -11,7 +11,7 @@ import time
 import FreeCAD as App
 
 from freecad.Circuits.qt import QtCore
-from freecad.Circuits.services import prumadas, subidas
+from freecad.Circuits.services import andamento, prumadas, subidas
 from freecad.Circuits.services.transacao import desfazendo, transacao
 
 PREFERENCIAS = "User parameter:BaseApp/Preferences/Mod/Circuits"
@@ -75,6 +75,9 @@ class ObservadorPrumadas:
         self.temporizador.start(ESPERA_MS)
 
     def atualizar(self):
+        if andamento.rodando():  # disparou no meio de um comando: espera ele terminar
+            self.temporizador.start(ESPERA_MS)
+            return
         pendentes, self.pendentes = self.pendentes, {}
         for (documento, nome), mudou_em in pendentes.items():
             try:

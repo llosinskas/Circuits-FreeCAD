@@ -134,6 +134,63 @@ def destaque(itens, cor, centro):
     return manipulacao_gpu.bloco(desenhos, centro), todas
 
 
+def _segmentos_tocam(a, b, meio):
+    """Quais segmentos (n, 2) passam pelo retângulo de meio lado ``meio`` centrado na origem."""
+    lado, entra, sai = b - a, np.zeros(len(a)), np.ones(len(a))
+    dentro = np.ones(len(a), bool)
+    for k in (0, 1):
+        parado = np.abs(lado[:, k]) < 1e-12
+        dentro &= ~parado | (np.abs(a[:, k]) <= meio[k])
+        passo = np.where(parado, 1.0, lado[:, k])
+        t0, t1 = (-meio[k] - a[:, k]) / passo, (meio[k] - a[:, k]) / passo
+        entra = np.where(parado, entra, np.maximum(entra, np.minimum(t0, t1)))
+        sai = np.where(parado, sai, np.minimum(sai, np.maximum(t0, t1)))
+    return dentro & (entra <= sai)
+
+
+def _toca(tela, peca, meio):
+    """Se algum ponto, linha ou triângulo da peça encosta no retângulo centrado na origem."""
+    if (tela.min(axis=0) > meio).any() or (tela.max(axis=0) < -meio).any():
+        return False
+    if (np.abs(tela) <= meio).all(axis=1).any():
+        return True
+    segmentos, triangulos = np.asarray(peca["segmentos"]), np.asarray(peca["triangulos"])
+    if len(segmentos) and _segmentos_tocam(tela[segmentos[:, 0]], tela[segmentos[:, 1]], meio).any():
+        return True
+    if not len(triangulos):
+        return False
+    if any(_segmentos_tocam(tela[triangulos[:, k]], tela[triangulos[:, k - 1]], meio).any() for k in range(3)):
+        return True
+    return _face_na_frente(tela, np.zeros(len(tela)), triangulos)[0] is not None  # o retângulo dentro da face
+
+
+def na_area(pecas, textos, camera, centro, canto, oposto, proporcao, tocar):
+    """Números dos objetos no retângulo da tela, também os que estão atrás de outros.
+
+    Args:
+        textos: vetor ``cena_gpu.TEXTO`` da cena (já sem o centro), ou None.
+        canto, oposto: (x, y) de -1 a 1.
+        tocar: basta encostar no retângulo; senão, o objeto inteiro tem de estar dentro.
+    """
+    direita, cima, _ = camera.eixos()
+    p, q = (manipulacao_gpu.raio(camera, *c, proporcao) for c in (canto, oposto))
+    origem, lado = (p + q) / 2.0 + np.asarray(centro, float), q - p
+    meio = np.abs([lado @ direita, lado @ cima]) / 2.0
+    todas = [(peca["ident"], np.asarray(peca["pontos"], float), peca) for peca in pecas if len(peca["pontos"])]
+    quadro = {"segmentos": np.zeros((0, 2), int), "triangulos": np.array([(0, 1, 2), (1, 3, 2)])}
+    for texto in textos if textos is not None else ():
+        base = texto["pos"].astype(float) + centro
+        cantos = [base, base + texto["lado"], base + texto["alto"], base + texto["lado"] + texto["alto"]]
+        todas.append((texto["ident"], np.array(cantos), quadro))
+    achados, fora = set(), set()
+    for ident, pontos, peca in todas:
+        locais = pontos - origem
+        tela = np.stack([locais @ direita, locais @ cima], axis=1)
+        serve = _toca(tela, peca, meio) if tocar else (np.abs(tela) <= meio).all()
+        (achados if serve else fora).add(int(ident))
+    return achados if tocar else achados - fora
+
+
 def clique(selecao, nome, elemento_, somar):
     """O que fazer com a seleção: ("so" | "soma" | "tira", elemento; "" é o objeto inteiro).
 

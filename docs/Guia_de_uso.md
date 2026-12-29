@@ -427,6 +427,10 @@ O botão **Esconder/mostrar 3D**, na barra *Modelo e biblioteca* (e em **Modelo 
 | Clique | Seleciona a face, a aresta ou o vértice sob o cursor (fica verde), também no FreeCAD |
 | Clicar de novo no mesmo lugar | Seleciona o objeto inteiro |
 | Ctrl + clique | Soma à seleção ou tira dela |
+| Arrastar um retângulo **da esquerda para a direita** (azul) | Seleciona só o que está inteiro dentro |
+| Arrastar um retângulo **da direita para a esquerda** (verde tracejado) | Seleciona tudo o que o retângulo toca |
+
+**Selecionar área.** No estilo CAD e nos outros em que o botão esquerdo sozinho não gira a vista, basta arrastar no vazio ou sobre um objeto não selecionado. Nos estilos em que ele gira (Inventor, Gesture e OpenSCAD), ou para começar sobre um objeto já selecionado, clique antes em **Selecionar área** ou use **Shift+B**. Ctrl soma à seleção e ESC cancela. Os textos também entram, e os objetos atrás de outros também.
 
 **Inserir e desenhar.** Clique em Tomadas, Iluminação, Comandos, Biblioteca, Eletroduto, Linha, Mover do Draft, Ambientes nas paredes e outros, e use o mouse na própria aba. As teclas são as de sempre (R gira, Espaço alinha, S, L e G mudam o snap, ESC encerra), e o marcador rosa mostra o ponto em que o snap prendeu.
 

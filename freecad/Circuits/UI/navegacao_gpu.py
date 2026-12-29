@@ -12,6 +12,8 @@ from freecad.Circuits.core import manipulacao_gpu as regras
 from freecad.Circuits.qt import QtCore, QtGui, QtWidgets
 from freecad.Circuits.UI import ponte_gpu
 
+# estilos em que arrastar só com o botão esquerdo já gira a vista
+ESQUERDO_GIRA = ("Gui::InventorNavigationStyle", "Gui::GestureNavigationStyle", "Gui::OpenSCADNavigationStyle")
 LADO_DO_CUBO_PX = 132  # o padrão do FreeCAD
 ALVO_PX = 6  # tamanho do alvo invisível do giro
 # O FreeCAD solta o objeto Python do visor ao destruir a vista, sem a trava do Python; se fosse a última referência, o
@@ -88,6 +90,10 @@ class Navegacao:
     def area(self):
         """Onde a vista recebe o mouse."""
         return self._visor.viewport()
+
+    def esquerdo_livre(self):
+        """Se arrastar com o botão esquerdo não faz nada no estilo de navegação do usuário."""
+        return self.vista.getNavigationType() not in ESQUERDO_GIRA
 
     def arrumar(self):
         """Deixa a vista do tamanho da aba e o quadro no canto em que o usuário quer o cubo."""
