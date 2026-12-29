@@ -18,7 +18,7 @@ import numpy as np
 from freecad.Circuits.core import cena_gpu as regras, manipulacao_gpu, selecao_gpu
 from freecad.Circuits.qt import QtCore, QtGui, QtWidgets
 from freecad.Circuits.services import alinhamento, andamento, cena_gpu, manipulacao, render_gpu
-from freecad.Circuits.UI import navegacao_gpu, ponte_gpu
+from freecad.Circuits.UI import navegacao_gpu, ponte_gpu, snap_conexao
 from freecad.Circuits.UI.dialogs.ComponentInserter import ComponentInsertionMode
 
 MEDIDAS_ATLAS = ((2048, 48), (4096, 48), (4096, 32), (4096, 22))  # (largura da imagem, altura das letras) [px]
@@ -31,7 +31,6 @@ PARADA_NAVEGACAO = 30  # tantas esperas sem mudança encerram o acompanhamento
 ESPERA_DA_ARVORE_S = 1.0
 FOLGA_CLIQUE_PX = 4
 COR_AREA_DENTRO, COR_AREA_TOCA = (30, 100, 220), (30, 150, 60)
-TOLERANCIA_SNAP_PX = 10
 FUNDO = (0.95, 0.96, 0.98, 1.0)
 QUADROS_COMPARACAO = 40
 _janelas = {}
@@ -566,7 +565,7 @@ class Janela(QtWidgets.QWidget):
         arraste, cursor = self._arraste, self._no_plano(x, y, self._cota)
         if cursor is None:
             return
-        arraste.mover(cursor, TOLERANCIA_SNAP_PX * self._mm_por_px(), eixo)
+        arraste.mover(cursor, snap_conexao.raio_px() * self._mm_por_px(), eixo)
         linhas = [linha for peca, base in self._levados
                   for linha in manipulacao_gpu.arestas(peca, (arraste.dx, arraste.dy, 0.0), arraste.graus, base)]
         desenhos = [{"linhas": linhas, "cor": manipulacao_gpu.COR_MOVENDO, "largura": 2.0}]

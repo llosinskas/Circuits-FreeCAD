@@ -51,6 +51,9 @@ class TestModoDeInsercao(unittest.TestCase):
         gui.ActiveDocument.ActiveView = self.vista
         falsos = {nome: mock.MagicMock(name=nome) for nome in FALSOS}
         falsos["FreeCADGui"] = gui
+        self.raio = 10  # snapRange do Draft
+        falsos["FreeCAD"].ParamGet.return_value.GetInt.side_effect = lambda nome, _padrao: (
+            self.raio if nome == "snapRange" else 0)
         # QTimer.singleShot(0, f): o fim do evento atual; aqui, na hora, ou guardado com ``self.adiar``
         self.adiar, self.pendentes = False, []
         falsos["freecad.Circuits.qt"].QtCore.QTimer.singleShot.side_effect = (
@@ -82,6 +85,12 @@ class TestModoDeInsercao(unittest.TestCase):
 
     def tecla(self, nome):
         self.vista.callbacks["SoKeyboardEvent"]({"State": "DOWN", "Key": nome})
+
+    def test_o_alcance_e_o_raio_de_snap_do_draft(self):
+        modo = self.modo(alvos_snap={})
+        self.assertEqual(modo._tolerancia(0, 0), 20.0)
+        self.raio = 4
+        self.assertEqual(modo._tolerancia(0, 0), 8.0)
 
     def test_plano_z0(self):
         self.modo(plano_z0=True)

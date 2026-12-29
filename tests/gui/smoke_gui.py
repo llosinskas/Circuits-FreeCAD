@@ -458,6 +458,14 @@ def scenario(doc):
          len([s for s in doc.Objects if getattr(s, "subida_planta_de", None) == o.Name and s.TypeId == "Part::Feature"]))
         for o in subidas_servico.listar(doc)]
 
+    run("ControleSnap")  # a janela do snap: escolha pronta e volta ao que estava
+    controle = importlib.import_module("freecad.Circuits.UI.dialogs.snap_dialog")._aberto
+    antes_do_snap = list(Gui.Snapper.active_snaps)
+    controle.prontas["Planta"].click()
+    result["steps"]["controle_snap"] = {"raio": controle.raio.value(), "planta": sorted(Gui.Snapper.active_snaps)}
+    Gui.Snapper.active_snaps[:] = antes_do_snap
+    controle.close()
+
     bandeja_dialogo = locate("freecad.Circuits.UI.dialogs.bandeja_dialog:BandejaDialog")
     bandeja_dialogo.exec_ = lambda self: 1
     suportes_dialogo = locate("freecad.Circuits.UI.dialogs.bandeja_dialog:SuportesDialog")

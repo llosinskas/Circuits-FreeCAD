@@ -16,7 +16,13 @@ no FreeCAD 1.0.2) e dá prioridade ao ponto de ligação. Qualquer erro cai no s
 
 O botão **Snap nos componentes** (``SnapComponentes``, barra Snap) liga e desliga, e grava a
 preferência booleana ``SnapConexao`` em ``BaseApp/Preferences/Mod/Circuits``. Desligado, valem só
-os snaps comuns do Draft (extremidade, próximo...), sem o snap especial nos símbolos.
+os snaps comuns do Draft (extremidade, próximo...), sem o snap especial nos símbolos. O **Controle do
+snap** (``ControleSnap``, ``UI/dialogs/snap_dialog.py``) escolhe também o raio (o ``snapRange`` do Draft,
+que vale para a inserção de símbolos), símbolos e eletrocalhas em separado (``SnapSimbolos`` e
+``SnapEletrocalhas``) e os snaps do Draft. O cadeado da barra desliga tudo.
+
+Com o snap Próximo desligado, o Draft prende no ponto mais perto do objeto sob o cursor a qualquer
+distância; aqui o ponto livre entra como candidato na distância do raio, e nada prende além dele.
 """
 import math
 
@@ -28,6 +34,9 @@ from freecad.Circuits.services import bandejas
 
 PREFERENCIAS = "User parameter:BaseApp/Preferences/Mod/Circuits"
 PREFERENCIA = "SnapConexao"
+SIMBOLOS, ELETROCALHAS = "SnapSimbolos", "SnapEletrocalhas"
+PREFERENCIAS_DRAFT = "User parameter:BaseApp/Preferences/Mod/Draft"
+RAIO_PADRAO, RAIO_MAXIMO = 8, 40  # pixels
 TIPOS = ("Ponto", "Switch", "Outlet", "Lighting")
 
 _instalado = None
@@ -43,6 +52,57 @@ def ligado():
 def ligar(valor):
     """Liga ou desliga o snap nos componentes; vale na hora, mesmo no meio de uma linha."""
     App.ParamGet(PREFERENCIAS).SetBool(PREFERENCIA, bool(valor))
+
+
+def tipos_ligados():
+    """(símbolos, eletrocalhas): em que componentes a linha prende."""
+    if not ligado():
+        return False, False
+    try:
+        preferencias = App.ParamGet(PREFERENCIAS)
+        return preferencias.GetBool(SIMBOLOS, True), preferencias.GetBool(ELETROCALHAS, True)
+    except Exception:
+        return True, True
+
+
+def ligar_tipos(simbolos, eletrocalhas):
+    """Escolhe os componentes; sem nenhum, desliga o botão, que ao ser religado volta com os dois."""
+    algum = bool(simbolos or eletrocalhas)
+    preferencias = App.ParamGet(PREFERENCIAS)
+    preferencias.SetBool(SIMBOLOS, bool(simbolos) or not algum)
+    preferencias.SetBool(ELETROCALHAS, bool(eletrocalhas) or not algum)
+    ligar(algum)
+    acertar_botao("SnapComponentes", algum)
+
+
+def raio_px():
+    """Raio de snap em pixels: o do Draft, também na inserção de símbolos."""
+    return App.ParamGet(PREFERENCIAS_DRAFT).GetInt("snapRange", RAIO_PADRAO)
+
+
+def mudar_raio(pixels):
+    App.ParamGet(PREFERENCIAS_DRAFT).SetInt("snapRange", max(1, min(RAIO_MAXIMO, int(pixels))))
+
+
+def acertar_botao(comando, valor):
+    """O estado do botão da barra acompanha a escolha, sem disparar o comando."""
+    registrado = Gui.Command.get(comando)
+    for acao in (registrado.getAction() if registrado else ()):
+        acao.blockSignals(True)
+        acao.setChecked(bool(valor))
+        acao.blockSignals(False)
+
+
+def ligar_draft(escolhas, snapper=None):
+    """Liga e desliga snaps do Draft ({'Endpoint': True, ...}), como os botões da barra Snap."""
+    snapper = snapper or Gui.Snapper
+    for nome, valor in escolhas.items():
+        if valor and nome not in snapper.active_snaps:
+            snapper.active_snaps.append(nome)
+        elif not valor and nome in snapper.active_snaps:
+            snapper.active_snaps.remove(nome)
+        acertar_botao(f"Draft_Snap_{nome}", valor)
+    snapper.save_snap_state()
 
 
 def pontos_de_ligacao(obj):
@@ -88,13 +148,15 @@ def ponto_na_eletrocalha(obj, cursor, raio=math.inf):
     return App.Vector(x, y, z)
 
 
-def ponto_de_ligacao(obj, cursor, raio=math.inf):
+def ponto_de_ligacao(obj, cursor, raio=math.inf, simbolos=True, eletrocalhas=True):
     """Onde a linha prende, a até ``raio`` [mm] do cursor: a caixa do símbolo ou a borda da eletrocalha."""
     pontos = pontos_de_ligacao(obj)
     if pontos:
+        if not simbolos:
+            return None
         ponto = mais_perto(pontos, cursor)
         return ponto if math.hypot(ponto.x - cursor.x, ponto.y - cursor.y) <= raio else None
-    return ponto_na_eletrocalha(obj, cursor, raio)
+    return ponto_na_eletrocalha(obj, cursor, raio) if eletrocalhas else None
 
 
 def _cursor(snapper):
@@ -137,18 +199,31 @@ def instalar(snapper=None):
     if snapper is None or _instalado is snapper or not hasattr(snapper, "snapToObject"):
         return False
     original = snapper.snapToObject
+    livre = []  # [(cursor, ponto livre)] durante o snap do Draft, com o Próximo desligado
 
     def snap_to_object(lastpoint, active, constrain, eline, point):
-        if active and ligado():
+        cadeado = "Lock" in getattr(snapper, "active_snaps", ("Lock",))
+        simbolos, eletrocalhas = tipos_ligados() if active and cadeado else (False, False)
+        if simbolos or eletrocalhas:
             try:
                 obj = _objeto_sob_o_cursor(snapper)
-                ponto = ponto_de_ligacao(obj, _cursor(snapper), snapper.radius) if obj is not None else None
+                ponto = ponto_de_ligacao(obj, _cursor(snapper), snapper.radius, simbolos,
+                                         eletrocalhas) if obj is not None else None
                 if ponto is not None:
                     snapper.lastSnappedObject = obj
                     return _prender(snapper, ponto, lastpoint, constrain)
             except Exception as erro:
                 App.Console.PrintLog(f"Circuits: snap de ligação ignorado: {erro}\n")
-        return original(lastpoint, active, constrain, eline, point)
+        if not active or not cadeado or point is None or snapper.isEnabled("Near"):
+            return original(lastpoint, active, constrain, eline, point)
+        livre.append((_cursor(snapper), point))
+        try:
+            preso = original(lastpoint, active, constrain, eline, point)
+        finally:
+            livre.clear()
+        if preso == point and snapper.tracker:
+            snapper.tracker.off()  # ponto livre: sem marcador
+        return preso
 
     snapper.snapToObject = snap_to_object
 
@@ -157,9 +232,10 @@ def instalar(snapper=None):
         def snap_to_specials(obj, *args, **kwargs):
             """O snap especial do Draft não oferece o ponto da caixa dos símbolos: perto dele, já prendeu
             em ``snap_to_object``; longe, ou com o botão desligado, não é para puxar."""
-            if pontos_de_ligacao(obj):
-                return []
-            return especiais(obj, *args, **kwargs)
+            pontos = [] if pontos_de_ligacao(obj) else list(especiais(obj, *args, **kwargs))
+            for cursor, ponto in livre:
+                pontos.append([App.Vector(cursor.x, cursor.y, cursor.z + snapper.radius), "passive", ponto])
+            return pontos
 
         snapper.snapToSpecials = snap_to_specials
     _instalado = snapper

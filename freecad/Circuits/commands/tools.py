@@ -55,10 +55,7 @@ class SnapComponentes:
         ligado = not snap_conexao.ligado()
         snap_conexao.ligar(ligado)
         # o estado do botão acompanha a preferência também quando o comando não vem do clique
-        for acao in Gui.Command.get("SnapComponentes").getAction():
-            acao.blockSignals(True)
-            acao.setChecked(ligado)
-            acao.blockSignals(False)
+        snap_conexao.acertar_botao("SnapComponentes", ligado)
         concluido("Snap nos componentes", "ligado." if ligado else "desligado (valem só os snaps comuns).")
 
     def GetResources(self):
@@ -70,6 +67,24 @@ class SnapComponentes:
             "Pode ser usado no meio de uma linha",
         )
         return dict(dados, Checkable=snap_conexao.ligado(), CmdType="NoTransaction")
+
+
+class ControleSnap:
+    """Janela do raio, dos componentes e dos tipos de snap; fica aberta enquanto se desenha."""
+
+    def Activated(self):
+        from freecad.Circuits.UI.dialogs import snap_dialog
+
+        snap_dialog.abrir()
+
+    def GetResources(self):
+        dados = recursos(
+            "controle_snap.svg",
+            "Controle do snap",
+            "Raio do snap em pixels, em quais componentes a linha prende e quais snaps do desenho estão ligados, "
+            "com escolhas prontas. Vale na hora, também no meio de uma linha",
+        )
+        return dict(dados, CmdType="NoTransaction")
 
 
 class ReiniciarBancada:
@@ -119,4 +134,5 @@ Gui.addCommand("GetSpaces", padronizar(GetSpaces(), transacao=False))
 Gui.addCommand("ApoiarProjeto", padronizar(ApoiarProjeto(), documento=False, transacao=False))
 Gui.addCommand("PintarSketches", padronizar(PintarSketches()))
 Gui.addCommand("SnapComponentes", padronizar(SnapComponentes(), documento=False, transacao=False))
+Gui.addCommand("ControleSnap", padronizar(ControleSnap(), documento=False, transacao=False))
 Gui.addCommand("ReiniciarBancada", padronizar(ReiniciarBancada(), documento=False, transacao=False))

@@ -21,6 +21,7 @@ SNAP_TOOLS = [
     "Draft_ToggleGrid",
     "Draft_Snap_Lock",
     "SnapComponentes",  # símbolos e eletrocalhas da bancada
+    "ControleSnap",  # raio, componentes e tipos de snap
     "Draft_Snap_Endpoint",
     "Draft_Snap_Midpoint",
     "Draft_Snap_Intersection",
@@ -432,9 +433,10 @@ class CircuitsWorkbench(gui.Workbench):
 
         # Snap especial de ligação: a linha do Draft prende no ponto da caixa dos símbolos.
         try:
-            from .UI import snap_conexao
+            from .UI import snap_conexao, snap_leve
 
             snap_conexao.instalar()
+            snap_leve.instalar(gui.Snapper)  # mais rápido com plantas grandes
         except Exception as erro:
             app.Console.PrintWarning(f"Circuits: snap de ligação desligado: {erro}\n")
 

@@ -39,12 +39,21 @@ class Snapper:
         self.chamadas_originais = 0
         self.radius = 60.0  # o raio de snap do Draft (snapRange, em pixels) em mm no zoom atual
         self.documento = documento
+        self.active_snaps, self.alvo = ["Lock", "Near", "Endpoint"], None
+
+    def isEnabled(self, nome):
+        return "Lock" in self.active_snaps and nome in self.active_snaps
+
+    def save_snap_state(self):
+        self.gravados = list(self.active_snaps)
 
     def snapToSpecials(self, obj, lastpoint=None, eline=None):
         return ["especial do Draft"]
 
     def snapToObject(self, lastpoint, active, constrain, eline, point):
         self.chamadas_originais += 1
+        if self.alvo is not None:
+            self.especiais = self.snapToSpecials(self.alvo)
         return "ponto do Draft"
 
     def toWP(self, p):
@@ -119,6 +128,61 @@ class TestSnapConexao(unittest.TestCase):
         self.app.ParamGet.return_value.GetBool.return_value = False
         self.cursor_sobre("T1", 1010, 2000)
         self.assertEqual(self.snapper.snapToObject(None, True, False, None, None), "ponto do Draft")
+
+    def test_o_cadeado_desliga_tambem_os_componentes(self):
+        self.snapper.active_snaps.remove("Lock")
+        self.cursor_sobre("T1", 1010, 2000)
+        self.assertEqual(self.snapper.snapToObject(None, True, False, None, None), "ponto do Draft")
+
+    def _preferencias(self, **valores):
+        self.app.ParamGet.return_value.GetBool.side_effect = lambda nome, padrao: valores.get(nome, padrao)
+
+    def test_so_simbolos_ou_so_eletrocalhas(self):
+        self._preferencias(SnapEletrocalhas=False)
+        self.cursor_sobre("Calha", 3000, 5100)
+        self.assertEqual(self.snapper.snapToObject(None, True, False, None, None), "ponto do Draft")
+        self.cursor_sobre("T1", 1010, 2000)
+        self.assertEqual(self.snapper.snapToObject(None, True, False, None, None), Vetor(1000, 2000, 0))
+        self._preferencias(SnapSimbolos=False)
+        self.assertEqual(self.snapper.snapToObject(None, True, False, None, None), "ponto do Draft")
+
+    def test_escolher_os_tipos_liga_e_desliga_o_botao(self):
+        gravar = self.app.ParamGet.return_value.SetBool
+        self.m.ligar_tipos(True, False)
+        self.assertEqual([c.args for c in gravar.mock_calls],
+                         [("SnapSimbolos", True), ("SnapEletrocalhas", False), ("SnapConexao", True)])
+        gravar.reset_mock()
+        self.m.ligar_tipos(False, False)  # nenhum: desliga o botão, que ao voltar liga os dois
+        self.assertEqual([c.args for c in gravar.mock_calls],
+                         [("SnapSimbolos", True), ("SnapEletrocalhas", True), ("SnapConexao", False)])
+
+    def test_com_o_proximo_desligado_nada_prende_alem_do_raio(self):
+        """O Draft prenderia na extremidade a qualquer distância; o ponto livre entra como candidato no raio."""
+        self.snapper.alvo = self.linha
+        self.cursor_sobre("Wire", 10, 20)
+        self.assertEqual(self.snapper.snapToObject(None, True, False, None, None), "ponto do Draft")
+        self.assertEqual(self.snapper.especiais, ["especial do Draft"])  # Próximo ligado: ele já segura o ponto
+        self.snapper.active_snaps.remove("Near")
+        self.snapper.tracker.reset_mock()
+        self.snapper.snapToObject(None, True, False, None, "ponto do Draft")
+        self.assertEqual(self.snapper.especiais,
+                         ["especial do Draft", [Vetor(10, 20, 60.0), "passive", "ponto do Draft"]])
+        self.snapper.tracker.off.assert_called_once_with()  # ponto livre: sem marcador
+
+    def test_raio_em_pixels_e_o_do_draft(self):
+        self.app.ParamGet.return_value.GetInt.return_value = 12
+        self.assertEqual(self.m.raio_px(), 12)
+        self.app.ParamGet.assert_called_with("User parameter:BaseApp/Preferences/Mod/Draft")
+        self.app.ParamGet.return_value.GetInt.assert_called_with("snapRange", 8)
+        self.m.mudar_raio(99)
+        self.app.ParamGet.return_value.SetInt.assert_called_with("snapRange", self.m.RAIO_MAXIMO)
+
+    def test_mudar_os_snaps_do_draft_grava_e_acerta_os_botoes(self):
+        acao = mock.Mock()
+        self.m.Gui.Command.get.return_value.getAction.return_value = [acao]
+        self.m.ligar_draft({"Endpoint": False, "Midpoint": True}, self.snapper)
+        self.assertEqual(sorted(self.snapper.gravados), ["Lock", "Midpoint", "Near"])
+        self.assertEqual([c.args for c in acao.setChecked.mock_calls], [(False,), (True,)])
 
     def test_o_especial_do_draft_ignora_so_os_simbolos(self):
         self.app.ParamGet.return_value.GetBool.return_value = False

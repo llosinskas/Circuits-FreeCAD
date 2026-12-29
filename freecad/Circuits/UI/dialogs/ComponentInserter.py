@@ -14,6 +14,7 @@ import FreeCADGui as Gui
 from freecad.Circuits.core import alinhamento
 from freecad.Circuits.qt import QtCore, QtGui, QtWidgets
 from freecad.Circuits.services.transacao import apagar
+from freecad.Circuits.UI import snap_conexao
 
 from .ComponentSelectorDialog import ComponentSelectorDialog
 
@@ -391,7 +392,6 @@ class ComponentInsertionMode:
     _active_instance = None  # Mantém a referência viva contra o Garbage Collector do Python
     _trava_da_sequencia = None  # trava herdada pelo próximo objeto de uma inserção em sequência
     _rotacao_da_sequencia = None  # rotação herdada pelo próximo objeto de uma inserção em sequência
-    TOLERANCIA_PIXELS = 10  # alcance do alinhamento automático, em pixels da tela
 
     def __init__(self, obj, ao_fixar=None, plano_z0=False, referencias=None, cota=None,
                  alvos_snap=None, passo_grade=100.0, acompanhantes=()):
@@ -531,10 +531,10 @@ class ComponentInsertionMode:
             pass
 
     def _tolerancia(self, x, y):
-        """Comprimento, no desenho, de ``TOLERANCIA_PIXELS`` pixels da tela."""
+        """Comprimento, no desenho, do raio de snap (``snap_conexao.raio_px``, o do Draft)."""
         try:
             a = self.view.getPoint(x, y)
-            b = self.view.getPoint(x + self.TOLERANCIA_PIXELS, y)
+            b = self.view.getPoint(x + snap_conexao.raio_px(), y)
             return (b - a).Length
         except Exception:
             return 0.0

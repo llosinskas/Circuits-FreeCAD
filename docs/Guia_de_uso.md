@@ -174,7 +174,7 @@ Coloque o quadro de distribuição com **Quadros ▾ > Quadro de distribuição*
 
 **À mão:**
 
-1. Com nada selecionado, **Eletrodutos ▾ > Eletroduto** abre a ferramenta de linha. Desenhe do quadro até as caixas. O **snap de ligação** prende a ponta direto na caixa do símbolo quando o cursor chega perto do ponto de ligação dele (poucos pixels, o mesmo raio de snap do Draft); passar sobre a borda do símbolo não puxa a linha. Se ele atrapalhar, desligue no botão **Snap nos componentes**, na barra *Snap* (dá para clicar no meio da linha).
+1. Com nada selecionado, **Eletrodutos ▾ > Eletroduto** abre a ferramenta de linha. Desenhe do quadro até as caixas. O **snap de ligação** prende a ponta direto na caixa do símbolo quando o cursor chega perto do ponto de ligação dele (poucos pixels, o mesmo raio de snap do Draft); passar sobre a borda do símbolo não puxa a linha. Se ele atrapalhar, desligue no botão **Snap nos componentes**, na barra *Snap* (dá para clicar no meio da linha). O botão ao lado, **Controle do snap**, muda o raio em pixels e escolhe onde a linha prende; com muita coisa no desenho, use a escolha pronta **Só componentes**.
 2. Selecione as linhas desenhadas e clique de novo em **Eletroduto**. Escolha diâmetro, tipo (flexível ou rígido), material (PVC normal, reforçado, PEAD, aço, alumínio), instalação e altura. A bancada:
    - junta as pontas próximas e prende os vértices nas caixas, só a até 10 cm; para mudar essa distância, edite o *Raio de encaixe (mm)* em **Projeto ▾ > Parâmetros** (vale também para as eletrocalhas);
    - cria caixas de passagem nas derivações embutidas;
