@@ -83,5 +83,13 @@ class TestQuantitativo(unittest.TestCase):
             'PEAD corrugado 1" verticais (inclui 10% de perdas)']))
 
 
+class TestPadraoDoProjeto(unittest.TestCase):
+    def test_piso_nasce_reforcado_e_o_teto_normal(self):
+        from freecad.Circuits.core import parametros
+        valores = parametros.ler({})
+        self.assertEqual((valores["eletroduto_teto"], valores["eletroduto_piso"]), ("PVC", "PVC reforçado"))
+        self.assertEqual(parametros.ler({"eletroduto_piso": "PVC"})["eletroduto_piso"], "PVC")
+
+
 if __name__ == "__main__":
     unittest.main()

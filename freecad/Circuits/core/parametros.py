@@ -41,7 +41,8 @@ CAMPOS = {
     "eletroduto_teto": ("PVC", "Eletroduto no teto e na parede",
                         "Material do flexível na Fiação automática e na janela Eletroduto: PVC (normal), "
                         "PVC reforçado ou PEAD"),
-    "eletroduto_piso": ("PVC", "Eletroduto no piso", "Material do flexível no piso: PVC (normal), PVC reforçado ou PEAD"),
+    "eletroduto_piso": ("PVC reforçado", "Eletroduto no piso",
+                        "Material do flexível no piso: PVC reforçado, PEAD ou PVC (normal)"),
     "eletroduto_nas_notas": ("S", "Eletroduto mais usado nas notas",
                              "S: nas folhas, o eletroduto que mais se repete vai para as notas e a planta só mostra "
                              "os diferentes; N: a planta mostra todos"),

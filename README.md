@@ -330,7 +330,7 @@ Depois de gravar, gere o Unifilar de novo para atualizar as fases no diagrama.
    - cria uma **caixa de passagem** em cada derivação embutida sem caixa; no aparente, a derivação leva condulete;
    - escreve o diâmetro (`Ø3/4"`) em cada eletroduto, com o material nos que são diferentes do mais usado (`Ø3/4" PEAD`), e a sigla das curvas e conduletes (C90, C45, CT, CX), e avisa das pontas soltas.
 
-   **Nas folhas**, o eletroduto que mais se repete no projeto sai do desenho e vai para as notas (*Eletrodutos sem indicação na planta: PVC flexível reforçado Ø3/4".*); a planta mostra só os diferentes. **Folhas do projeto** e **Atualizar folhas** cuidam disso. Para a planta mostrar todos, ponha `N` em *Eletroduto mais usado nas notas*, nos **Parâmetros do projeto**, onde também se escolhe o material da **Fiação automática** no teto e no piso. Os símbolos têm fundo branco e ficam por cima da linha do eletroduto.
+   **Nas folhas**, o eletroduto que mais se repete no projeto sai do desenho e vai para as notas (*Eletrodutos sem indicação na planta: PVC flexível reforçado Ø3/4".*); a planta mostra só os diferentes. **Folhas do projeto** e **Atualizar folhas** cuidam disso. Para a planta mostrar todos, ponha `N` em *Eletroduto mais usado nas notas*, nos **Parâmetros do projeto**, onde também se escolhe o material da **Fiação automática** no teto (padrão: PVC normal) e no piso (padrão: PVC reforçado). Os símbolos têm fundo branco e ficam por cima da linha do eletroduto.
 
    **Conectar às caixas** continua servindo para encaixar nas caixas os eletrodutos já marcados, todos de uma vez.
 
