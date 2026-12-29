@@ -166,7 +166,10 @@ class TestServico(unittest.TestCase):
         b = Linha("B", [(3000, 200), (3000, 3000)], Diametro="3/4", Altura3D=2800.0)
         doc = types.SimpleNamespace(Objects=[a, b])
         with mock.patch.object(self.servico.rede, "listar_eletrodutos", return_value=[a, b]):
-            self.assertEqual(self.servico.encaixar(doc, [b]), 1)
+            with mock.patch.object(self.servico.parametros, "ler", return_value={"raio_encaixe": 100.0}):
+                self.assertEqual(self.servico.encaixar(doc, [b]), 0)  # longe: fica onde foi desenhado
+            with mock.patch.object(self.servico.parametros, "ler", return_value={"raio_encaixe": 250.0}):
+                self.assertEqual(self.servico.encaixar(doc, [b]), 1)
         self.assertEqual([(p.x, p.y) for p in b.Points], [(3000.0, 0.0), (3000.0, 3000.0)])
 
     def test_cria_caixa_de_passagem_nas_derivacoes_embutidas(self):

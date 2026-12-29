@@ -187,7 +187,8 @@ def _nome_pavimento(doc, obj):
 
 
 def encaixar(doc, objetos=None):
-    """Junta as pontas soltas dos eletrodutos aos vizinhos do mesmo pavimento.
+    """Junta as pontas soltas dos eletrodutos aos vizinhos do mesmo pavimento, a até o raio de
+    encaixe do projeto (parâmetro ``raio_encaixe``).
 
     Returns:
         Quantidade de junções feitas.
@@ -197,12 +198,13 @@ def encaixar(doc, objetos=None):
         if hasattr(obj, "Points"):
             por_pavimento.setdefault(_nome_pavimento(doc, obj), []).append(obj)
     alvo = {obj.Name for obj in objetos} if objetos is not None else None
+    raio = parametros.ler(doc)["raio_encaixe"]
     juncoes = 0
     for objs in por_pavimento.values():
         if alvo is not None and not any(obj.Name in alvo for obj in objs):
             continue
         antes = [caminho(obj)["pontos"] for obj in objs]
-        novos, feitas = regras.encaixar(antes)
+        novos, feitas = regras.encaixar(antes, raio)
         for obj, pontos, ajustados in zip(objs, antes, novos):
             if [(float(x), float(y)) for x, y in pontos] != ajustados:
                 rede._gravar_pontos(obj, ajustados)

@@ -372,7 +372,7 @@ def scenario(doc):
     eletroduto_dialogo.get_dados = lambda self: {"diametro": "3/4", "tipo": "Rígido", "material": "PVC",
                                                  "instalacao": "Embutido no teto ou parede", "altura": 2800.0}
     tronco = Draft.make_wire([App.Vector(0, -2000, 0), App.Vector(6000, -2000, 0), App.Vector(6000, -5000, 0)])
-    ramal = Draft.make_wire([App.Vector(3000, -1800, 0), App.Vector(3000, 0, 0)])  # ponta a 20 cm: vira derivação
+    ramal = Draft.make_wire([App.Vector(3000, -1920, 0), App.Vector(3000, 0, 0)])  # ponta a 8 cm: vira derivação
     doc.recompute()
     for linha in (tronco, ramal):
         Gui.Selection.addSelection(linha)

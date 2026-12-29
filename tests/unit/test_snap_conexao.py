@@ -37,6 +37,7 @@ class Snapper:
         self.mk = {"special": "marca especial"}
         self.cursor, self.spoint, self.running, self.lastSnappedObject = None, None, True, None
         self.chamadas_originais = 0
+        self.radius = 60.0  # o raio de snap do Draft (snapRange, em pixels) em mm no zoom atual
         self.documento = documento
 
     def snapToSpecials(self, obj, lastpoint=None, eline=None):
@@ -93,27 +94,33 @@ class TestSnapConexao(unittest.TestCase):
     def cursor_sobre(self, nome, x, y):
         self.snapper.snapInfo = {"Object": nome, "x": x, "y": y, "z": 0.0, "Component": "Edge3"}
 
-    def test_cursor_na_borda_da_tomada_prende_na_caixa(self):
-        self.cursor_sobre("T1", 1120, 2080)
+    def test_cursor_perto_da_ligacao_prende_na_caixa(self):
+        self.cursor_sobre("T1", 1030, 2040)
         ponto = self.snapper.snapToObject(None, True, False, None, None)
         self.assertEqual(ponto, Vetor(1000, 2000, 0))
         self.assertEqual((self.snapper.cursor, self.snapper.chamadas_originais), ("special", 0))
         self.snapper.tracker.setMarker.assert_called_once_with("marca especial")
         self.assertIs(self.snapper.lastSnappedObject, self.tomada)
 
+    def test_cursor_sobre_o_simbolo_longe_da_ligacao_nao_puxa(self):
+        self.cursor_sobre("T1", 1120, 2080)
+        self.assertEqual(self.snapper.snapToObject(None, True, False, None, None), "ponto do Draft")
+        self.assertEqual(self.snapper.snapToSpecials(self.tomada, None, None), [])  # nem pelo especial do Draft
+        self.snapper.radius = 200.0  # zoom afastado: os mesmos pixels são mais mm
+        self.assertEqual(self.snapper.snapToObject(None, True, False, None, None), Vetor(1000, 2000, 0))
+
     def test_outros_objetos_e_snap_passivo_seguem_o_draft(self):
         self.cursor_sobre("Wire", 10, 0)
         self.assertEqual(self.snapper.snapToObject(None, True, False, None, None), "ponto do Draft")
-        self.cursor_sobre("T1", 1120, 2080)
+        self.cursor_sobre("T1", 1010, 2000)
         self.assertEqual(self.snapper.snapToObject(None, False, False, None, None), "ponto do Draft")
 
     def test_preferencia_desliga(self):
         self.app.ParamGet.return_value.GetBool.return_value = False
-        self.cursor_sobre("T1", 1120, 2080)
+        self.cursor_sobre("T1", 1010, 2000)
         self.assertEqual(self.snapper.snapToObject(None, True, False, None, None), "ponto do Draft")
 
-    def test_desligado_o_especial_do_draft_ignora_so_os_simbolos(self):
-        self.assertEqual(self.snapper.snapToSpecials(self.tomada), ["especial do Draft"])
+    def test_o_especial_do_draft_ignora_so_os_simbolos(self):
         self.app.ParamGet.return_value.GetBool.return_value = False
         self.assertEqual(self.snapper.snapToSpecials(self.tomada, None, None), [])
         self.assertEqual(self.snapper.snapToSpecials(self.linha), ["especial do Draft"])

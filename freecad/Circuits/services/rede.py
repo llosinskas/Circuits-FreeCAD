@@ -9,7 +9,7 @@ from freecad.Circuits.core.circuitos import SECAO_MINIMA
 from freecad.Circuits.core.caixa_combinada import caixa_de
 from freecad.Circuits.core.simbolos import (ATERRAMENTO, CATALOGO, COMANDO, ILUM, LIGACOES, PASSAGEM, QUADRO, SPDA,
                                             posicao_da_caixa)
-from freecad.Circuits.services import pavimentos, planilhas
+from freecad.Circuits.services import parametros, pavimentos, planilhas
 from freecad.Circuits.services.alinhamento import listar_simbolos
 from freecad.Circuits.services.eletrodutos import _preparar_caminho
 from freecad.Circuits.services.transacao import transacao
@@ -172,8 +172,9 @@ def _mesmo_pavimento(a, b):
 
 # --- encaixe ---------------------------------------------------------------------
 
-def conectar(doc, objetos=(), tolerancia=regras.TOLERANCIA_ENCAIXE_MM):
-    """Marca os caminhos como eletrodutos e encaixa os vértices deles nas caixas próximas.
+def conectar(doc, objetos=()):
+    """Marca os caminhos como eletrodutos e encaixa os vértices deles nas caixas a até o raio de encaixe do
+    projeto (parâmetro ``raio_encaixe``).
 
     Args:
         objetos: linhas selecionadas (Draft Wire ou ConduitPath); vazio usa todos
@@ -184,6 +185,7 @@ def conectar(doc, objetos=(), tolerancia=regras.TOLERANCIA_ENCAIXE_MM):
     """
     caminhos = [obj for obj in objetos if hasattr(obj, "Points")] or listar_eletrodutos(doc)
     caixas = listar_caixas(doc) + listar_medicoes(doc)
+    raio = parametros.ler(doc)["raio_encaixe"]
     ligadas = set()
     destino = None
     with transacao(doc, "Conectar eletrodutos às caixas"):
@@ -195,7 +197,7 @@ def conectar(doc, objetos=(), tolerancia=regras.TOLERANCIA_ENCAIXE_MM):
                 pavimentos.arquivar(doc, obj, destino)
             pav = _pavimento(doc, obj)
             proximas = [c for c in caixas if _mesmo_pavimento(c["pavimento"], pav)]
-            novos, encaixadas = regras.encaixar(_pontos(obj), [(c["x"], c["y"]) for c in proximas], tolerancia)
+            novos, encaixadas = regras.encaixar(_pontos(obj), [(c["x"], c["y"]) for c in proximas], raio)
             if novos != _pontos(obj):
                 _gravar_pontos(obj, novos)
             ligadas |= {proximas[i]["id"] for i in encaixadas}

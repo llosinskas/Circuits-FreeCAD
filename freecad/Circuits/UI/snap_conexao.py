@@ -1,8 +1,9 @@
 """Snap especial de ligação: o eletroduto prende no ponto da caixa dos símbolos e na borda das eletrocalhas.
 
 Como o conector de um dispositivo no Revit: ao desenhar uma linha do Draft (eletroduto,
-eletrocalha) com o cursor sobre uma tomada, luminária, interruptor, quadro ou caixa de
-passagem, o ponto vai direto para a caixa do símbolo (``SnapPoints``, o ponto de
+eletrocalha) com o cursor perto do ponto de ligação de uma tomada, luminária, interruptor,
+quadro ou caixa de passagem (o raio de snap do Draft, ``snapRange``, em pixels: não basta
+estar sobre o símbolo), o ponto vai direto para a caixa do símbolo (``SnapPoints``, o ponto de
 inserção), com o marcador do snap especial, em vez do ponto mais próximo da linha do
 desenho, que o snap "Próximo" do Draft escolheria. Sobre uma eletrocalha ou leito (a linha
 de centro ou o contorno em linha dupla), o ponto vai para a borda dela, do lado do cursor,
@@ -85,12 +86,18 @@ def ponto_na_eletrocalha(obj, cursor):
     return App.Vector(x, y, z)
 
 
-def ponto_de_ligacao(obj, cursor):
-    """Onde a linha prende: a caixa do símbolo mais perto do cursor ou a borda da eletrocalha."""
+def ponto_de_ligacao(obj, cursor, raio=math.inf):
+    """Onde a linha prende: a caixa do símbolo, se está a até ``raio`` [mm] do cursor, ou a borda da eletrocalha."""
     pontos = pontos_de_ligacao(obj)
     if pontos:
-        return mais_perto(pontos, cursor)
+        ponto = mais_perto(pontos, cursor)
+        return ponto if math.hypot(ponto.x - cursor.x, ponto.y - cursor.y) <= raio else None
     return ponto_na_eletrocalha(obj, cursor)
+
+
+def _cursor(snapper):
+    info = snapper.snapInfo
+    return App.Vector(info["x"], info["y"], info["z"])
 
 
 def _objeto_sob_o_cursor(snapper):
@@ -133,9 +140,7 @@ def instalar(snapper=None):
         if active and ligado():
             try:
                 obj = _objeto_sob_o_cursor(snapper)
-                info = snapper.snapInfo
-                cursor = App.Vector(info["x"], info["y"], info["z"])
-                ponto = ponto_de_ligacao(obj, cursor) if obj is not None else None
+                ponto = ponto_de_ligacao(obj, _cursor(snapper), snapper.radius) if obj is not None else None
                 if ponto is not None:
                     snapper.lastSnappedObject = obj
                     return _prender(snapper, ponto, lastpoint, constrain)
@@ -148,8 +153,9 @@ def instalar(snapper=None):
     especiais = getattr(snapper, "snapToSpecials", None)
     if especiais is not None:
         def snap_to_specials(obj, *args, **kwargs):
-            """Desligado, o snap especial do Draft também não oferece o ponto da caixa dos símbolos."""
-            if not ligado() and pontos_de_ligacao(obj):
+            """O snap especial do Draft não oferece o ponto da caixa dos símbolos: perto dele, já prendeu
+            em ``snap_to_object``; longe, ou com o botão desligado, não é para puxar."""
+            if pontos_de_ligacao(obj):
                 return []
             return especiais(obj, *args, **kwargs)
 

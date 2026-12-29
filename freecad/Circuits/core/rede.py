@@ -28,7 +28,7 @@ from freecad.Circuits.core.tables.eletrodutos import DIAMETROS_EXTERNOS
 TOLERANCIA_ALTURA_MM = 10.0
 
 TOLERANCIA_CONEXAO_MM = 50.0
-TOLERANCIA_ENCAIXE_MM = 300.0
+TOLERANCIA_ENCAIXE_MM = 100.0  # padrão do parâmetro raio_encaixe do projeto
 FOLGA_PONTA_MM = 300.0
 FUNCOES = ("fase", "neutro", "terra", "retorno")
 

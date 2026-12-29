@@ -39,14 +39,19 @@ class TestGeometria(unittest.TestCase):
     def test_encaixar_vertices_e_trechos(self):
         novos, encaixadas = rede.encaixar(
             [(0, 0), (4000, 0), (4000, 3000)],
-            [(120, 50), (2000, 200), (4100, 2950), (9000, 9000)],
+            [(80, 50), (2000, 90), (4080, 2950), (9000, 9000)],
         )
-        self.assertEqual(novos, [(120, 50), (2000, 200), (4000, 0), (4100, 2950)])
+        self.assertEqual(novos, [(80, 50), (2000, 90), (4000, 0), (4080, 2950)])
         self.assertEqual(encaixadas, [0, 1, 2])
 
     def test_encaixar_respeita_a_tolerancia(self):
         novos, encaixadas = rede.encaixar([(0, 0), (1000, 0)], [(500, 400)], tolerancia=300)
         self.assertEqual((novos, encaixadas), ([(0, 0), (1000, 0)], []))
+
+    def test_nao_puxa_de_longe(self):
+        """O eletroduto que passa ou termina a 15 cm da caixa fica onde foi desenhado."""
+        traco = [(0, 0), (2850, 0), (2850, 3000)]
+        self.assertEqual(rede.encaixar(traco, [(3000, 0), (1000, 150)]), (traco, []))
 
     def test_dois_pontos_no_mesmo_trecho_entram_em_ordem(self):
         novos, _ = rede.encaixar([(0, 0), (3000, 0)], [(2000, 100), (1000, -100)])
@@ -265,8 +270,8 @@ class TestServico(unittest.TestCase):
         self.assertEqual((caixas[1]["fases"], caixas[1]["altura"], caixas[1]["tipo_circuito"]), (2, 300, "TUG"))
 
     def test_conectar_encaixa_os_vertices_e_marca_o_eletroduto(self):
-        tomada = self.ponto("T1", "tomada_baixa", 3000, 150, 300)
-        linha = types.SimpleNamespace(Name="Wire", Points=[Vetor(0, 0), Vetor(2900, 0)], Placement=Identidade())
+        tomada = self.ponto("T1", "tomada_baixa", 3000, 80, 300)
+        linha = types.SimpleNamespace(Name="Wire", Points=[Vetor(0, 0), Vetor(2950, 0)], Placement=Identidade())
 
         def preparar(obj):
             obj.Diametro, obj.Altura3D = "3/4", 2800.0
@@ -280,9 +285,23 @@ class TestServico(unittest.TestCase):
                 mock.patch.object(self.servico.pavimentos, "arquivar") as arquivar:
             tratados, ligadas, soltas = self.servico.conectar(doc, [linha])
         self.assertEqual((tratados, ligadas, soltas), (1, 1, []))
-        self.assertEqual([(p.x, p.y) for p in linha.Points], [(0, 0), (3000, 150)])
+        self.assertEqual([(p.x, p.y) for p in linha.Points], [(0, 0), (3000, 80)])
         arquivar.assert_called_once_with(doc, linha, nivel)
         doc.commitTransaction.assert_called_once()
+
+    def test_conectar_usa_o_raio_do_projeto(self):
+        tomada = self.ponto("T1", "tomada_baixa", 3000, 0, 300)
+        for raio, fim in ((100.0, 2800), (250.0, 3000)):
+            linha = types.SimpleNamespace(Name="Wire", Points=[Vetor(0, 0), Vetor(2800, 0)], Placement=Identidade(),
+                                          Diametro="3/4", Altura3D=2800.0)
+            with mock.patch.object(self.servico, "_preparar_caminho"), \
+                    mock.patch.object(self.servico, "listar_simbolos", return_value=[tomada]), \
+                    mock.patch.object(self.servico.parametros, "ler", return_value={"raio_encaixe": raio}), \
+                    mock.patch.object(self.servico.pavimentos, "pavimento_do_objeto", return_value=None), \
+                    mock.patch.object(self.servico.pavimentos, "pavimento_para_insercao"), \
+                    mock.patch.object(self.servico.pavimentos, "arquivar"):
+                self.servico.conectar(self.documento(tomada, linha), [linha])
+            self.assertEqual(linha.Points[-1].x, fim)
 
     def test_campainha_passagem_e_aterramento_na_rede(self):
         botao = self.ponto("B1", "botao_campainha", 0, 0, 1300, circuito="3", Comando="a")
