@@ -147,6 +147,8 @@ CATALOGO = {
     "chuveiro": _ponto("Chuveiro", "Ponto para chuveiro elétrico, em circuito exclusivo", ENERGIA, TUE, 5500, 1.0, 220, "F+F", 2200),
     "ar_condicionado": _ponto("Ar-condicionado", "Ponto para ar-condicionado, em circuito exclusivo", ENERGIA, TUE, 1500, 0.9, 220, "F+F", 2200),
     "ventilador": _ponto("Ventilador", "Ponto para ventilador de teto", ENERGIA, ILUM, 100, 0.8, 127, "F+N", 2800, (100.0, 100.0, 50.0)),
+    "exaustor": _ponto("Exaustor", "Ponto para exaustor no teto do banheiro, ligado pelo interruptor", ENERGIA, ILUM,
+                       30, 0.8, 127, "F+N", 2800, (100.0, 100.0, 50.0)),
     "ponto_forca": _ponto("Ponto de força", "Ponto de força para equipamento de uso específico", ENERGIA, TUE, 1000, 0.9, 220, "F+F", 300),
     "luz_teto": _ponto("Luz de teto", "Ponto de luz no teto" + _DADOS_NA_LUZ, ILUMINACAO, ILUM, 100, 1.0, 127, "F+N", 2800, (100.0, 100.0, 50.0)),
     "arandela": _ponto("Arandela", "Ponto de luz na parede" + _DADOS_NA_LUZ, ILUMINACAO, ILUM, 100, 1.0, 127, "F+N", 2100),
@@ -316,6 +318,8 @@ def _unitario(simbolo):
         ]
     if simbolo == "ventilador":
         return [("circulo", 0, 0, 0.5), ("circulo", 0, 0, 0.1)] + _pas_ventilador()
+    if simbolo == "exaustor":  # hélice na moldura quadrada da grelha
+        return _retangulo(-0.5, -0.5, 0.5, 0.5) + [("circulo", 0, 0, 0.1)] + _pas_ventilador()
     if simbolo == "ponto_forca":
         return _retangulo(-0.4, -0.4, 0.4, 0.4) + [
             ("linha", -0.4, -0.4, 0.4, 0.4),

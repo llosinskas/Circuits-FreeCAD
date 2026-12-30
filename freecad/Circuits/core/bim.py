@@ -35,6 +35,7 @@ CLASSE_DO_SIMBOLO = {
     "chuveiro": ("Outlet", "POWEROUTLET"),
     "ar_condicionado": ("Outlet", "POWEROUTLET"),
     "ventilador": ("Outlet", "POWEROUTLET"),
+    "exaustor": ("Outlet", "POWEROUTLET"),
     "ponto_forca": ("Outlet", "POWEROUTLET"),
     "luz_teto": ("Light Fixture", "POINTSOURCE"),
     "arandela": ("Light Fixture", "POINTSOURCE"),

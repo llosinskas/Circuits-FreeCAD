@@ -41,6 +41,7 @@ FUNCOES_FIO = {
 _CAIXA_DO_SIMBOLO = {
     "luz_teto": "octogonal",
     "ventilador": "octogonal",
+    "exaustor": "octogonal",
     "fluorescente": "octogonal",
     "embutida": "octogonal",
     "tomada_piso": "piso",

@@ -30,7 +30,7 @@ def eh_interruptor(obj):
 
 
 def eh_ponto_de_luz(obj):
-    """Ponto comandado por interruptor ou botão: iluminação, ventilador e campainha."""
+    """Ponto comandado por interruptor ou botão: iluminação, ventilador, exaustor e campainha."""
     if _tipo(obj) == "Lighting":
         return True
     if _tipo(obj) == "Ponto" and _categoria(obj) != simbolos.COMANDO:
@@ -250,7 +250,7 @@ def _interruptores_e_luzes(objetos):
     if not interruptores or not luzes:
         raise ValueError(
             "Selecione pelo menos um interruptor (ou botão de campainha, ou fotocélula) e um ponto de luz, "
-            "ventilador ou campainha."
+            "ventilador, exaustor ou campainha."
         )
     return interruptores, luzes
 
