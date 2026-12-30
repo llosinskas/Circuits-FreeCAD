@@ -349,6 +349,7 @@ def _criar_filtro_de_teclas(modo):
         )
         if chave is not None
     }
+    teclas.update({getattr(Qt, f"Key_{letra}"): letra for letra in getattr(modo, "OUTRAS_TECLAS", ())})
     campos = tuple(getattr(QtWidgets, nome) for nome in ("QLineEdit", "QAbstractSpinBox", "QTextEdit", "QPlainTextEdit")
                    if hasattr(QtWidgets, nome))
 
@@ -389,6 +390,7 @@ class ComponentInsertionMode:
         ESC      cancela e apaga o objeto
     """
 
+    OUTRAS_TECLAS = ()  # letras a mais que o modo usa, além das de cima
     _active_instance = None  # Mantém a referência viva contra o Garbage Collector do Python
     _trava_da_sequencia = None  # trava herdada pelo próximo objeto de uma inserção em sequência
     _rotacao_da_sequencia = None  # rotação herdada pelo próximo objeto de uma inserção em sequência

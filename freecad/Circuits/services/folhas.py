@@ -51,6 +51,7 @@ ALTURA_TEXTO_TITULO = 3.5  # mm na folha
 ESCALA_BASE_CORTES = 1e-5  # a vista de cima, base dos cortes, vira um ponto no canto da folha
 ESPESSURA = "EspessuraLinha"  # na folha e em cada desenho dela [mm no papel]; 0 = a de cima (folha, projeto)
 CAMPOS_COPIADOS = ("Obra", "Cliente", "Desenho", "Responsavel", "Registro", "Revisao")
+ESPESSURA_FIACAO_MM = 0.25  # da fiação nos eletrodutos: mais fina que eles, com os textos em traços
 ENTRELINHA = 1.1  # da base de uma linha do texto à da seguinte, em alturas do texto (a do Draft some na folha)
 ALTURA_DA_LINHA = 0.75  # da linha da planilha, na tabela dividida (30 px dão 6 mm: mais itens por folha)
 SIMBOLOS = ("Ponto", "Switch", "Outlet", "Lighting")
@@ -543,8 +544,9 @@ def svg_do_objeto(obj, fator):
     tamanho = _tamanho_do_texto(obj, fator)
     vista = getattr(obj, "ViewObject", None)
     entrelinha = tamanho / 2.0 * ENTRELINHA * float(getattr(vista, "LineSpacing", 1.0) or 1.0)
+    espessura = ESPESSURA_FIACAO_MM if hasattr(obj, "fios_trecho") else 0.35
     try:
-        svg = _get_svg()(obj, scale=fator, linewidth=0.35, fontsize=tamanho, linespacing=entrelinha,
+        svg = _get_svg()(obj, scale=fator, linewidth=espessura, fontsize=tamanho, linespacing=entrelinha,
                          direction=App.Vector(0, 0, 1), techdraw=True) or ""
         return regras.tipo_de_linha(svg, str(getattr(vista, "DrawStyle", "")), fator)
     except Exception as erro:

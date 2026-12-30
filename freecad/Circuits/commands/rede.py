@@ -4,7 +4,9 @@ import FreeCADGui as Gui
 
 from freecad.Circuits.commands._base import avisar, concluido, documento_ou_aviso, padronizar, pedir_selecao, perguntar, recursos
 from freecad.Circuits.qt import QtWidgets
-from freecad.Circuits.services import eletrodutos_planta, rede, roteamento, verticais
+from freecad.Circuits.services import eletrodutos_planta, fiacao_planta, rede, roteamento, verticais
+from freecad.Circuits.services.transacao import transacao
+from freecad.Circuits.UI.ajuste_fiacao import ModoAjusteFiacao
 from freecad.Circuits.UI.dialogs.descidas_dialog import CAIXA, DescidasDialog
 
 
@@ -313,6 +315,45 @@ class IdentificarFios:
         )
 
 
+class AjustarFiacao:
+    """Muda de lugar, com o mouse, a fiação que está na frente de outra coisa."""
+
+    def Activated(self):
+        doc = documento_ou_aviso()
+        if not doc:
+            return
+        titulo = "Ajustar fiação"
+        desenhos = [o for o in doc.Objects if hasattr(o, fiacao_planta.MARCA_FIOS)]
+        if not desenhos:
+            avisar(titulo, "Não há fiação nos eletrodutos. Clique antes em Fiação nos eletrodutos.")
+            return
+        if not hasattr(Gui.ActiveDocument.ActiveView, "addEventCallback"):
+            avisar(titulo, "Abra a vista da planta (a aba do projeto, não a da folha) e clique de novo.")
+            return
+        escolhidos = {o.Name for o in Gui.Selection.getSelection()}
+        if not all(map(fiacao_planta.eh_ajustavel, desenhos)):  # de versão anterior: traços e textos separados
+            escolhidos |= {o.fios_trecho for o in desenhos if o.Name in escolhidos}
+            with transacao(doc, "Fiação nos eletrodutos"):
+                roteamento.identificar_fios(doc)
+        primeiro = next((o for o in doc.Objects if fiacao_planta.eh_ajustavel(o)
+                         and escolhidos & {o.Name, o.fios_trecho}), None)
+        ModoAjusteFiacao(doc, primeiro).start()
+
+    def IsActive(self):
+        return True
+
+    def GetResources(self):
+        dados = recursos(
+            "ajustar_fiacao.svg",
+            "Ajustar fiação",
+            "Tira da frente a fiação dos eletrodutos: clique nela, leve ao lugar novo e clique de novo (R gira, "
+            "V volta ao automático, ESC termina). A linha de chamada até o eletroduto é refeita, e o lugar fica "
+            "guardado. Nas folhas já montadas, use depois Atualizar folhas",
+        )
+        dados["Accel"] = "A, F"
+        return dados
+
+
 class MudarAltura:
     """Muda a altura de um eletroduto inteiro, de trechos ou a partir de um vértice (offset do Revit)."""
 
@@ -383,4 +424,5 @@ Gui.addCommand("DetalharVerticais", padronizar(DetalharVerticais()))
 Gui.addCommand("RotaCircuito", padronizar(RotaCircuito(), transacao=False))
 Gui.addCommand("OcupacaoEletrodutos", padronizar(OcupacaoEletrodutos(), transacao=False))
 Gui.addCommand("IdentificarFios", padronizar(IdentificarFios(), transacao=False))
+Gui.addCommand("AjustarFiacao", padronizar(AjustarFiacao(), transacao=False))
 Gui.addCommand("MudarAltura", padronizar(MudarAltura(), transacao=False))

@@ -7,18 +7,15 @@ em cada trecho, de onde sai o eletroduto mínimo pela taxa de ocupação.
 """
 import importlib
 
-import Draft
 import FreeCAD as App
 
 from freecad.Circuits.core import fiacao_eletroduto
 from freecad.Circuits.core import ocupacao as regras
-from freecad.Circuits.objects.ponto import forma_das_primitivas
-from freecad.Circuits.services import bandejas, pavimentos, rede
-from freecad.Circuits.services.estilo import COR_SKETCH, pintar_linha
-from freecad.Circuits.services.redesenho import Redesenho, marcar, recalcular, sem_selecionar
+from freecad.Circuits.services import bandejas, fiacao_planta, pavimentos, rede
+from freecad.Circuits.services.fiacao_planta import MARCA_FIOS
+from freecad.Circuits.services.redesenho import Redesenho, recalcular, sem_selecionar
 
 MARCA_PLANILHA = "ocupacao_eletrodutos"
-MARCA_FIOS = "fios_trecho"
 ALTURA_TEXTO_FIOS = 100.0  # mm
 LADO_DO_SIMBOLO = 100.0  # mm: meia largura do símbolo sem forma legível
 
@@ -245,62 +242,14 @@ def _obstaculos(doc):
     return por_pavimento
 
 
-def _marcar_e_guardar(doc, obj, dono, rotulo, pav):
-    obj.addProperty("App::PropertyString", MARCA_FIOS, "Rede", "Eletroduto ou eletrocalha desta fiação")
-    setattr(obj, MARCA_FIOS, dono)
-    obj.Label = rotulo
-    if pav is not None:
-        pavimentos.pasta(doc, pav, "fiacao").addObject(obj)
-
-
-def _posicao(x, y, z, angulo=0.0):
-    return App.Placement(App.Vector(x, y, z), App.Rotation(App.Vector(0, 0, 1), angulo))
-
-
-def _texto_da_fiacao(doc, anteriores, bloco, pav, z, altura, dono, rotulo, centrado=True):
-    """Um texto da fiação; o de antes fica, se é igual."""
-    lugar = getattr(pav, "Name", "")
-    assinatura = ("texto", bloco, lugar, z, altura, dono, rotulo, centrado)
-    if anteriores.igual(*assinatura):
-        return
-    texto = Draft.make_text(bloco["linhas"], placement=_posicao(bloco["x"], bloco["y"], z, bloco["angulo"]),
-                            height=altura)
-    if centrado:
-        try:
-            texto.ViewObject.Justification = "Center"
-        except Exception:
-            pass
-    _marcar_e_guardar(doc, texto, dono, rotulo, pav)
-    marcar(texto, *assinatura)
-
-
-def _desenhar_fiacao(doc, anteriores, item, pav, z, altura):
-    """As marcas dos condutores num objeto só e um texto por circuito (número e seção) e por retorno (o comando)."""
-    nome = _rotulo(doc, item["dono"])
-    for bloco in item["textos"]:
-        _texto_da_fiacao(doc, anteriores, bloco, pav, z, altura, item["dono"], f"{bloco['linhas'][0]} {nome}")
-    assinatura = ("marcas", item["segmentos"], item["condutores"], getattr(pav, "Name", ""), z, item["dono"], nome)
-    if anteriores.igual(*assinatura):
-        return
-    desenho = doc.addObject("Part::Feature", "Fiacao_eletroduto")
-    desenho.Shape = forma_das_primitivas([("linha", *s) for s in item["segmentos"]])
-    desenho.Placement = _posicao(0, 0, z)
-    desenho.addProperty("App::PropertyString", "Condutores", "Rede", "Condutores que passam no trecho (F, N, R, T)")
-    desenho.Condutores = item["condutores"]
-    pintar_linha(desenho, COR_SKETCH)
-    try:  # sem os vértices, que pareceriam marcas a mais
-        desenho.ViewObject.PointSize = 1
-        desenho.ViewObject.PointColor = COR_SKETCH
-    except Exception:
-        pass
-    _marcar_e_guardar(doc, desenho, item["dono"], f"Fiação {nome}", pav)
-    marcar(desenho, *assinatura)
-
-
-def identificar_fios(doc, resultado=None, altura=ALTURA_TEXTO_FIOS):
+def identificar_fios(doc, resultado=None, altura=ALTURA_TEXTO_FIOS, ajustes=None):
     """Refaz na planta a fiação de cada trecho de eletroduto, trocando só o que mudou (``services.redesenho``):
     as marcas dos condutores separadas por circuito e o número de cada um (``core.fiacao_eletroduto``), e os
-    circuitos de cada eletrocalha num texto, na pasta Fiação do pavimento e na cota do piso dele.
+    circuitos de cada eletrocalha num texto, na pasta Fiação do pavimento e na cota do piso dele. O que o
+    usuário tirou do lugar fica onde ele pôs (``services.fiacao_planta``).
+
+    Args:
+        ajustes: os lugares guardados antes de apagar os desenhos (``fiacao_planta.ajustes``); None lê os da planta.
 
     Returns:
         Quantidade de trechos identificados.
@@ -318,15 +267,17 @@ def identificar_fios(doc, resultado=None, altura=ALTURA_TEXTO_FIOS):
             achados[nome] = (pav, pavimentos.elevacao(pav) if pav is not None else 0.0)
         return achados[nome]
 
-    desenhos = fiacao_eletroduto.desenhar(trechos, altura, _obstaculos(doc))
+    escolhidos = list(ajustes if ajustes is not None else fiacao_planta.ajustes(doc))
+    desenhos = fiacao_eletroduto.desenhar(trechos, altura, _obstaculos(doc), escolhidos)
     bandejas_ = regras.identificacao_das_bandejas(trechos, afastamento=1.4 * altura)
+    lugares = fiacao_eletroduto.lugares([dict(b, de=(b["x"], b["y"]), ate=(b["x"], b["y"]), lista=b["texto"])
+                                         for b in bandejas_], escolhidos)
     with sem_selecionar():
         for item in desenhos:
-            _desenhar_fiacao(doc, anteriores, item, *pavimento_e_cota(item), altura)
-        for item in bandejas_:
-            bloco = {"linhas": [item["texto"]], "x": item["x"], "y": item["y"], "angulo": item["angulo"]}
-            _texto_da_fiacao(doc, anteriores, bloco, *pavimento_e_cota(item), altura, item["dono"],
-                             f"Fios {_rotulo(doc, item['dono'])}", centrado=False)
+            fiacao_planta.desenhar_fiacao(doc, anteriores, item, *pavimento_e_cota(item), _rotulo(doc, item["dono"]))
+        for item, lugar in zip(bandejas_, lugares):
+            fiacao_planta.escrever_eletrocalha(doc, anteriores, item, lugar, *pavimento_e_cota(item), altura,
+                                               _rotulo(doc, item["dono"]))
     anteriores.apagar_o_resto()
     recalcular(doc)
     return len(desenhos) + len(bandejas_)

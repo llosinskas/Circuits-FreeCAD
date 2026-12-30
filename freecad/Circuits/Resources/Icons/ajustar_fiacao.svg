@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- Ajustar fiação: os traços fora do eletroduto, com a chamada e a seta de mover -->
+  <path d="M4 56H60" fill="none" stroke="#ffffff" stroke-width="9" stroke-opacity="0.85" stroke-linecap="round"/>
+  <path d="M4 56H60" fill="none" stroke="#5f6368" stroke-width="4" stroke-linecap="round"/>
+  <path d="M14 56L20 40H46" fill="none" stroke="#5f6368" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M26 32V48" fill="none" stroke="#1a73e8" stroke-width="3" stroke-linecap="round"/>
+  <path d="M40 32V48 M36 32H44" fill="none" stroke="#188038" stroke-width="3" stroke-linecap="round"/>
+  <path d="M33 24V4 M26 11L33 4L40 11" fill="none" stroke="#e8710a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

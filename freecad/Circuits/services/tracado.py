@@ -6,7 +6,7 @@ import FreeCAD as App
 
 from freecad.Circuits.core import pecas_eletroduto as regras_pecas
 from freecad.Circuits.core import tracado as regras
-from freecad.Circuits.services import eletrodutos, eletrodutos_planta, parametros, pavimentos, rede, roteamento
+from freecad.Circuits.services import eletrodutos, eletrodutos_planta, fiacao_planta, parametros, pavimentos, rede, roteamento
 
 MARCA = "tracado_automatico"
 INSTALACAO = {regras.TETO: regras_pecas.TETO, regras.PISO: regras_pecas.PISO}
@@ -116,6 +116,7 @@ def _tracar(doc, nomes_pavimentos, diametro, tipo, material, ajustar_diametros, 
     if not criados:
         return saida
     if fios:
+        lugares = fiacao_planta.ajustes(doc)  # os que o usuário escolheu
         roteamento.remover_fios(doc)  # refeitos no fim, uma vez só, com os eletrodutos novos
     resultados = eletrodutos_planta.analisar(doc)
     saida["caixas"] = eletrodutos_planta.criar_caixas(doc, resultados)
@@ -129,6 +130,6 @@ def _tracar(doc, nomes_pavimentos, diametro, tipo, material, ajustar_diametros, 
         eletrodutos_planta.atualizar_depois_de_editar(doc, sempre=descidas, planta=False)
     saida["textos"] = eletrodutos_planta.anotar(doc)
     if fios:
-        saida["fios"] = roteamento.identificar_fios(doc)
+        saida["fios"] = roteamento.identificar_fios(doc, ajustes=lugares)
     doc.recompute()
     return saida

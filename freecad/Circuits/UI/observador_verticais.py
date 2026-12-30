@@ -9,6 +9,8 @@ Trocar a ``Instalacao`` à mão leva os trechos à altura padrão dela e muda o 
 (teto cheia, piso pontilhada, aparente traço e ponto: ``eletrodutos_planta.aplicar_estilo``);
 mudar a altura muda a instalação e o tipo de linha.
 
+A fiação de um eletroduto movida à mão ganha a linha de chamada nova (``fiacao_planta.acompanhar``).
+
 Desligue pela preferência booleana ``AtualizarVerticais`` em
 ``BaseApp/Preferences/Mod/Circuits``.
 """
@@ -17,7 +19,7 @@ import time
 import FreeCAD as App
 
 from freecad.Circuits.qt import QtCore
-from freecad.Circuits.services import andamento, eletrodutos_planta, rede
+from freecad.Circuits.services import andamento, eletrodutos_planta, fiacao_planta, rede
 from freecad.Circuits.services.transacao import desfazendo, transacao
 
 PREFERENCIAS = "User parameter:BaseApp/Preferences/Mod/Circuits"
@@ -42,6 +44,7 @@ class ObservadorVerticais:
         self.documento = None
         self.mudou_em = 0.0
         self.instalacao = set()  # eletrodutos com a Instalacao trocada (a instalação manda na altura)
+        self.fiacao = set()  # desenhos da fiação movidos ou girados
         self.outras = False  # mudou outra propriedade (altura, pontos...)
         self.antes = {}  # (documento, objeto, propriedade) -> valor antes da mudança em andamento
         self.temporizador = QtCore.QTimer()
@@ -63,7 +66,21 @@ class ObservadorVerticais:
         antes = self.antes.pop((obj.Document.Name, getattr(obj, "Name", ""), prop), None)
         return antes is not None and bool(antes == getattr(obj, prop))
 
+    def _fiacao_movida(self, obj):
+        """Anota o desenho da fiação que mudou de lugar; ``acompanhar`` ignora o que a bancada mesma pôs."""
+        try:
+            if "Restore" in obj.State or getattr(obj.Document, "Restoring", False) or desfazendo(obj.Document):
+                return
+            self.documento = obj.Document.Name
+            self.fiacao.add(obj.Name)
+        except Exception:
+            return
+        self.temporizador.start(ESPERA_MS)
+
     def slotChangedObject(self, obj, prop):
+        if prop == "Placement" and not eletrodutos_planta.ATUALIZANDO and hasattr(obj, fiacao_planta.DESENHO) and ligado():
+            self._fiacao_movida(obj)
+            return
         if prop not in PROPRIEDADES or eletrodutos_planta.ATUALIZANDO or not ligado():
             return
         try:
@@ -83,9 +100,10 @@ class ObservadorVerticais:
         self.temporizador.start(ESPERA_MS)
 
     def atualizar(self):
-        if eletrodutos_planta.ATUALIZANDO or andamento.rodando():  # disparou no meio de um comando: espera ele terminar
-            self.temporizador.start(ESPERA_MS)
+        if eletrodutos_planta.ATUALIZANDO or andamento.rodando() or self._fiacao_na_mao():
+            self.temporizador.start(ESPERA_MS)  # disparou no meio de um comando: espera ele terminar
             return
+        self._acompanhar_fiacao()
         instalacao, outras = self.instalacao, self.outras
         self.instalacao, self.outras = set(), False
         if eletrodutos_planta.ULTIMA_ATUALIZACAO >= self.mudou_em:
@@ -101,6 +119,23 @@ class ObservadorVerticais:
                     eletrodutos_planta.atualizar_depois_de_editar(doc)  # só o que já existe: símbolos, rótulos, 3D
         except Exception as erro:
             App.Console.PrintWarning(f"Circuits: subidas e descidas não atualizadas: {erro}\n")
+
+    def _fiacao_na_mao(self):
+        """A fiação segue o cursor (Ajustar fiação)."""
+        if not self.fiacao:
+            return False
+        from freecad.Circuits.UI.dialogs.ComponentInserter import ComponentInsertionMode
+        modo = ComponentInsertionMode._active_instance
+        return modo is not None and getattr(getattr(modo, "obj", None), "Name", None) in self.fiacao
+
+    def _acompanhar_fiacao(self):
+        nomes, self.fiacao = self.fiacao, set()
+        if not nomes:
+            return
+        try:
+            fiacao_planta.acompanhar(App.getDocument(self.documento), nomes)
+        except Exception as erro:
+            App.Console.PrintWarning(f"Circuits: chamada da fiação não atualizada: {erro}\n")
 
     @staticmethod
     def _seguir_instalacao(doc, nomes):

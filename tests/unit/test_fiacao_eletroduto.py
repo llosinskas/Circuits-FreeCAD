@@ -192,6 +192,95 @@ class TestChamada(unittest.TestCase):
         self.assertFalse(fe.cruzam(a, b))
 
 
+class TestLugarEscolhido(unittest.TestCase):
+    """A fiação que o usuário tirou da frente fica onde ele a pôs, ligada ao eletroduto."""
+
+    TRECHO = trecho((0, 0), (4000, 0), TOMADA)
+
+    def ajuste(self, lugar, **extra):
+        item, = fe.desenhar([self.TRECHO])
+        return dict({"dono": "E1", "pavimento": "", "de": item["de"], "ate": item["ate"], "lista": item["lista"],
+                     "lugar": lugar}, **extra)
+
+    def desenhado(self, lugar, base=None, **extra):
+        item, = fe.desenhar([base or self.TRECHO], ajustes=[self.ajuste(lugar, **extra)])
+        return item
+
+    def test_automatica_diz_o_meio_das_marcas_e_nao_tem_lugar(self):
+        item, = fe.desenhar([self.TRECHO])
+        self.assertEqual((item["posicao"], item["lugar"]), ((2000.0, 0.0, 0.0), None))
+
+    def test_fica_no_lugar_com_a_chamada_ate_o_eletroduto(self):
+        item = self.desenhado((500.0, 1000.0, 0.0))
+        self.assertEqual((item["posicao"], item["chamada"]), ((2500.0, 1000.0, 0.0), True))
+        x, y, x2, y2 = item["segmentos"][0]
+        self.assertEqual((y, y2), (0.0, 1000.0))  # do eletroduto à ponta da linha das marcas
+        self.assertTrue(0 <= x <= 4000)
+
+    def test_chamada_nao_encosta_no_simbolo_da_ponta(self):
+        self.assertEqual(self.desenhado((-2500.0, 1000.0, 0.0))["segmentos"][0][0], 400.0)
+
+    def test_linhas_do_texto_nao_se_encostam(self):
+        item = self.desenhado((0.0, 1000.0, 0.0))
+        ys = {round(y, 1) for p in fe.primitivas(item) for y in (p[2], p[4]) if y < -61}  # abaixo dos traços
+        faixas = sorted(ys, reverse=True)
+        self.assertGreater(max(a - b for a, b in zip(faixas, faixas[1:])), 14)
+
+    def test_de_volta_em_cima_do_eletroduto_perde_a_chamada_e_segue_a_linha(self):
+        item = self.desenhado((800.0, 60.0, 90.0))
+        self.assertEqual((item["posicao"], item["chamada"]), ((2800.0, 0.0, 0.0), False))
+
+    def test_acompanha_o_eletroduto_movido(self):
+        item = self.desenhado((0.0, 1000.0, 0.0), base=trecho((0, 500), (4000, 500), TOMADA))
+        self.assertEqual(item["posicao"], (2000.0, 1500.0, 0.0))
+
+    def test_fica_no_lugar_quando_o_circuito_muda(self):
+        item = self.desenhado((0.0, 1000.0, 0.0), base=trecho((0, 0), (4000, 0), LUZ))
+        self.assertEqual((item["posicao"], item["textos"][0]["linhas"]), ((2000.0, 1000.0, 0.0), ["C1", "#1,5"]))
+
+    def test_eletroduto_refeito_no_mesmo_lugar_tem_outro_nome(self):
+        item = self.desenhado((0.0, 1000.0, 0.0), base=trecho((0, 0), (4000, 0), TOMADA, dono="E9"))
+        self.assertEqual(item["posicao"], (2000.0, 1000.0, 0.0))
+
+    def test_nao_vale_para_outro_eletroduto_nem_outro_pavimento(self):
+        longe = trecho((0, 5000), (4000, 5000), TOMADA, dono="E9")
+        self.assertIsNone(self.desenhado((0.0, 1000.0, 0.0), base=longe)["lugar"])
+        self.assertIsNone(self.desenhado((0.0, 1000.0, 0.0), pavimento="1º")["lugar"])
+
+    def test_dois_trechos_do_mesmo_eletroduto_cada_um_com_o_seu(self):
+        trechos = [self.TRECHO, trecho((4000, 0), (4000, 5000), LUZ)]
+        dois = [self.ajuste((0.0, 1000.0, 0.0)), dict(self.ajuste((900.0, 0.0, 0.0)), de=(4000, 0), ate=(4000, 5000),
+                                                      lista=fe.grupos(LUZ))]
+        posicoes = {i["circuitos"][0]: i["posicao"] for i in fe.desenhar(trechos, ajustes=list(reversed(dois)))}
+        self.assertEqual(posicoes, {"C2": (2000.0, 1000.0, 0.0), "C1": (4900.0, 2500.0, 0.0)})
+
+    def test_as_automaticas_desviam_da_escolhida(self):
+        vizinho = trecho((0, 1000), (4000, 1000), LUZ, dono="E2")
+        item = next(i for i in fe.desenhar([self.TRECHO, vizinho], ajustes=[self.ajuste((0.0, 1000.0, 0.0))])
+                    if i["dono"] == "E2")
+        escolhida = next(i for i in fe.desenhar([self.TRECHO], ajustes=[self.ajuste((0.0, 1000.0, 0.0))]))
+        self.assertFalse(fe.cruzam(item["area"], escolhida["area"]))
+
+    def test_texto_nunca_fica_de_cabeca_para_baixo(self):
+        self.assertEqual([fe.angulo_legivel(a) for a in (0, 90, 180, 270, -90, 360, 135)], [0, 90, 0, 90, 90, 0, -45])
+
+    def test_primitivas_em_volta_da_posicao(self):
+        """O objeto gira e anda pelo meio das marcas; os textos saem em traços, no mesmo objeto."""
+        perto = fe.primitivas(self.desenhado((0.0, 1000.0, 0.0)), chamada=False)
+        longe = fe.primitivas(self.desenhado((3000.0, 2000.0, 90.0)), chamada=False)
+        self.assertEqual([[round(v, 3) for v in p[1:]] for p in perto], [[round(v, 3) for v in p[1:]] for p in longe])
+        xs = [v for p in perto for v in (p[1], p[3])]
+        self.assertAlmostEqual(min(xs), -max(xs), delta=30)
+        self.assertGreater(len(perto), 12)
+        self.assertEqual(len(fe.primitivas(self.desenhado((0.0, 1000.0, 0.0)))), len(perto) + 2)
+
+    def test_todas_as_letras_da_planta_tem_traco(self):
+        from freecad.Circuits.core.simbolos import texto_em_tracos
+        for letra in "C0123456789#,abc/":
+            self.assertTrue(texto_em_tracos(letra, 1.0)[1], letra)
+        self.assertNotEqual(texto_em_tracos("C", 1.0), texto_em_tracos("c", 1.0))
+
+
 class TestGeometria(unittest.TestCase):
     def test_cruzam(self):
         a = fe.retangulo(0, 0, 10, 10)

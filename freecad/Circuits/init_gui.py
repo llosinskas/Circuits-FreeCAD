@@ -138,7 +138,7 @@ CONDUIT_TOOLS = [
 ]
 TRAY_TOOLS = ["InsertCableTray", "GerarSuportes"]
 VERTICAL_TOOLS = ["SubidaVertical", "SimbolosVerticais", "DetalharVerticais", "ListaVerticais", "ProjetoPrumadas"]
-WIRING_TOOLS = ["InsertWire", "Cabo", "IdentificarFios", "RotaCircuito", "OcupacaoEletrodutos"]
+WIRING_TOOLS = ["InsertWire", "Cabo", "IdentificarFios", "AjustarFiacao", "RotaCircuito", "OcupacaoEletrodutos"]
 INFRA_TOOLS = CONDUIT_TOOLS + TRAY_TOOLS + VERTICAL_TOOLS + WIRING_TOOLS
 BOARD_SYMBOL_TOOLS = [
     "Ponto_quadro_distribuicao", "Ponto_quadro_comando", "Ponto_quadro_medicao", "Ponto_medicao_agrupada",

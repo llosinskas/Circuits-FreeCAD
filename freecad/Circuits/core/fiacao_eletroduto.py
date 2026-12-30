@@ -4,16 +4,19 @@ Em cada trecho de eletroduto, um grupo de marcas por circuito cruza a linha (fas
 e terra, as mesmas marcas da fiação dos pontos, ``core.simbologia.fiacao``), com o número do circuito
 (sem o quadro) e a seção dos cabos embaixo do grupo dele, e a letra do comando embaixo de cada retorno.
 Onde os grupos não cabem na linha, eles vão para uma linha de chamada que sai do meio do trecho.
+O lugar que o usuário escolheu (``ajustes``) vale mais que o automático.
 """
 import math
 import re
 
 from freecad.Circuits.core.ocupacao import condutores_do_circuito, numero_do_circuito
 from freecad.Circuits.core.simbologia import fiacao, lista_de_condutores
+from freecad.Circuits.core.simbolos import texto_em_tracos
 
 # Medidas em alturas de texto
 ALTURA_TRACO = 1.2  # comprimento do traço de cada condutor
 LARGURA_LETRA = 0.62  # largura média de uma letra
+ALTURA_DO_TRACADO = 0.75  # das letras em traços: a das maiúsculas num texto desta altura
 ENTRELINHA = 1.1  # de uma linha do texto à seguinte
 AFASTAMENTO_TEXTO = 0.2  # do pé dos traços ao topo do texto
 ESPACO_ENTRE_LETRAS = 0.3  # entre as letras de comando de dois retornos vizinhos
@@ -21,9 +24,12 @@ ESPACO_ENTRE_CIRCUITOS = 1.2
 SOBRA_DA_CHAMADA = 0.6  # da linha de chamada antes do primeiro e depois do último grupo
 
 MARGEM_DA_PONTA_MM = 200.0  # em cada ponta do trecho, livre para o símbolo da caixa
+MARGEM_DA_CHAMADA_MM = 400.0  # a chamada até o lugar escolhido não encosta na luminária
 POSICOES_NA_LINHA = (0.5, 0.35, 0.65, 0.2, 0.8, 0.0, 1.0)  # na parte livre do trecho, a partir do meio
 ALCANCES_DA_CHAMADA = (4.0, 6.0, 9.0, 13.0)  # altura da chamada até o eletroduto, em alturas de texto
 INCLINACAO_DA_CHAMADA = 0.6  # avanço / altura da linha inclinada
+ENCOSTO = 1.0  # em alturas de texto: solta a esta distância do eletroduto, a fiação volta para cima dele
+MESMO_LUGAR_MM = 100.0  # entre os meios de um trecho e do refeito no lugar dele, com outro nome
 CUSTO_CRUZAMENTO, CUSTO_CHAMADA, CUSTO_LINHA_CRUZADA = 10.0, 3.0, 2.0
 
 
@@ -189,6 +195,26 @@ def _area(lista, eixo, inicio, altura):
     return [eixo.ponto(inicio, baixo), eixo.ponto(fim, baixo), eixo.ponto(fim, alto), eixo.ponto(inicio, alto)]
 
 
+def area_em(lista, posicao, altura):
+    """Cantos da faixa dos grupos com o meio das marcas em ``posicao`` (x, y, ângulo)."""
+    x, y, angulo = posicao
+    giro = math.radians(angulo)
+    return _area(lista, _Eixo(x, y, math.cos(giro), math.sin(giro)), -_comprimento(lista, altura) / 2.0, altura)
+
+
+def distancia_ate(poligono, ponto):
+    """Distância do ponto ao polígono convexo; 0 dentro dele."""
+    if cruzam(poligono, [ponto, ponto]):
+        return 0.0
+    distancias = []
+    for (x1, y1), (x2, y2) in zip(poligono, poligono[1:] + poligono[:1]):
+        dx, dy = x2 - x1, y2 - y1
+        s = ((ponto[0] - x1) * dx + (ponto[1] - y1) * dy) / ((dx * dx + dy * dy) or 1.0)
+        s = min(max(s, 0.0), 1.0)
+        distancias.append(math.dist(ponto, (x1 + s * dx, y1 + s * dy)))
+    return min(distancias)
+
+
 # --- onde desenhar --------------------------------------------------------------------------------
 
 def _eixo_do_trecho(trecho):
@@ -230,6 +256,110 @@ def _em_chamada(lista, eixo, comprimento, altura):
     return candidatos
 
 
+def angulo_legivel(graus):
+    """O ângulo do texto que se lê da esquerda para a direita ou de baixo para cima: (-90, 90]."""
+    graus = (float(graus) + 90.0) % 180.0 - 90.0
+    return 90.0 if graus <= -90.0 + 1e-6 else graus + 0.0
+
+
+def _no_lugar(lista, eixo, comprimento, altura, lugar):
+    """O lugar escolhido pelo usuário, como um candidato: em cima do eletroduto, se ele a soltou ali, ou com
+    a chamada mais curta até ele.
+
+    Args:
+        lugar: (dx, dy, ângulo) do meio das marcas a partir do meio do trecho.
+    """
+    mx, my = eixo.ponto(comprimento / 2.0, 0.0)
+    x, y, total = mx + lugar[0], my + lugar[1], _comprimento(lista, altura)
+    s, t = (x - eixo.x) * eixo.ux + (y - eixo.y) * eixo.uy, (y - eixo.y) * eixo.ux - (x - eixo.x) * eixo.uy
+    if abs(t) <= ENCOSTO * altura and 0.0 <= s <= comprimento:
+        inicio = s - total / 2.0
+        return 0.0, _area(lista, eixo, inicio, altura), [], eixo, inicio
+    angulo, meia = math.radians(angulo_legivel(lugar[2])), total / 2.0 + SOBRA_DA_CHAMADA * altura
+    linha = _Eixo(x, y, math.cos(angulo), math.sin(angulo))
+    margem = min(MARGEM_DA_CHAMADA_MM, comprimento / 3.0)
+
+    def chamada(ponta):
+        px, py = linha.ponto(ponta, 0.0)
+        no_trecho = (px - eixo.x) * eixo.ux + (py - eixo.y) * eixo.uy
+        return (*eixo.ponto(min(max(no_trecho, margem), comprimento - margem), 0.0), px, py)
+
+    curta = min((chamada(-meia), chamada(meia)), key=lambda c: math.hypot(c[2] - c[0], c[3] - c[1]))
+    return (0.0, _area(lista, linha, -total / 2.0, altura),
+            [curta, (*linha.ponto(-meia, 0.0), *linha.ponto(meia, 0.0))], linha, -total / 2.0)
+
+
+def montar(lista, de, ate, altura, lugar=None, candidato=None):
+    """O desenho dos grupos ``lista`` no trecho, no ``lugar`` do usuário ou no ``candidato`` já escolhido.
+
+    Returns:
+        {'lista', 'de', 'ate', 'altura', 'lugar', 'chamada' (bool), 'linha_chamada', 'marcas',
+         'segmentos' (a chamada e as marcas), 'textos', 'area', 'posicao': (x, y, ângulo) do meio das marcas}.
+    """
+    if candidato is None:
+        candidato = _no_lugar(lista, *_eixo_do_trecho({"de": de, "ate": ate}), altura, lugar)
+    _, area, chamada, base, inicio = candidato
+    marcas, textos = _marcas(lista, base, inicio, altura)
+    return {"lista": lista, "de": de, "ate": ate, "altura": altura, "lugar": lugar, "chamada": bool(chamada),
+            "linha_chamada": chamada, "marcas": marcas, "segmentos": chamada + marcas, "textos": textos, "area": area,
+            "posicao": (*base.ponto(inicio + _comprimento(lista, altura) / 2.0, 0.0), base.angulo)}
+
+
+def _tracos_do_texto(bloco, altura):
+    """Segmentos de um texto centrado, com as outras linhas embaixo da primeira."""
+    angulo = math.radians(bloco["angulo"])
+    eixo = _Eixo(bloco["x"], bloco["y"], math.cos(angulo), math.sin(angulo))
+    segmentos = []
+    for i, linha in enumerate(bloco["linhas"]):
+        largura, tracos = texto_em_tracos(linha, ALTURA_DO_TRACADO * altura)
+        baixo = i * ENTRELINHA * altura
+        segmentos += [(*eixo.ponto(x1 - largura / 2.0, y1 - baixo), *eixo.ponto(x2 - largura / 2.0, y2 - baixo))
+                      for _, x1, y1, x2, y2 in tracos]
+    return segmentos
+
+
+def primitivas(item, chamada=True):
+    """O desenho inteiro em linhas (``core.simbolos``), com os textos em traços, no sistema do objeto: a origem
+    no meio das marcas e o x ao longo delas. Sem ``chamada``, só as marcas e os textos."""
+    x, y, angulo = item["posicao"]
+    ux, uy = math.cos(math.radians(angulo)), math.sin(math.radians(angulo))
+
+    def local(px, py):
+        return (px - x) * ux + (py - y) * uy, (py - y) * ux - (px - x) * uy
+
+    segmentos = (item["linha_chamada"] if chamada else []) + item["marcas"]
+    for bloco in item["textos"]:
+        segmentos = segmentos + _tracos_do_texto(bloco, item["altura"])
+    return [("linha", *local(x1, y1), *local(x2, y2)) for x1, y1, x2, y2 in segmentos]
+
+
+def _meio(trecho):
+    return (trecho["de"][0] + trecho["ate"][0]) / 2.0, (trecho["de"][1] + trecho["ate"][1]) / 2.0
+
+
+def lugares(pedidos, ajustes):
+    """O lugar escolhido de cada desenho, ou None: o do mesmo eletroduto (com os mesmos fios ou, senão, no
+    trecho mais perto) ou o de um trecho refeito no mesmo lugar com outro nome. Cada ajuste vale uma vez.
+
+    Args:
+        pedidos, ajustes: [{'dono', 'pavimento', 'de', 'ate', 'lista'}]; os ajustes, com 'lugar'.
+    """
+    pares = []
+    for i, pedido in enumerate(pedidos):
+        for j, ajuste in enumerate(ajustes):
+            if pedido["pavimento"] != ajuste["pavimento"]:
+                continue
+            distancia, mesmo = math.dist(_meio(pedido), _meio(ajuste)), pedido["dono"] == ajuste["dono"]
+            if mesmo or distancia <= MESMO_LUGAR_MM:
+                pares.append((not mesmo, pedido["lista"] != ajuste["lista"], distancia, i, j))
+    achados, usados = [None] * len(pedidos), set()
+    for *_, i, j in sorted(pares):
+        if achados[i] is None and j not in usados:
+            achados[i] = ajustes[j]["lugar"]
+            usados.add(j)
+    return achados
+
+
 def _melhor(candidatos, obstaculos, linhas, propria):
     """O candidato de menor custo: cobre menos textos, símbolos e outros eletrodutos."""
     def custo(candidato):
@@ -257,18 +387,23 @@ def _escolhidos(trechos):
     return list(escolhidos.values())
 
 
-def desenhar(trechos, altura=100.0, obstaculos=None):
+def _pavimento(trecho):
+    return trecho.get("pavimento", "")
+
+
+def desenhar(trechos, altura=100.0, obstaculos=None, ajustes=()):
     """Fiação de cada eletroduto na planta.
 
     Args:
         trechos: os de ``core.rede.analisar`` (as eletrocalhas não recebem marcas, só são evitadas).
         altura: altura do texto [mm]; as outras medidas acompanham.
         obstaculos: {pavimento: [polígonos]} dos símbolos e textos a não cobrir.
+        ajustes: os lugares escolhidos pelo usuário (veja ``lugares``); os outros desenhos desviam deles.
     Returns:
         [{'dono', 'pavimento', 'chamada' (bool), 'segmentos': [(x1, y1, x2, y2)], 'area' (cantos),
           'textos': [{'x', 'y' (meio da base da primeira linha), 'angulo', 'linhas'}] (o número e a seção
           de cada grupo e depois a letra de cada retorno),
-          'condutores': 'F+N+T', 'circuitos': ['C1', 'C2']}].
+          'condutores': 'F+N+T', 'circuitos': ['C1', 'C2'], e o resto de ``montar``}].
     """
     linhas, segmentos_de = {}, {}
     for trecho in trechos:
@@ -283,19 +418,29 @@ def desenhar(trechos, altura=100.0, obstaculos=None):
             preparados.append((trecho, lista, eixo, comprimento, _na_linha(lista, eixo, comprimento, altura)))
     pavs = {trecho.get("pavimento", "") for trecho, *_ in preparados}
     ocupado = {pav: _com_limites((obstaculos or {}).get(pav, [])) for pav in pavs}
+    pedidos = [{"dono": t["dono"], "pavimento": t.get("pavimento", ""), "de": t["de"], "ate": t["ate"], "lista": lista}
+               for t, lista, *_ in preparados]
+    escolhidos = lugares(pedidos, list(ajustes)) if ajustes else [None] * len(pedidos)
     resultado = {}
+
+    def guardar(ordem, trecho, item):
+        ocupado[_pavimento(trecho)].append((_limites(item["area"]), item["area"]))
+        resultado[ordem] = {"dono": trecho["dono"], "pavimento": _pavimento(trecho), **item,
+                            "condutores": condutores_do_circuito(trecho["condutores"]),
+                            "circuitos": [g["circuito"] for g in item["lista"] if g["circuito"]]}
+
+    for ordem, (trecho, lista, *_) in enumerate(preparados):
+        if escolhidos[ordem] is not None:
+            guardar(ordem, trecho, montar(lista, trecho["de"], trecho["ate"], altura, escolhidos[ordem]))
     # primeiro os que cabem na linha; as chamadas, que têm mais para onde ir, desviam deles
     for ordem, (trecho, lista, eixo, comprimento, na_linha) in sorted(enumerate(preparados), key=lambda p: not p[1][4]):
-        pav = trecho.get("pavimento", "")
+        if ordem in resultado:
+            continue
+        pav = _pavimento(trecho)
         candidatos = na_linha + _em_chamada(lista, eixo, comprimento, altura)
         regiao = _limites([p for c in candidatos for p in c[1]])
         perto = _na_regiao(regiao, ocupado[pav])
         outras = [s for s in _na_regiao(regiao, linhas.get(pav, [])) if s is not segmentos_de[id(trecho)]]
-        _, area, chamada, base, inicio = _melhor(candidatos, perto, outras, [trecho["de"], trecho["ate"]])
-        segmentos, textos = _marcas(lista, base, inicio, altura)
-        ocupado[pav].append((_limites(area), area))
-        resultado[ordem] = {
-            "dono": trecho["dono"], "pavimento": pav, "chamada": bool(chamada), "segmentos": chamada + segmentos,
-            "textos": textos, "area": area, "condutores": condutores_do_circuito(trecho["condutores"]),
-            "circuitos": [g["circuito"] for g in lista if g["circuito"]]}
+        melhor = _melhor(candidatos, perto, outras, [trecho["de"], trecho["ate"]])
+        guardar(ordem, trecho, montar(lista, trecho["de"], trecho["ate"], altura, candidato=melhor))
     return [resultado[i] for i in sorted(resultado)]

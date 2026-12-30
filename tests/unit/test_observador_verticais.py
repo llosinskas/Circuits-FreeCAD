@@ -50,6 +50,24 @@ class TestObservador(unittest.TestCase):
         self.obs.temporizador.funcao()
         self.planta.atualizar_depois_de_editar.assert_called_once()
 
+    def test_fiacao_movida_a_mao_so_refaz_a_chamada_dela(self):
+        fiacao = self.m.fiacao_planta = types.SimpleNamespace(DESENHO="DesenhoFiacao", acompanhar=mock.Mock())
+        obj = types.SimpleNamespace(State=[], Name="F1", DesenhoFiacao="{}", Document=types.SimpleNamespace(Name="D"))
+        self.obs.slotChangedObject(obj, "Shape")
+        self.assertEqual(self.obs.temporizador.iniciado, 0)
+        self.obs.slotChangedObject(obj, "Placement")
+        self.assertEqual(self.obs.temporizador.iniciado, 1)
+        modulo = "freecad.Circuits.UI.dialogs.ComponentInserter"
+        modo = types.SimpleNamespace(ComponentInsertionMode=types.SimpleNamespace(
+            _active_instance=types.SimpleNamespace(obj=obj)))
+        with mock.patch.dict(sys.modules, {modulo: modo}):
+            self.obs.temporizador.funcao()  # ainda segue o cursor
+            fiacao.acompanhar.assert_not_called()
+            modo.ComponentInsertionMode._active_instance = None
+            self.obs.temporizador.funcao()
+        self.assertEqual(fiacao.acompanhar.call_args[0][1], {"F1"})
+        self.planta.atualizar_depois_de_editar.assert_not_called()
+
     def test_ignora_o_que_o_desfazer_muda(self):
         """O passo automático também se desfaz: refazê-lo prenderia o Ctrl+Z e apagaria o Refazer."""
         self.eletroduto.Document.Transacting = True

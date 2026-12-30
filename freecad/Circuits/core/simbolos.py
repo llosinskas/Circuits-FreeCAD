@@ -11,6 +11,7 @@ A origem (0, 0) é o ponto de inserção: o encosto na parede, para tomadas e
 arandelas, ou o centro, para pontos de teto.
 """
 import math
+import unicodedata
 
 TOMADA = "Tomada"
 ENERGIA = "Energia"
@@ -578,16 +579,22 @@ _TRACOS = {
     ",": (0.15, [[(0.15, 0.1), (0.15, 0), (0, -0.17)]]),
     ".": (0.1, [[(0.05, 0), (0.05, 0.1)]]),
     "-": (0.4, [[(0, 0.4), (0.4, 0.4)]]),
+    "+": (0.4, [[(0, 0.4), (0.4, 0.4)], [(0.2, 0.2), (0.2, 0.6)]]),
+    "/": (0.4, [[(0, 0), (0.4, 1)]]),
+    "_": (0.5, [[(0, 0), (0.5, 0)]]),
+    "#": (0.6, [[(0.12, 0), (0.24, 1)], [(0.36, 0), (0.48, 1)], [(0, 0.33), (0.56, 0.33)], [(0.04, 0.67), (0.6, 0.67)]]),
+    "C": (0.6, [[(0.6, 0.8), (0.42, 1), (0.18, 1), (0, 0.8), (0, 0.2), (0.18, 0), (0.42, 0), (0.6, 0.2)]]),
 }
 
 
 def texto_em_tracos(texto, altura):
     """(largura, linhas) do texto desenhado com traços, a partir de (0, 0) na base da primeira letra.
 
-    Maiúsculas saem como minúsculas; o caractere sem desenho é ignorado.
+    A maiúscula sem desenho sai minúscula, sem acento; o outro caractere sem desenho é ignorado.
     """
     linhas, x = [], 0.0
-    letras = [_TRACOS[c] for c in str(texto).lower() if c in _TRACOS]
+    sem_acento = unicodedata.normalize("NFD", str(texto))
+    letras = [_TRACOS[c] for c in (c if c in _TRACOS else c.lower() for c in sem_acento) if c in _TRACOS]
     for largura, polilinhas in letras:
         for pontos in polilinhas:
             linhas += [("linha", (x + x1) * altura, y1 * altura, (x + x2) * altura, y2 * altura)

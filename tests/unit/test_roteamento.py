@@ -1,5 +1,6 @@
 """Rota dos cabos pela infraestrutura e ocupação dos eletrodutos no documento (services/roteamento.py)."""
 import importlib
+import math
 import sys
 import types
 import unittest
@@ -8,7 +9,9 @@ from unittest import mock
 from tests import ROOT  # noqa: F401  (configura o caminho do pacote)
 
 MODULOS_FREECAD = ("FreeCAD", "FreeCADGui", "Part", "Draft", "Sketcher", "Spreadsheet")
-RECARREGAR = ("freecad.Circuits.services.roteamento", "freecad.Circuits.services.rede",
+RECARREGAR = ("freecad.Circuits.services.roteamento", "freecad.Circuits.services.fiacao_planta",
+              "freecad.Circuits.objects.ponto",
+              "freecad.Circuits.services.rede",
               "freecad.Circuits.services.bandejas", "freecad.Circuits.services.eletrodutos",
               "freecad.Circuits.services.pavimentos", "freecad.Circuits.services.alinhamento",
               "freecad.Circuits.services.planilhas", "freecad.Circuits.services.tomadas",
@@ -18,6 +21,26 @@ RECARREGAR = ("freecad.Circuits.services.roteamento", "freecad.Circuits.services
 class Vetor:
     def __init__(self, x, y, z=0.0):
         self.x, self.y, self.z = x, y, z
+
+
+class Giro:
+    """Rotação em Z."""
+
+    def __init__(self, _eixo=None, angulo=0.0):
+        self.angulo = angulo
+        self.Q = (0.0, 0.0, math.sin(math.radians(angulo / 2)), math.cos(math.radians(angulo / 2)))
+
+    def multVec(self, v):
+        a = math.radians(self.angulo)
+        return Vetor(v.x * math.cos(a) - v.y * math.sin(a), v.x * math.sin(a) + v.y * math.cos(a), v.z)
+
+    def toEuler(self):
+        return self.angulo, 0.0, 0.0
+
+
+class Lugar:
+    def __init__(self, base=None, giro=None):
+        self.Base, self.Rotation = base or Vetor(0, 0), giro or Giro()
 
 
 class Identidade:
@@ -38,12 +61,21 @@ class Documento:
         self.Objects = [o for o in self.Objects if o.Name != nome]
 
     def addObject(self, tipo, nome):
-        planilha = Planilha(nome)
+        self.criados = getattr(self, "criados", 0) + 1
+        planilha = Planilha(nome if self.criados == 1 else f"{nome}{self.criados:03d}")
         self.Objects.append(planilha)
         return planilha
 
     def recompute(self):
         self.recomputado += 1
+
+    HasPendingTransaction = False
+
+    def openTransaction(self, nome):
+        self.passos = getattr(self, "passos", []) + [nome]
+
+    def commitTransaction(self):
+        pass
 
 
 class Planilha:
@@ -76,11 +108,12 @@ def ponto(nome, simbolo, x, y, altura, circuito="1", **extra):
 class TestRoteamento(unittest.TestCase):
     def setUp(self):
         falsos = {nome: mock.MagicMock(name=nome) for nome in MODULOS_FREECAD}
-        falsos["FreeCAD"].Vector = Vetor
+        falsos["FreeCAD"].Vector, falsos["FreeCAD"].Rotation, falsos["FreeCAD"].Placement = Vetor, Giro, Lugar
         self.patch = mock.patch.dict(sys.modules, falsos)
         self.patch.start()
         for nome in RECARREGAR:
             sys.modules.pop(nome, None)
+        importlib.import_module("freecad.Circuits.services.fiacao_planta")  # o do pacote pode ser o de outro teste
         self.s = importlib.import_module("freecad.Circuits.services.roteamento")
         # quadro em (0, 0); seis circuitos de tomada pelo mesmo eletroduto E1 até a caixa do fim
         self.quadro = ponto("QD", "quadro_distribuicao", 0, 0, 1500, circuito="", Descricao="QD1")
@@ -134,51 +167,100 @@ class TestRoteamento(unittest.TestCase):
             self.doc.Objects.append(obj)
             return obj
 
-        self.s.Draft.make_text.side_effect = texto
+        self.s.fiacao_planta.Draft.make_text.side_effect = texto
         return criados
 
     def _marcas(self):
         return [o for o in self.doc.Objects if hasattr(o, "Condutores")]
 
-    def test_fiacao_no_eletroduto_separada_por_circuito(self):
+    def test_fiacao_no_eletroduto_num_objeto_so(self):
+        """Os traços, os números e a chamada andam juntos."""
         textos = self._textos()
         self.assertEqual(self.s.identificar_fios(self.doc), 1)
         desenho, = self._marcas()
         self.assertEqual((desenho.fios_trecho, desenho.Condutores), ("E1", "6F+6N+6T"))
-        self.assertEqual([t.Text for t in textos], [[f"C{n}", "#2,5"] for n in range(1, 7)])  # um por circuito
-        self.assertTrue(all(t.fios_trecho == "E1" and t.ViewObject.Justification == "Center" for t in textos))
+        self.assertEqual(desenho.Label, "Fiação C1 C2 C3 C4 C5 C6 Eletroduto E1")
+        self.assertEqual(textos, [])
 
     def test_repetir_a_fiacao_sem_mudanca_mantem_os_desenhos(self):
-        textos = self._textos()
         self.s.identificar_fios(self.doc)
-        antes, criados = list(self.doc.Objects), len(textos)
+        antes = list(self.doc.Objects)
         self.assertEqual(self.s.identificar_fios(self.doc), 1)
-        self.assertEqual((self.doc.Objects, self.doc.removidos, len(textos)), (antes, [], criados))
+        self.assertEqual((self.doc.Objects, self.doc.removidos), (antes, []))
 
-    def test_circuito_mudado_so_troca_o_texto_dele(self):
-        textos = self._textos()
+    def test_circuito_mudado_troca_o_desenho(self):
         self.s.identificar_fios(self.doc)
+        antigo, = self._marcas()
         self.tomadas[5].Circuito = "9"
         self.s.identificar_fios(self.doc)
-        self.assertEqual(self.doc.removidos, [textos[5].Name])
-        self.assertEqual([t.Text for t in textos[6:]], [["C9", "#2,5"]])
+        self.assertEqual(self.doc.removidos, [antigo.Name])
+        self.assertIn("C9", self._marcas()[0].Label)
 
     def test_atualizar_so_refaz_a_fiacao_que_existe(self):
-        textos = self._textos()
-        self.assertEqual(self.s.atualizar_fios(self.doc), 0)
-        self.assertEqual(textos, [])
+        self.assertEqual((self.s.atualizar_fios(self.doc), self._marcas()), (0, []))
         self.s.identificar_fios(self.doc)
         self.tomadas[0].Circuito = "9"
         self.assertEqual(self.s.atualizar_fios(self.doc), 1)
-        self.assertEqual(textos[-1].Text, ["C9", "#2,5"])
+        self.assertIn("C9", self._marcas()[0].Label)
 
-    def test_eletrocalha_continua_com_o_texto(self):
+    def _na_planta(self, obj):
+        return obj.Placement.Base.x, obj.Placement.Base.y, obj.Placement.Rotation.angulo
+
+    def test_fiacao_movida_pelo_usuario_fica_onde_ele_pos(self):
+        self.s.identificar_fios(self.doc)
+        desenho, = self._marcas()
+        desenho.Placement = Lugar(Vetor(2000, 1500))
+        self.s.identificar_fios(self.doc)
+        self.assertEqual(self._na_planta(self._marcas()[0]), (2000, 1500, 0))
+        self.tomadas[5].Circuito = "9"  # e continua quando os fios mudam
+        self.s.identificar_fios(self.doc)
+        self.assertEqual(self._na_planta(self._marcas()[0]), (2000, 1500, 0))
+        self.assertIn("C9", self._marcas()[0].Label)
+
+    def test_movida_a_mao_ganha_a_chamada_sem_refazer_as_outras(self):
+        fp = self.s.fiacao_planta
+        self.s.identificar_fios(self.doc)
+        desenho, = self._marcas()
+        self.assertEqual(fp.acompanhar(self.doc, [desenho.Name]), 0)
+        desenho.Placement = Lugar(Vetor(2000, 1500))
+        self.assertEqual(fp.acompanhar(self.doc, [desenho.Name, "Apagado"]), 1)
+        self.assertEqual((self._marcas(), fp.dados(desenho)["chamada"]), ([desenho], True))
+        self.assertEqual(fp.acompanhar(self.doc, [desenho.Name]), 0)  # o lugar agora é o dela
+        self.s.identificar_fios(self.doc)
+        self.assertEqual(self._marcas(), [desenho])  # refeita na planta, é a mesma
+
+    def test_soltar_volta_ao_automatico(self):
+        fp = self.s.fiacao_planta
+        self.s.identificar_fios(self.doc)
+        automatica = self._na_planta(self._marcas()[0])
+        fp.por_no_lugar(self._marcas()[0], 2000, 1500, 90)
+        self.assertEqual(self._na_planta(self._marcas()[0]), (2000, 1500, 90))
+        fp.soltar(self._marcas()[0])
+        self.s.identificar_fios(self.doc)
+        self.assertEqual(self._na_planta(self._marcas()[0]), automatica)
+
+    def test_acha_a_fiacao_sob_o_clique(self):
+        fp = self.s.fiacao_planta
+        self.s.identificar_fios(self.doc)
+        desenho, = self._marcas()
+        fp.por_no_lugar(desenho, 2000, 1500, 0)
+        self.assertIs(fp.no_ponto(self.doc, 2000, 1450), desenho)
+        self.assertIsNone(fp.no_ponto(self.doc, 2000, 2500))
+        self.assertIs(fp.no_ponto(self.doc, 2000, 1600, tolerancia=100), desenho)
+        desenho.ViewObject = types.SimpleNamespace(Visibility=False)
+        self.assertIsNone(fp.no_ponto(self.doc, 2000, 1450))
+
+    def test_eletrocalha_continua_com_o_texto_e_guarda_o_lugar(self):
         textos = self._textos()
         resultado = {"trechos": [{"dono": "B1", "tipo": "bandeja", "comprimento": 3.0, "de": (0, 0), "ate": (3000, 0),
                                   "condutores": [{"secao": 2.5, "funcao": "fase", "circuito": "C1"}]}]}
         self.assertEqual(self.s.identificar_fios(self.doc, resultado), 1)
-        self.assertEqual(textos[0].Text, ["C1 · 1 cabo"])
-        self.assertEqual(self._marcas(), [])
+        self.assertEqual((textos[0].Text, self._marcas()), (["C1 · 1 cabo"], []))
+        textos[0].Placement = Lugar(Vetor(500, 900))
+        self.s.identificar_fios(self.doc, resultado)
+        self.assertEqual(self._na_planta(textos[-1]), (500, 900, 0))
+        self.assertEqual(self.s.identificar_fios(self.doc, resultado), 1)
+        self.assertEqual(len(textos), 2)
 
     def test_identificacao_dos_pontos_e_obstaculo(self):
         texto = types.SimpleNamespace(Name="Id1", Text=["C1 · 100 VA", "#2,5 F+N+T"], identificacao_de="T1",

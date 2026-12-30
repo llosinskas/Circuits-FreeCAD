@@ -378,6 +378,7 @@ Depois ela cria as caixas de passagem nas derivações, aumenta o diâmetro pela
 - **Fios e rotas > Ocupação eletrodutos** conta os condutores de cada trecho (fases, neutro, terra e retornos de todos os circuitos que passam ali) e confere o diâmetro pela taxa de ocupação da NBR 5410 (6.2.11.1.6): no máximo 53 % da seção interna com um cabo, 31 % com dois e 40 % com três ou mais. Vale o trecho mais cheio de cada eletroduto. Grava a planilha *Ocupação dos eletrodutos* (desenhado, cabos, condutores, circuitos, área, ocupação, sugerido) e oferece aumentar os eletrodutos pequenos para o diâmetro sugerido, refazendo os rótulos `Ø`; se você recusar, eles ficam selecionados. O flexível corrugado tem seção livre menor que o rígido.
 - Nas eletrocalhas a norma não dá uma taxa: a planilha mostra a área ocupada sobre a seção útil (largura × aba) e a largura de uma camada única de cabos, com 40 % só como referência.
 - **Fios e rotas > Fiação nos eletrodutos** desenha sobre cada eletroduto a simbologia da NBR 5444, um grupo de traços por circuito: fase (traço simples), neutro (L invertido), retorno (bandeirinha) e terra (T), com o número do circuito (`C1`) e a seção (`#2,5`) embaixo do grupo e, embaixo de cada retorno, a letra do comando dele (`a`, `b`). No trecho curto, ou onde o texto cairia em cima de uma parede ou de um símbolo, os grupos vão para uma linha de chamada ao lado. Na eletrocalha ficam os circuitos e o total de cabos (`C1, C2 · 9 cabos`). Trechos do mesmo eletroduto com os mesmos fios levam um desenho só. Tudo fica na pasta *Fiação* do pavimento e se refaz sozinho quando o circuito, o comando ou o eletroduto muda; repetir o comando apaga e desenha de novo, e a legenda explica as marcas.
+- **Fios e rotas > Ajustar fiação** (atalho `A, F`) tira da frente a fiação que atrapalha a leitura da planta ou da folha: clique nela, leve ao lugar novo e clique de novo; continue com as outras e termine com ESC. A linha de chamada até o eletroduto é refeita sozinha; em cima do eletroduto, a fiação corre por ele, sem chamada. **R** gira, **V** volta ao lugar automático. O lugar fica guardado, mesmo quando o circuito muda ou a fiação é refeita. Também dá para mover o desenho como qualquer objeto. Nas folhas já montadas, use depois **Atualizar folhas**.
 
 ### Mudar a altura no meio do eletroduto (como no Revit)
 
@@ -653,7 +654,7 @@ Os botões com seta (▾) abrem uma lista; o botão mostra o último item usado.
 | Barra | Botões |
 |---|---|
 | Planta elétrica | Projeto ▾, Ambientes ▾, Tomadas ▾, Energia ▾, Iluminação ▾, Comandos ▾, Circuitos ▾, SPDA e aterramento ▾ |
-| Infraestrutura | Eletrodutos ▾, Eletrocalhas ▾, Verticais ▾ (subidas, descidas e prumadas), Fios e rotas ▾ (fiação automática, fiação, fiação nos eletrodutos, rota, ocupação) |
+| Infraestrutura | Eletrodutos ▾, Eletrocalhas ▾, Verticais ▾ (subidas, descidas e prumadas), Fios e rotas ▾ (fiação automática, fiação, fiação nos eletrodutos, ajustar fiação, rota, ocupação) |
 | Quadros e documentos | Quadros ▾, Medição ▾, Dados do quadro ▾ (planilhas, fases, quadro de cargas, componentes), Montar circuitos, Diagramas ▾, Cálculos ▾, Documentos ▾, Folhas ▾ |
 | Modelo e biblioteca | Modelo 3D ▾, BIM e IFC ▾, Biblioteca ▾, Apoiar |
 
