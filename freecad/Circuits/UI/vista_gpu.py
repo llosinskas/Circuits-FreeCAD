@@ -30,6 +30,8 @@ ESPERA_NAVEGACAO_MS = 16  # enquanto a vista gira sozinha (cubo, animação)
 PARADA_NAVEGACAO = 30  # tantas esperas sem mudança encerram o acompanhamento
 ESPERA_DA_ARVORE_S = 1.0
 FOLGA_CLIQUE_PX = 4
+# a partir do 26.3 a vista normal junta os movimentos do mouse e só os entrega à ferramenta no quadro seguinte
+VERSAO_QUE_JUNTA, ESPERA_MOVIMENTO_MS = 26, 15
 COR_AREA_DENTRO, COR_AREA_TOCA = (30, 100, 220), (30, 150, 60)
 FUNDO = (0.95, 0.96, 0.98, 1.0)
 QUADROS_COMPARACAO = 40
@@ -116,7 +118,18 @@ class _Quadro(QtWidgets.QWidget):
             cor.setAlpha(40)
             pintor.setBrush(cor)
             pintor.drawRect(QtCore.QRectF(*(QtCore.QPointF(*p) for p in self.janela._area)).normalized())
+        if self.janela._nome_snap:
+            self._escrever_snap(pintor, *self.janela._nome_snap)
         pintor.end()
+
+    def _escrever_snap(self, pintor, nome, cursor):
+        medida = pintor.fontMetrics()
+        largura, altura = medida.horizontalAdvance(nome) + 10, medida.height() + 4
+        x, y = manipulacao_gpu.lugar_do_nome(cursor, (largura, altura), (self.width(), self.height()))
+        cor = QtGui.QColor(*(int(255 * v) for v in manipulacao_gpu.COR_SNAP))
+        pintor.fillRect(QtCore.QRectF(x, y, largura, altura), cor)
+        pintor.setPen(QtGui.QColor(255, 255, 255))
+        pintor.drawText(QtCore.QPointF(x + 5, y + 2 + medida.ascent()), nome)
 
 
 class Janela(QtWidgets.QWidget):
@@ -145,6 +158,8 @@ class Janela(QtWidgets.QWidget):
         self._havia_ferramenta, self._camera_posta = False, None
         self._selecionou_em = -ESPERA_DA_ARVORE_S  # hora da última mudança na seleção
         self._clique_na_ferramenta = False  # o botão foi apertado nela e ainda não foi solto
+        self._cursor_na_ferramenta, self._nome_snap = None, None  # (x, y); (nome, (x, y)) escrito ao lado do cursor
+        self._invadida, self._perdidos = None, []  # vista normal que a árvore pôs na frente; o mouse que caiu nela
         self.tempos = {}
 
         self.desenhista = render_gpu.Desenhista("bgra8unorm")
@@ -186,6 +201,11 @@ class Janela(QtWidgets.QWidget):
         self._espera_realce = QtCore.QTimer(self)
         self._espera_realce.setSingleShot(True)
         self._espera_realce.timeout.connect(self._realcar)
+
+        self._espera_movimento = QtCore.QTimer(self)
+        self._espera_movimento.setSingleShot(True)
+        self._espera_movimento.timeout.connect(self._movimento_entregue)
+        self._junta_movimentos = int(App.Version()[0]) >= VERSAO_QUE_JUNTA
 
         self._ronda = QtCore.QTimer(self)
         self._ronda.timeout.connect(self._rondar)
@@ -489,6 +509,9 @@ class Janela(QtWidgets.QWidget):
         """Desenha por cima da cena o que a ferramenta mostra; ao acabar, limpa."""
         if ferramenta and not self._havia_ferramenta:
             self._apontar()
+            self.canvas.setCursor(QtCore.Qt.CrossCursor)
+        elif self._havia_ferramenta and not ferramenta:
+            self.canvas.unsetCursor()
         self._havia_ferramenta = ferramenta
         modo = ComponentInsertionMode._active_instance
         obj = modo.obj if ferramenta and modo is not None and modo.is_active else None
@@ -499,13 +522,24 @@ class Janela(QtWidgets.QWidget):
             self._na_mao, self._peca_na_mao = nomes, None
             self._espera.start(0)  # o símbolo fixado entra logo na cena
         if not ferramenta:
+            self._nome_snap = self._cursor_na_ferramenta = None
             self._por_cima([])
             self._camera_posta = None
             return
-        desenhos = self.ponte.desenhos(self.camera, self._mm_por_px())
+        preso = self.ponte.snap()
+        self._nomear_snap(preso[0] if preso else None, self._cursor_na_ferramenta)
+        desenhos = self.ponte.desenhos(self.camera, self._mm_por_px(), preso)
         if partes and hasattr(obj, "Placement"):
             desenhos.append(self._desenho_na_mao(obj, partes))
         self._por_cima(desenhos)
+
+    def _movimento_entregue(self):
+        if not self._fechada and self._na_frente():
+            self._mostrar_ferramenta(self.ponte.ferramenta())
+
+    def _nomear_snap(self, tipo, cursor):
+        nome = manipulacao_gpu.NOMES_SNAP.get(tipo)
+        self._nome_snap = (nome, cursor) if nome and cursor else None
 
     def _desenho_na_mao(self, obj, partes):
         """O objeto que segue o cursor; a forma só é lida de novo quando ele gira."""
@@ -569,9 +603,10 @@ class Janela(QtWidgets.QWidget):
         linhas = [linha for peca, base in self._levados
                   for linha in manipulacao_gpu.arestas(peca, (arraste.dx, arraste.dy, 0.0), arraste.graus, base)]
         desenhos = [{"linhas": linhas, "cor": manipulacao_gpu.COR_MOVENDO, "largura": 2.0}]
+        self._nomear_snap(arraste.tipo, (x, y))
         if arraste.tipo:
             ponto = (arraste.base[0] + arraste.dx, arraste.base[1] + arraste.dy, self._cota)
-            desenhos.append({"linhas": manipulacao_gpu.marcador(ponto, self.camera, self._mm_por_px()),
+            desenhos.append({"linhas": manipulacao_gpu.marcador(ponto, self.camera, self._mm_por_px(), arraste.tipo),
                              "cor": manipulacao_gpu.COR_SNAP, "largura": 2.0})
         self._por_cima(desenhos)
         self.situacao.setText(f"Mover: {arraste.dx:.0f}; {arraste.dy:.0f} mm. "
@@ -580,6 +615,7 @@ class Janela(QtWidgets.QWidget):
 
     def _soltar(self, aplicar):
         arraste, self._arraste, self._agarrado, self._levados = self._arraste, None, None, []
+        self._nome_snap = None
         self._por_cima([])
         if aplicar and (arraste.dx or arraste.dy or arraste.graus):
             quantos = manipulacao.mover(self.doc, self._objetos_selecionados(), arraste.dx, arraste.dy,
@@ -594,6 +630,8 @@ class Janela(QtWidgets.QWidget):
         if self._fechada or (alvo is self.canvas and self.navegacao.entregando):
             return False
         tipo, eventos = evento.type(), QtCore.QEvent
+        if alvo is self._invadida:
+            return self._guardar_perdido(evento)
         if alvo is not self.canvas:  # o mouse no cubo: ele faz o trabalho, a cena só acompanha
             if tipo in (eventos.MouseButtonPress, eventos.MouseButtonRelease, eventos.Wheel):
                 if tipo == eventos.MouseButtonPress and not self._segue.isActive():
@@ -638,7 +676,10 @@ class Janela(QtWidgets.QWidget):
                              self.desenhista.cena["centro"])
         finally:
             self._voltar_para_a_frente()
+        self._cursor_na_ferramenta = (x, y)
         self._mostrar_ferramenta(self.ponte.ferramenta())
+        if movimento and self._junta_movimentos and not self._espera_movimento.isActive():
+            self._espera_movimento.start(ESPERA_MOVIMENTO_MS)
         return True
 
     def _mouse(self, evento, x, y):
@@ -816,6 +857,8 @@ class Janela(QtWidgets.QWidget):
             self._fechada = True
             self._espera.stop()
             self._espera_realce.stop()
+            self._espera_movimento.stop()
+            self._proteger_vista(False)
             self._ronda.stop()
             self._segue.stop()
             self.navegacao.fechar()
@@ -848,17 +891,55 @@ class Janela(QtWidgets.QWidget):
         elif time.perf_counter() - self._selecionou_em < ESPERA_DA_ARVORE_S and self.ponte.e_a_vista(aba, self.area):
             # no 1.1, a árvore traz para a frente a vista 3D do objeto que acabou de ser selecionado
             self.area.setUpdatesEnabled(False)  # sem piscar
+            self._proteger_vista(True)
             QtCore.QTimer.singleShot(0, self._voltar_da_vista)
 
     def _voltar_da_vista(self):
         self.area.setUpdatesEnabled(True)
+        self._proteger_vista(False)
+        perdidos, self._perdidos = self._perdidos, []
         if not self._fechada and self.ponte.e_a_vista(self.area.activeSubWindow(), self.area):
-            self.mostrar_aba()  # só se, nesse meio tempo, não veio outra aba
+            self._voltar_com_o_foco()  # só se, nesse meio tempo, não veio outra aba
+            for tipo, lugar, *resto in perdidos:
+                local = QtCore.QPointF(self.canvas.mapFromGlobal(lugar.toPoint()))
+                QtWidgets.QApplication.sendEvent(self.canvas, QtGui.QMouseEvent(tipo, local, lugar, *resto))
+
+    def _proteger_vista(self, sim):
+        """O mouse que cair na vista normal enquanto ela está na frente sem ninguém pedir fica guardado para a aba.
+
+        A câmera dela está onde a ponte a deixou, então a ferramenta prenderia longe do cursor.
+        """
+        if self._invadida is not None:
+            try:
+                self._invadida.removeEventFilter(self)
+            except RuntimeError:
+                pass  # a vista normal já foi fechada
+            self._invadida = None
+        if sim:
+            self._invadida = self.ponte.area()
+            if self._invadida is not None:
+                self._invadida.installEventFilter(self)
+
+    def _guardar_perdido(self, evento):
+        eventos = QtCore.QEvent
+        if self.ponte.entregando or evento.type() not in (eventos.MouseButtonPress, eventos.MouseMove,
+                                                          eventos.MouseButtonRelease, eventos.MouseButtonDblClick):
+            return False
+        lugar = evento.globalPosition() if hasattr(evento, "globalPosition") else evento.screenPos()
+        self._perdidos.append((evento.type(), lugar, evento.button(), evento.buttons(), evento.modifiers()))
+        return True
+
+    def _voltar_com_o_foco(self):
+        """A aba volta para a frente sem tirar o foco do campo em que o usuário digita (o comprimento, no Draft)."""
+        foco = QtWidgets.QApplication.focusWidget()
+        self.mostrar_aba()
+        if foco is not None and not self.area.isAncestorOf(foco):
+            foco.setFocus()
 
     def _voltar_para_a_frente(self):
         self.area.setUpdatesEnabled(True)
         if not self._fechada and not self._na_frente():
-            self.mostrar_aba()
+            self._voltar_com_o_foco()
 
     def _troca_pedida(self, *_):
         """O usuário clicou numa aba: a próxima troca é dele."""

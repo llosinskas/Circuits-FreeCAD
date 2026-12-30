@@ -16,6 +16,33 @@ COR_MOVENDO = (0.11, 0.55, 0.95)
 ROTULOS = {"vertice": "Snap: vértice", "meio": "Snap: ponto médio", "aresta": "Snap: aresta/parede",
            "alinhado": "Snap: alinhado a símbolo", "grade": f"Snap: grade {PASSO_GRADE_MM:g} mm"}
 
+AFASTAMENTO_NOME_PX = 16  # do cursor ao nome do snap
+# tipo do snap (os do Draft, ``Snapper.cursorMode``, e os de ``ROTULOS``) -> nome ao lado do cursor
+NOMES_SNAP = {
+    "endpoint": "Extremidade", "midpoint": "Meio", "center": "Centro", "angle": "Quadrante",
+    "intersection": "Interseção", "perpendicular": "Perpendicular", "passive": "Próximo", "extension": "Extensão",
+    "parallel": "Paralelo", "ortho": "Ortogonal", "grid": "Grade", "special": "Ligação",
+    "vertice": "Extremidade", "meio": "Meio", "aresta": "Próximo", "alinhado": "Alinhado", "grade": "Grade"}
+_CIRCULO = [(math.cos(a * math.pi / 8.0), math.sin(a * math.pi / 8.0)) for a in range(17)]
+_QUADRADO = [(-1, -1), (1, -1), (1, 1), (-1, 1), (-1, -1)]
+_XIS = [[(-1, -1), (1, 1)], [(-1, 1), (1, -1)]]
+# nome -> linhas do marcador, de -1 a 1: um desenho por snap, os usuais nos programas de CAD
+_MARCADORES = {
+    "Extremidade": [_QUADRADO],
+    "Meio": [[(-1, -0.8), (1, -0.8), (0, 1), (-1, -0.8)]],
+    "Centro": [_CIRCULO],
+    "Quadrante": [[(-1, 0), (0, -1), (1, 0), (0, 1), (-1, 0)]],
+    "Interseção": _XIS,
+    "Perpendicular": [[(-1, 1), (-1, -1), (1, -1)], [(-1, 0), (0, 0), (0, -1)]],
+    "Próximo": [[(-1, 1), (1, 1), (-1, -1), (1, -1), (-1, 1)]],
+    "Extensão": [[(-1, 0), (-0.5, 0)], [(-0.2, 0), (0.2, 0)], [(0.5, 0), (1, 0)], [(0, -0.4), (0, 0.4)]],
+    "Paralelo": [[(-1, -0.6), (0.4, 1)], [(-0.4, -1), (1, 0.6)]],
+    "Ortogonal": [[(-1, 1), (-1, -1), (1, -1)]],
+    "Grade": [[(-1, 0), (1, 0)], [(0, -1), (0, 1)]],
+    "Ligação": [_CIRCULO, *([(x * 0.7, y * 0.7) for x, y in linha] for linha in _XIS)],
+    "Alinhado": [[(-1, 0), (1, 0)], [(0, -1), (0, 1)], _QUADRADO],
+}
+
 
 def raio(camera, x, y, proporcao):
     """Ponto do plano da tela que passa pelo centro da câmera, sob o cursor (x, y de -1 a 1)."""
@@ -116,12 +143,24 @@ class Arraste:
 
 
 # --- O que é desenhado por cima da cena ---------------------------------------------------------------
-def marcador(ponto, camera, mm_por_px):
-    """Quadrado com um xis, do mesmo tamanho na tela em qualquer aproximação."""
+def marcador(ponto, camera, mm_por_px, tipo=None):
+    """O marcador do snap, do mesmo tamanho na tela em qualquer aproximação; sem ``tipo``, um quadrado com um xis."""
     direita, cima, _ = camera.eixos()
-    lado = MARCADOR_PX * mm_por_px
-    a, b, c, d = (np.asarray(ponto, float) + (direita * i + cima * j) * lado for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1)))
-    return [(a, b), (b, c), (c, d), (d, a), (a, c), (b, d)]
+    lado, ponto = MARCADOR_PX * mm_por_px, np.asarray(ponto, float)
+    saida = []
+    for linha in _MARCADORES.get(NOMES_SNAP.get(tipo), [_QUADRADO, *_XIS]):
+        pontos = [ponto + (direita * x + cima * y) * lado for x, y in linha]
+        saida += list(zip(pontos, pontos[1:]))
+    return saida
+
+
+def lugar_do_nome(cursor, tamanho, tela):
+    """Canto (x, y) [px] do nome do snap: abaixo e à direita do cursor ou, sem espaço, do outro lado."""
+    lugar = []
+    for posicao, medida, limite in zip(cursor, tamanho, tela):
+        canto = posicao + AFASTAMENTO_NOME_PX
+        lugar.append(canto if canto + medida <= limite else posicao - AFASTAMENTO_NOME_PX - medida)
+    return tuple(lugar)
 
 
 def arestas(peca, passo, graus=0.0, em_volta_de=(0.0, 0.0)):

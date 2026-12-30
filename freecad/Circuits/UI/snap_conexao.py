@@ -10,6 +10,9 @@ de centro ou o contorno em linha dupla) e à mesma distância da borda, o ponto 
 na perpendicular (``core.bandejas.ponto_na_borda``): onde a ponta do eletroduto vira uma
 saída de eletrocalha.
 
+O Draft só olha o objeto mais perto da câmera: vista de cima, a parede (ou a caixa 3D) por cima da
+tomada ficava com o snap. Aqui vale o símbolo ou a eletrocalha que estiver sob o cursor, mesmo encoberto.
+
 O Draft já oferece os ``SnapPoints`` no snap especial, mas como mais um candidato, e o
 mais perto do cursor ganha. Este módulo envolve o ``snapToObject`` do snapper (conferido
 no FreeCAD 1.0.2) e dá prioridade ao ponto de ligação. Qualquer erro cai no snap normal.
@@ -159,17 +162,74 @@ def ponto_de_ligacao(obj, cursor, raio=math.inf, simbolos=True, eletrocalhas=Tru
     return ponto_na_eletrocalha(obj, cursor, raio) if eletrocalhas else None
 
 
-def _cursor(snapper):
-    info = snapper.snapInfo
+def _lugar(info):
     return App.Vector(info["x"], info["y"], info["z"])
 
 
-def _objeto_sob_o_cursor(snapper):
-    info = snapper.snapInfo or {}
+def _cursor(snapper):
+    return _lugar(snapper.snapInfo)
+
+
+def _objeto(info):
     pai = info.get("ParentObject")
     if pai is not None:
         return pai.getSubObject(info.get("SubName", ""), retType=1)
     return App.ActiveDocument.getObject(info.get("Object", "")) if App.ActiveDocument else None
+
+
+def _objeto_sob_o_cursor(snapper):
+    return _objeto(snapper.snapInfo or {})
+
+
+def _vista():
+    from draftutils import gui_utils
+    return gui_utils.get_3d_view()
+
+
+def _perto_na_tela(pontos, tela):
+    """(distância na tela [px], ponto) do ponto de ligação mais perto do cursor."""
+    vista, achados = _vista(), []
+    for ponto in pontos:
+        x, y = vista.getPointOnViewport(ponto)
+        achados.append((math.hypot(x - tela[0], y - tela[1]), len(achados), ponto))
+    distancia, _ordem, ponto = min(achados)
+    return distancia, ponto
+
+
+def _ligacao_sob_o_cursor(snapper, tela, simbolos, eletrocalhas):
+    """(objeto, ponto) em que a linha prende, ou None.
+
+    O Draft só olha o primeiro objeto, o mais perto da câmera; aqui, se ele não prende, valem os outros sob o
+    cursor. O ponto que o FreeCAD dá em cada um é de um traço do símbolo, até na outra ponta dele: por isso a
+    distância à caixa é medida na tela.
+
+    Args:
+        tela: pixel do cursor na vista, ou None (sem ele, só o primeiro objeto, pelo ponto dele).
+    """
+    def prende(obj, info):
+        """(ordem, distância, ponto) ou None."""
+        ligacoes = pontos_de_ligacao(obj)
+        if not ligacoes or tela is None:
+            ponto = ponto_de_ligacao(obj, _lugar(info), snapper.radius, simbolos, eletrocalhas)
+            return None if ponto is None else (1, 0.0, ponto)
+        distancia, ponto = _perto_na_tela(ligacoes, tela)
+        return (0, distancia, ponto) if simbolos and distancia <= raio_px() else None
+
+    info = snapper.snapInfo or {}
+    primeiro = _objeto(info)
+    achado = prende(primeiro, info) if primeiro is not None else None
+    if achado is not None or tela is None:
+        return (primeiro, achado[2]) if achado is not None else None
+    vistos, achados = {primeiro.Name} if primeiro is not None else set(), []
+    for info in _vista().getObjectsInfo(tela) or ():
+        obj = _objeto(info)
+        if obj is None or obj.Name in vistos:
+            continue
+        vistos.add(obj.Name)
+        achado = prende(obj, info)
+        if achado is not None:
+            achados.append((*achado[:2], len(achados), obj, achado[2]))
+    return min(achados)[3:] if achados else None
 
 
 def _prender(snapper, ponto, lastpoint, constrain):
@@ -199,6 +259,7 @@ def instalar(snapper=None):
     if snapper is None or _instalado is snapper or not hasattr(snapper, "snapToObject"):
         return False
     original = snapper.snapToObject
+    tela = []  # [pixel do cursor] durante o snap
     livre = []  # [(cursor, ponto livre)] durante o snap do Draft, com o Próximo desligado
 
     def snap_to_object(lastpoint, active, constrain, eline, point):
@@ -206,11 +267,9 @@ def instalar(snapper=None):
         simbolos, eletrocalhas = tipos_ligados() if active and cadeado else (False, False)
         if simbolos or eletrocalhas:
             try:
-                obj = _objeto_sob_o_cursor(snapper)
-                ponto = ponto_de_ligacao(obj, _cursor(snapper), snapper.radius, simbolos,
-                                         eletrocalhas) if obj is not None else None
-                if ponto is not None:
-                    snapper.lastSnappedObject = obj
+                achado = _ligacao_sob_o_cursor(snapper, tela[-1] if tela else None, simbolos, eletrocalhas)
+                if achado is not None:
+                    snapper.lastSnappedObject, ponto = achado
                     return _prender(snapper, ponto, lastpoint, constrain)
             except Exception as erro:
                 App.Console.PrintLog(f"Circuits: snap de ligação ignorado: {erro}\n")
@@ -226,6 +285,17 @@ def instalar(snapper=None):
         return preso
 
     snapper.snapToObject = snap_to_object
+
+    procurar = getattr(snapper, "snap", None)
+    if procurar is not None:
+        def snap(screenpos, *args, **kwargs):
+            tela.append(tuple(screenpos.getValue() if hasattr(screenpos, "getValue") else screenpos))
+            try:
+                return procurar(screenpos, *args, **kwargs)
+            finally:
+                tela.pop()
+
+        snapper.snap = snap
 
     especiais = getattr(snapper, "snapToSpecials", None)
     if especiais is not None:

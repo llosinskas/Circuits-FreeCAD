@@ -74,6 +74,7 @@ class Ponte:
     def __init__(self, nome_doc):
         self.nome_doc = nome_doc
         self._posta = None  # a câmera que a ponte deixou na vista normal
+        self.entregando = False  # o evento que a vista normal está recebendo é da ponte
 
     def vista(self):
         """A vista 3D normal que as ferramentas usam, ou None."""
@@ -86,6 +87,11 @@ class Ponte:
             return ativa
         vistas = documento.mdiViewsOfType("Gui::View3DInventor")
         return vistas[0] if vistas else None
+
+    def area(self):
+        """Onde a vista normal recebe o mouse, ou None."""
+        vista = self.vista()
+        return self._area(vista) if vista is not None else None
 
     def _area(self, vista):
         """Onde a vista normal recebe o mouse."""
@@ -185,9 +191,13 @@ class Ponte:
         tela = (2.0 * px / max(area.width(), 1) - 1.0, 2.0 * (area.height() - 1 - py) / max(area.height(), 1) - 1.0)
         self._por_camera(vista, ponto + np.asarray(centro), usada, camera.altura / altura, tela)
         lugar = QtCore.QPoint(px, py)
-        QtWidgets.QApplication.sendEvent(area, QtGui.QMouseEvent(
-            evento.type(), QtCore.QPointF(lugar), QtCore.QPointF(area.mapToGlobal(lugar)), evento.button(),
-            evento.buttons(), evento.modifiers()))
+        self.entregando = True
+        try:
+            QtWidgets.QApplication.sendEvent(area, QtGui.QMouseEvent(
+                evento.type(), QtCore.QPointF(lugar), QtCore.QPointF(area.mapToGlobal(lugar)), evento.button(),
+                evento.buttons(), evento.modifiers()))
+        finally:
+            self.entregando = False
 
     def tecla(self, evento):
         vista = self.vista()
@@ -196,16 +206,29 @@ class Ponte:
                 evento.type(), evento.key(), evento.modifiers(), evento.text()))
 
     # --- o que a ferramenta mostra ------------------------------------------------------------------
-    def desenhos(self, camera, mm_por_px):
-        """Os rastreadores da vista normal e o ponto em que a inserção prendeu."""
+    def snap(self):
+        """(tipo, ponto global) em que a ferramenta prendeu, ou None."""
+        modo = ComponentInsertionMode._active_instance
+        if modo is not None and modo.is_active:
+            preso = modo._ultimo_snap if not modo.trava else None
+            if not preso or not preso["tipo"] or modo.obj is None:
+                return None
+            return preso["tipo"], (*preso["ponto"], modo.obj.Placement.Base.z)
+        snapper = getattr(Gui, "Snapper", None)
+        marca = getattr(snapper, "tracker", None)
+        if not marca or not marca.Visible or not marca.coords.point.getNum():
+            return None
+        return snapper.cursorMode, tuple(float(v) for v in marca.coords.point[0].getValue())
+
+    def desenhos(self, camera, mm_por_px, preso=None):
+        """Os rastreadores da vista normal e o marcador de onde a ferramenta prendeu (``preso``, de ``snap``)."""
         vista = self.vista()
         if vista is None:
             return []
         grades = getattr(getattr(Gui, "Snapper", None), "trackers", [[], []])[1]
         saida, marcas = cena_gpu.rastreadores(vista.getSceneGraph(), [g.switch for g in grades if g is not None])
-        modo = ComponentInsertionMode._active_instance
-        preso = modo._ultimo_snap if modo is not None and modo.is_active and not modo.trava else None
-        if preso and preso["tipo"] and modo.obj is not None:
-            marcas.append((*preso["ponto"], modo.obj.Placement.Base.z))
-        linhas = [linha for ponto in marcas for linha in regras.marcador(ponto, camera, mm_por_px)]
+        tipos = {ponto: None for ponto in marcas}
+        if preso:
+            tipos[preso[1]] = preso[0]
+        linhas = [linha for ponto, tipo in tipos.items() for linha in regras.marcador(ponto, camera, mm_por_px, tipo)]
         return saida + [{"linhas": linhas, "cor": regras.COR_SNAP, "largura": 2.0}]

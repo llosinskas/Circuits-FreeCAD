@@ -56,6 +56,10 @@ class Snapper:
             self.especiais = self.snapToSpecials(self.alvo)
         return "ponto do Draft"
 
+    def snap(self, screenpos, lastpoint=None, active=True, constrain=False, noTracker=False):
+        self.snapInfo = self.sob_o_cursor[0]
+        return self.snapToObject(lastpoint, active, constrain, None, None)
+
     def toWP(self, p):
         return p
 
@@ -74,6 +78,7 @@ class TestSnapConexao(unittest.TestCase):
         self.app = mock.MagicMock(name="FreeCAD")
         self.app.Vector = Vetor
         self.app.ParamGet.return_value.GetBool.return_value = True
+        self.app.ParamGet.return_value.GetInt.return_value = 8
         self.patch = mock.patch.dict(sys.modules, {"FreeCAD": self.app, "FreeCADGui": mock.MagicMock(),
                                                    "Draft": mock.MagicMock(), "Part": mock.MagicMock()})
         self.patch.start()
@@ -123,6 +128,48 @@ class TestSnapConexao(unittest.TestCase):
         self.assertEqual(self.snapper.snapToObject(None, True, False, None, None), "ponto do Draft")
         self.cursor_sobre("T1", 1010, 2000)
         self.assertEqual(self.snapper.snapToObject(None, False, False, None, None), "ponto do Draft")
+
+    def _pilha(self, *itens):
+        """O que está sob o cursor, do mais perto da câmera ao mais longe."""
+        infos = [{"Object": nome, "x": x, "y": y, "z": z, "Component": "Edge1"} for nome, x, y, z in itens]
+        self.snapper.sob_o_cursor = infos
+        self.vista = mock.Mock()
+        self.vista.getObjectsInfo.return_value = infos
+        self.vista.getPointOnViewport.side_effect = lambda p: (300 + (p.x - 1000) / 10, 200 + (p.y - 2000) / 10)
+        self.m._vista = lambda: self.vista
+
+    def test_parede_por_cima_nao_esconde_o_simbolo(self):
+        self._pilha(("Wire", 1010, 2000, 2800), ("Wire", 1010, 2000, 0), ("T1", 1010, 2000, 2))
+        self.assertEqual(self.snapper.snap([300, 200]), Vetor(1000, 2000, 0))
+        self.vista.getObjectsInfo.assert_called_once_with((300, 200))
+        self.assertIs(self.snapper.lastSnappedObject, self.tomada)
+        self.assertEqual(self.snapper.snap((310, 200)), "ponto do Draft")  # além do raio
+
+    def test_parede_por_cima_na_vista_inclinada_vale_o_ponto_no_simbolo(self):
+        self._pilha(("Wire", 4000, 5000, 2800), ("T1", 1010, 2000, 2))
+        self.assertEqual(self.snapper.snap((300, 200)), Vetor(1000, 2000, 0))
+
+    def test_distancia_na_tela_e_nao_do_traco_sob_o_cursor(self):
+        """O FreeCAD devolve o ponto de um traço do símbolo, que pode ser a outra ponta dele."""
+        self._pilha(("T1", 1120, 1950, 2))
+        self.assertEqual(self.snapper.snap((305, 204)), Vetor(1000, 2000, 0))
+        self._pilha(("T1", 1000, 2000, 2))
+        self.assertEqual(self.snapper.snap((306, 206)), "ponto do Draft")
+
+    def test_entre_os_encobertos_o_simbolo_mais_perto_e_antes_da_eletrocalha(self):
+        self.linha.Proxy.Type, self.linha.SnapPoints, self.linha.Placement = "Switch", [Vetor()], Colocacao(1050, 2000)
+        self._pilha(("Parede", 1010, 2000, 2800), ("Calha", 3000, 5100, 5), ("Wire", 1010, 2000, 2), ("T1", 1010, 2000, 2))
+        self.assertEqual(self.snapper.snap((300, 200)), Vetor(1000, 2000, 0))
+        self._pilha(("Parede", 3000, 5100, 2800), ("Calha", 3000, 5100, 5))
+        self.assertEqual(self.snapper.snap((300, 200)), Vetor(3000, 5150, 0))
+
+    def test_encoberto_respeita_os_botoes(self):
+        self._preferencias(SnapSimbolos=False)
+        self._pilha(("Wire", 1010, 2000, 2800), ("T1", 1010, 2000, 2))
+        self.assertEqual(self.snapper.snap((300, 200)), "ponto do Draft")
+        self._preferencias(SnapConexao=False)
+        self.snapper.snap((300, 200))
+        self.assertEqual(self.vista.getObjectsInfo.call_count, 1)  # desligado, nem procura
 
     def test_preferencia_desliga(self):
         self.app.ParamGet.return_value.GetBool.return_value = False

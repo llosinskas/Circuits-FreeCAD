@@ -104,6 +104,32 @@ class TestDesenhoPorCima(unittest.TestCase):
         self.assertAlmostEqual(np.ptp(pontos[:, 0]), 2 * m.MARCADOR_PX * 2.0)
         self.assertTrue(np.allclose(pontos.mean(axis=0), (10, 20, 0)))
 
+    def test_cada_snap_tem_um_desenho_do_mesmo_tamanho(self):
+        camera = cena_gpu.Camera()
+        camera.vista("topo")
+        vistos = {}
+        for tipo in m.NOMES_SNAP:
+            linhas = m.marcador((10, 20, 0), camera, 2.0, tipo)
+            pontos = np.array([p for par in linhas for p in par])
+            self.assertLessEqual(np.abs(pontos - (10, 20, 0)).max(), m.MARCADOR_PX * 2.0 + 1e-6, tipo)
+            self.assertGreaterEqual(np.ptp(pontos[:, :2], axis=0).max(), m.MARCADOR_PX * 2.0, tipo)
+            vistos.setdefault(m.NOMES_SNAP[tipo], set()).add(str(np.round(pontos, 3).tolist()))
+        self.assertTrue(all(len(v) == 1 for v in vistos.values()))  # o mesmo nome, o mesmo desenho
+        self.assertEqual(len({min(v) for v in vistos.values()}), len(vistos))  # nomes diferentes, desenhos diferentes
+
+    def test_snaps_do_draft_e_da_bancada_tem_nome(self):
+        draft = {"passive", "extension", "parallel", "grid", "endpoint", "midpoint", "perpendicular", "angle",
+                 "center", "ortho", "intersection", "special"}
+        self.assertLessEqual(draft | set(m.ROTULOS), set(m.NOMES_SNAP))
+
+    def test_lugar_do_nome_ao_lado_do_cursor_dentro_da_aba(self):
+        self.assertEqual(m.lugar_do_nome((100, 100), (60, 18), (800, 600)), (100 + m.AFASTAMENTO_NOME_PX,
+                                                                              100 + m.AFASTAMENTO_NOME_PX))
+        for cursor in ((795, 595), (795, 5), (3, 595)):
+            x, y = m.lugar_do_nome(cursor, (60, 18), (800, 600))
+            self.assertTrue(0 <= x <= 740 and 0 <= y <= 582, (x, y))
+            self.assertFalse(x <= cursor[0] <= x + 60 and y <= cursor[1] <= y + 18)  # não cobre o cursor
+
     def test_linhas_para_a_placa_sem_o_centro(self):
         bloco = m.bloco([{"linhas": [((1, 2, 3), (4, 5, 6))], "cor": (1, 0, 0), "largura": 2.0}], (1, 2, 3))
         self.assertEqual(bloco.dtype, cena_gpu.LINHA)

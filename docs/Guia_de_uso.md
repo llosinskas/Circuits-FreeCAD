@@ -177,7 +177,7 @@ Coloque o quadro de distribuição com **Quadros ▾ > Quadro de distribuição*
 
 **À mão:**
 
-1. Com nada selecionado, **Eletrodutos ▾ > Eletroduto** abre a ferramenta de linha. Desenhe do quadro até as caixas. O **snap de ligação** prende a ponta direto na caixa do símbolo quando o cursor chega perto do ponto de ligação dele (poucos pixels, o mesmo raio de snap do Draft); passar sobre a borda do símbolo não puxa a linha. Se ele atrapalhar, desligue no botão **Snap nos componentes**, na barra *Snap* (dá para clicar no meio da linha). O botão ao lado, **Controle do snap**, muda o raio em pixels e escolhe onde a linha prende; com muita coisa no desenho, use a escolha pronta **Só componentes**.
+1. Com nada selecionado, **Eletrodutos ▾ > Eletroduto** abre a ferramenta de linha. Desenhe do quadro até as caixas. O **snap de ligação** prende a ponta direto na caixa do símbolo quando o cursor chega perto do ponto de ligação dele (poucos pixels, o mesmo raio de snap do Draft); passar sobre a borda do símbolo não puxa a linha. Se ele atrapalhar, desligue no botão **Snap nos componentes**, na barra *Snap* (dá para clicar no meio da linha). O botão ao lado, **Controle do snap**, muda o raio em pixels e escolhe onde a linha prende; com muita coisa no desenho, use a escolha pronta **Só componentes**. A tomada prende mesmo com a parede ou a caixa 3D por cima dela.
 2. Selecione as linhas desenhadas e clique de novo em **Eletroduto**. Escolha diâmetro, tipo (flexível ou rígido), material (PVC normal, reforçado, PEAD, aço, alumínio), instalação e altura. A bancada:
    - junta as pontas próximas e prende os vértices nas caixas, só a até 10 cm; para mudar essa distância, edite o *Raio de encaixe (mm)* em **Projeto ▾ > Parâmetros** (vale também para as eletrocalhas);
    - cria caixas de passagem nas derivações embutidas;
@@ -453,6 +453,8 @@ O botão **Esconder/mostrar 3D**, na barra *Modelo e biblioteca* (e em **Modelo 
 **Selecionar área.** No estilo CAD e nos outros em que o botão esquerdo sozinho não gira a vista, basta arrastar no vazio ou sobre um objeto não selecionado. Nos estilos em que ele gira (Inventor, Gesture e OpenSCAD), ou para começar sobre um objeto já selecionado, clique antes em **Selecionar área** ou use **Shift+B**. Ctrl soma à seleção e ESC cancela. Os textos também entram, e os objetos atrás de outros também.
 
 **Inserir e desenhar.** Clique em Tomadas, Iluminação, Comandos, Biblioteca, Eletroduto, Linha, Mover do Draft, Ambientes nas paredes e outros, e use o mouse na própria aba. As teclas são as de sempre (R gira, Espaço alinha, S, L e G mudam o snap, ESC encerra), e o marcador rosa mostra o ponto em que o snap prendeu.
+
+**Em que ponto prendeu.** Ao lado do cursor aparece o nome do snap, e o marcador muda com ele: quadrado (Extremidade), triângulo (Meio), círculo (Centro), xis (Interseção), ampulheta (Próximo), círculo com xis (Ligação: a caixa do símbolo ou a borda da eletrocalha). Sem nome, o ponto está livre. Os snaps ligados são os da barra *Snap* e do **Controle do snap**.
 
 **Escolher um trecho ou uma ponta.** O que está sob o cursor fica amarelo, e o nome aparece embaixo (por exemplo, `Eletroduto.Edge3`). Assim, **Mudar altura** vale só para o trecho clicado, ou do vértice clicado em diante, e a **Subida vertical** sai da ponta clicada.
 
