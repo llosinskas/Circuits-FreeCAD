@@ -148,13 +148,20 @@ class TestRoteamento(unittest.TestCase):
         self.assertEqual([t.Text for t in textos], [[f"C{n}", "#2,5"] for n in range(1, 7)])  # um por circuito
         self.assertTrue(all(t.fios_trecho == "E1" and t.ViewObject.Justification == "Center" for t in textos))
 
-    def test_repetir_a_fiacao_troca_a_anterior(self):
-        self._textos()
+    def test_repetir_a_fiacao_sem_mudanca_mantem_os_desenhos(self):
+        textos = self._textos()
         self.s.identificar_fios(self.doc)
-        antes = [o.Name for o in self.doc.Objects if hasattr(o, "fios_trecho")]
+        antes, criados = list(self.doc.Objects), len(textos)
+        self.assertEqual(self.s.identificar_fios(self.doc), 1)
+        self.assertEqual((self.doc.Objects, self.doc.removidos, len(textos)), (antes, [], criados))
+
+    def test_circuito_mudado_so_troca_o_texto_dele(self):
+        textos = self._textos()
         self.s.identificar_fios(self.doc)
-        self.assertEqual(sorted(self.doc.removidos), sorted(antes))
-        self.assertEqual(len(self._marcas()), 1)
+        self.tomadas[5].Circuito = "9"
+        self.s.identificar_fios(self.doc)
+        self.assertEqual(self.doc.removidos, [textos[5].Name])
+        self.assertEqual([t.Text for t in textos[6:]], [["C9", "#2,5"]])
 
     def test_atualizar_so_refaz_a_fiacao_que_existe(self):
         textos = self._textos()

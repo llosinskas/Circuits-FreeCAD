@@ -39,6 +39,22 @@ class TestGerarTubos(unittest.TestCase):
         arquivar.assert_called_once_with(doc, solta, nivel)
 
 
+    def test_preparar_nao_regrava_o_que_ja_esta_certo(self):
+        """Regravar o mesmo raio marca a linha para recalcular: todos os eletrodutos eram refeitos."""
+        gravados = []
+
+        class Linha(types.SimpleNamespace):
+            def __setattr__(self, nome, valor):
+                gravados.append(nome)
+                super().__setattr__(nome, valor)
+
+        fio = Linha(FilletRadius=30, Diametro="3/4", Tipo="Rígido", Cor="Amarelo", Altura3D=2800.0,
+                    Proxy=types.SimpleNamespace(Type="Wire"))
+        self.servico._preparar_caminho(fio)
+        gravados.clear()
+        self.servico._preparar_caminho(fio)
+        self.assertEqual(gravados, [])
+
     def test_descida_ate_a_caixa_so_com_o_tubo_3d(self):
         descida = {"x": 0.0, "y": 0.0, "de": 450.0, "ate": 2800.0, "diametro": "3/4", "tipo": "Rígido",
                    "raio": 80.0, "caixa": "T1", "lado": "cima",

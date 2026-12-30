@@ -385,7 +385,7 @@ Depois ela cria as caixas de passagem nas derivações, aumenta o diâmetro pela
 - Onde a altura muda, o eletroduto **sobe ou desce naquele vértice**: duas curvas de 90° e a vertical no 3D, o símbolo de subida/descida na planta, a vertical nos quantitativos. Cada lance passa a mostrar a altura no rótulo: `Ø3/4" +2,80`, `Ø3/4" +0,30`.
 - Para mudar no meio de um trecho, crie antes um vértice com **Add Node**.
 - O símbolo mostra o **sentido**: seguindo o eletroduto a partir do quadro, ele **desce** (seta para dentro do círculo, `Ø3/4" desce 2,50 m`) ou **sobe** (seta para fora). Sem quadro ligado pela rede, vale o sentido em que o eletroduto foi desenhado.
-- **Tudo se atualiza sozinho**: ao mudar a altura, os pontos ou o diâmetro de um eletroduto (pelo botão, pelas propriedades ou arrastando os vértices), os símbolos de subida e descida, os rótulos e o 3D que já existem são refeitos um segundo depois. Em projetos grandes, desligue pela preferência `AtualizarVerticais` em `BaseApp/Preferences/Mod/Circuits`.
+- **Tudo se atualiza sozinho**: ao mudar a altura, os pontos ou o diâmetro de um eletroduto (pelo botão, pelas propriedades ou arrastando os vértices), os símbolos de subida e descida, os rótulos e o 3D que já existem são atualizados um segundo depois. Só o que mudou é redesenhado, então o projeto grande não trava; se preferir, desligue pela preferência `AtualizarVerticais` em `BaseApp/Preferences/Mod/Circuits`.
 - **Editar descidas** muda só o lance que chega na descida, não o eletroduto inteiro.
 
 ### Subidas, descidas e detalhes das verticais

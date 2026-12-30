@@ -17,7 +17,7 @@ import FreeCAD as App
 from freecad.Circuits.core import alturas as regras_alturas
 from freecad.Circuits.core import pecas_eletroduto as regras
 from freecad.Circuits.objects.ponto import create_ponto
-from freecad.Circuits.services import bandejas, eletrodutos, parametros, pavimentos, rede, visibilidade_3d
+from freecad.Circuits.services import bandejas, eletrodutos, parametros, pavimentos, rede, redesenho, visibilidade_3d
 
 ALTURA_TEXTO = 120.0
 
@@ -295,12 +295,12 @@ def criar_caixas(doc, resultados=None):
     return criadas
 
 
-def _remover_rotulos(doc):
-    for obj in [o for o in doc.Objects if hasattr(o, "rotulo_eletroduto")]:
-        doc.removeObject(obj.Name)
-
-
-def _novo_texto(doc, pav, x, y, z, conteudo, angulo=0.0, dono=""):
+def _novo_texto(doc, anteriores, pav, x, y, z, conteudo, angulo=0.0, dono=""):
+    """Um texto do eletroduto na planta; o de antes fica, se é igual."""
+    assinatura = ("rotulo", getattr(pav, "Name", ""), x, y, z, conteudo, angulo, dono)
+    anterior = anteriores.igual(*assinatura)
+    if anterior is not None:
+        return anterior
     texto = Draft.make_text([conteudo], placement=App.Placement(App.Vector(x, y, z),
                                                                  App.Rotation(App.Vector(0, 0, 1), angulo)),
                             height=ALTURA_TEXTO)
@@ -311,17 +311,23 @@ def _novo_texto(doc, pav, x, y, z, conteudo, angulo=0.0, dono=""):
         texto.eletroduto_do_rotulo = dono
     if pav is not None:
         pavimentos.pasta(doc, pav, "eletrodutos").addObject(texto)
+    redesenho.marcar(texto, *assinatura)
     return texto
 
 
-def _ponto_de_saida(doc, pav, x, y, z):
-    """Ponto cheio na eletrocalha onde sai o eletroduto (removido com os rótulos)."""
+def _ponto_de_saida(doc, anteriores, pav, x, y, z):
+    """Ponto cheio na eletrocalha onde sai o eletroduto (refeito com os rótulos)."""
+    assinatura = ("saida", getattr(pav, "Name", ""), x, y, z)
+    anterior = anteriores.igual(*assinatura)
+    if anterior is not None:
+        return anterior
     ponto = Draft.make_circle(radius=ALTURA_TEXTO * 0.35, placement=App.Placement(App.Vector(x, y, z), App.Rotation()),
                               face=True)
     ponto.addProperty("App::PropertyString", "rotulo_eletroduto", "Conduit", "Texto do eletroduto na planta")
     ponto.rotulo_eletroduto = "saída de eletrocalha"
     if pav is not None:
         pavimentos.pasta(doc, pav, "eletrodutos").addObject(ponto)
+    redesenho.marcar(ponto, *assinatura)
     return ponto
 
 
@@ -362,13 +368,14 @@ def rotulos_nas_notas(doc):
 
 
 def anotar(doc, resultados=None):
-    """Recria o diâmetro de cada eletroduto (com o material, nos diferentes do mais repetido), as siglas das peças (C90, C45, CT, CX) e os pontos das
-    saídas de eletrocalha (SH horizontal, SV vertical) na planta.
+    """Refaz na planta (só o que mudou: ``services.redesenho``) o diâmetro de cada eletroduto (com o material,
+    nos diferentes do mais repetido), as siglas das peças (C90, C45, CT, CX) e os pontos das saídas de
+    eletrocalha (SH horizontal, SV vertical).
 
     Returns:
         Quantidade de textos.
     """
-    _remover_rotulos(doc)
+    anteriores = redesenho.Redesenho(doc, [o for o in doc.Objects if hasattr(o, "rotulo_eletroduto")])
     aplicar_estilos(doc)  # o tipo de linha acompanha a instalação e a altura (também nos projetos antigos)
     resultados = resultados if resultados is not None else analisar(doc)
     por_pavimento = {}
@@ -376,6 +383,14 @@ def anotar(doc, resultados=None):
         if hasattr(obj, "Points"):
             por_pavimento.setdefault(_nome_pavimento(doc, obj), []).extend(caminhos_do_eletroduto(obj))
     padrao = regras.valor_mais_repetido([c for caminhos in por_pavimento.values() for c in caminhos])
+    with redesenho.sem_selecionar():
+        total = _escrever_rotulos(doc, anteriores, por_pavimento, resultados, padrao)
+    anteriores.apagar_o_resto()
+    redesenho.recalcular(doc)
+    return total
+
+
+def _escrever_rotulos(doc, anteriores, por_pavimento, resultados, padrao):
     total = 0
     for pav_nome, caminhos in por_pavimento.items():
         pav = pavimentos.por_nome(doc, pav_nome) if pav_nome else None
@@ -386,16 +401,15 @@ def anotar(doc, resultados=None):
         for dono, (x, y, angulo, conteudo) in rotulos:
             if 90.0 < abs(angulo) <= 180.0:  # texto sempre de baixo para cima ou da esquerda para a direita
                 angulo -= 180.0 if angulo > 0 else -180.0
-            _novo_texto(doc, pav, x, y, z, conteudo, angulo, dono)
+            _novo_texto(doc, anteriores, pav, x, y, z, conteudo, angulo, dono)
             total += 1
         for x, y, sigla in siglas:
-            _novo_texto(doc, pav, x + ALTURA_TEXTO, y + ALTURA_TEXTO, z, sigla)
+            _novo_texto(doc, anteriores, pav, x + ALTURA_TEXTO, y + ALTURA_TEXTO, z, sigla)
             total += 1
         for x, y, marca in regras.marcas_de_saida(resultados.get(pav_nome, {})):
-            _ponto_de_saida(doc, pav, x, y, z)
-            _novo_texto(doc, pav, x + ALTURA_TEXTO * 0.6, y + ALTURA_TEXTO * 0.6, z, marca)
+            _ponto_de_saida(doc, anteriores, pav, x, y, z)
+            _novo_texto(doc, anteriores, pav, x + ALTURA_TEXTO * 0.6, y + ALTURA_TEXTO * 0.6, z, marca)
             total += 1
-    doc.recompute()
     return total
 
 
@@ -533,7 +547,7 @@ def ja_desenhados(doc):
 
 def atualizar_depois_de_editar(doc, sempre=False, planta=True):
     """Refaz os tubos 3D (com as descidas), os símbolos de subida e descida, os rótulos e a fiação dos
-    eletrodutos que já existiam.
+    eletrodutos que já existiam. Cada um troca só o que mudou (``services.redesenho``).
 
     Com ``sempre`` (eletrodutos acabados de ligar), os símbolos são desenhados e as
     descidas ganham o 3D mesmo que ainda não houvesse nada: só as descidas, se os
@@ -545,7 +559,7 @@ def atualizar_depois_de_editar(doc, sempre=False, planta=True):
     """
     verticais = importlib.import_module("freecad.Circuits.services.verticais")  # ela importa este módulo
 
-    with em_lote(), visibilidade_3d.manter(doc):
+    with em_lote(), visibilidade_3d.manter(doc), redesenho.sem_mostrar(), redesenho.recalculo_unico(doc):
         aplicar_estilos(doc)  # a altura mudou: o eletroduto pode ter ido do teto para o piso
         tem_3d, tem_simbolos = ja_desenhados(doc)
         if tem_3d:
@@ -559,5 +573,4 @@ def atualizar_depois_de_editar(doc, sempre=False, planta=True):
         if planta:
             anotar_de_novo(doc)  # o rótulo leva a altura de cada lance
             importlib.import_module("freecad.Circuits.services.roteamento").atualizar_fios(doc)  # as marcas na linha
-        doc.recompute()
     return tem_3d, tem_simbolos

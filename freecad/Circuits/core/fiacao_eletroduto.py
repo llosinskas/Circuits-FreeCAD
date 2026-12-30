@@ -54,6 +54,19 @@ def cruzam(a, b):
     return True
 
 
+def _com_limites(poligonos):
+    return [(_limites(p), p) for p in poligonos]
+
+
+def _na_regiao(limites, com_limites):
+    """Os polígonos que tocam o retângulo reto ``limites``. Os limites vêm prontos: num projeto grande são
+    centenas de milhares de comparações."""
+    x0, y0, x1, y1 = limites
+    regiao = retangulo(x0, y0, x1, y1)
+    return [p for (px0, py0, px1, py1), p in com_limites
+            if px1 >= x0 and px0 <= x1 and py1 >= y0 and py0 <= y1 and cruzam(regiao, p)]
+
+
 class _Eixo:
     """Sistema da linha onde as marcas são desenhadas: s ao longo dela, t para o lado esquerdo."""
 
@@ -257,28 +270,30 @@ def desenhar(trechos, altura=100.0, obstaculos=None):
           de cada grupo e depois a letra de cada retorno),
           'condutores': 'F+N+T', 'circuitos': ['C1', 'C2']}].
     """
-    ocupado = {pav: list(poligonos) for pav, poligonos in (obstaculos or {}).items()}
-    linhas = {}
+    linhas, segmentos_de = {}, {}
     for trecho in trechos:
         if "de" in trecho:
-            linhas.setdefault(trecho.get("pavimento", ""), []).append((trecho, [trecho["de"], trecho["ate"]]))
+            segmento = [trecho["de"], trecho["ate"]]
+            linhas.setdefault(trecho.get("pavimento", ""), []).append((_limites(segmento), segmento))
+            segmentos_de[id(trecho)] = segmento
     preparados = []
     for trecho, lista in _escolhidos(trechos):
         eixo, comprimento = _eixo_do_trecho(trecho)
         if eixo is not None:
             preparados.append((trecho, lista, eixo, comprimento, _na_linha(lista, eixo, comprimento, altura)))
+    pavs = {trecho.get("pavimento", "") for trecho, *_ in preparados}
+    ocupado = {pav: _com_limites((obstaculos or {}).get(pav, [])) for pav in pavs}
     resultado = {}
     # primeiro os que cabem na linha; as chamadas, que têm mais para onde ir, desviam deles
     for ordem, (trecho, lista, eixo, comprimento, na_linha) in sorted(enumerate(preparados), key=lambda p: not p[1][4]):
         pav = trecho.get("pavimento", "")
         candidatos = na_linha + _em_chamada(lista, eixo, comprimento, altura)
         regiao = _limites([p for c in candidatos for p in c[1]])
-        regiao = retangulo(*regiao)
-        perto = [o for o in ocupado.get(pav, []) if cruzam(regiao, o)]
-        outras = [s for t, s in linhas.get(pav, []) if t is not trecho and cruzam(regiao, s)]
+        perto = _na_regiao(regiao, ocupado[pav])
+        outras = [s for s in _na_regiao(regiao, linhas.get(pav, [])) if s is not segmentos_de[id(trecho)]]
         _, area, chamada, base, inicio = _melhor(candidatos, perto, outras, [trecho["de"], trecho["ate"]])
         segmentos, textos = _marcas(lista, base, inicio, altura)
-        ocupado.setdefault(pav, []).append(area)
+        ocupado[pav].append((_limites(area), area))
         resultado[ordem] = {
             "dono": trecho["dono"], "pavimento": pav, "chamada": bool(chamada), "segmentos": chamada + segmentos,
             "textos": textos, "area": area, "condutores": condutores_do_circuito(trecho["condutores"]),

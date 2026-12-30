@@ -43,15 +43,32 @@ class ObservadorVerticais:
         self.mudou_em = 0.0
         self.instalacao = set()  # eletrodutos com a Instalacao trocada (a instalação manda na altura)
         self.outras = False  # mudou outra propriedade (altura, pontos...)
+        self.antes = {}  # (documento, objeto, propriedade) -> valor antes da mudança em andamento
         self.temporizador = QtCore.QTimer()
         self.temporizador.setSingleShot(True)
         self.temporizador.timeout.connect(self.atualizar)
+
+    def slotBeforeChangeObject(self, obj, prop):
+        """Guarda o valor: ao abrir o arquivo, o Draft regrava em cada linha o Placement que ela já tem."""
+        if prop not in PROPRIEDADES or eletrodutos_planta.ATUALIZANDO:
+            return
+        try:
+            if "Restore" not in obj.State and rede.eh_eletroduto(obj):
+                self.antes[obj.Document.Name, obj.Name, prop] = getattr(obj, prop)
+        except Exception:
+            pass
+
+    def _ficou_igual(self, obj, prop):
+        """A propriedade foi gravada com o valor que já tinha."""
+        antes = self.antes.pop((obj.Document.Name, getattr(obj, "Name", ""), prop), None)
+        return antes is not None and bool(antes == getattr(obj, prop))
 
     def slotChangedObject(self, obj, prop):
         if prop not in PROPRIEDADES or eletrodutos_planta.ATUALIZANDO or not ligado():
             return
         try:
-            if "Restore" in obj.State or desfazendo(obj.Document) or not rede.eh_eletroduto(obj):
+            if "Restore" in obj.State or getattr(obj.Document, "Restoring", False) or desfazendo(obj.Document) \
+                    or not rede.eh_eletroduto(obj) or self._ficou_igual(obj, prop):
                 return
             self.documento = obj.Document.Name
             if prop == "Instalacao":

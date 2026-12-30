@@ -12,6 +12,7 @@ from freecad.Circuits.core import tubos_eletroduto
 from freecad.Circuits.core.tables.eletrodutos import COR_PADRAO, CORES, DIAMETRO_PADRAO, DIAMETROS_EXTERNOS
 from freecad.Circuits.services import caixas_3d, pavimentos
 from freecad.Circuits.services.estilo import nova_peca_3d
+from freecad.Circuits.services.redesenho import Redesenho, aproveitar, confere, marcar, recalcular
 
 FATOR_RAIO_CURVA_FLEXIVEL = pecas_eletroduto.FATOR_RAIO_CURVA_FLEXIVEL
 FATOR_RAIO_CURVA_RIGIDO = pecas_eletroduto.FATOR_RAIO_CURVA_RIGIDO  # curva pré-fabricada: 3 diâmetros externos
@@ -44,7 +45,9 @@ def _preparar_caminho(obj):
 
     if hasattr(obj, "FilletRadius"):
         raio = DIAMETROS_EXTERNOS.get(obj.Diametro, DIAMETRO_PADRAO) / 2.0
-        obj.FilletRadius = raio * (FATOR_RAIO_CURVA_FLEXIVEL if obj.Tipo == "Flexível" else FATOR_RAIO_CURVA_RIGIDO)
+        raio *= FATOR_RAIO_CURVA_FLEXIVEL if obj.Tipo == "Flexível" else FATOR_RAIO_CURVA_RIGIDO
+        if abs(float(getattr(obj.FilletRadius, "Value", obj.FilletRadius)) - raio) > 1e-6:
+            obj.FilletRadius = raio  # gravar o mesmo valor refaria a linha
 
 
 def _como_wire(obj):
@@ -138,7 +141,8 @@ def _solido_do_tramo(tramo):
     return [varrer([aresta]) for aresta in arestas] + juntas
 
 
-def _guardar_tubo(doc, obj, solidos):
+def _guardar_tubo(doc, obj, solidos, assinatura=()):
+    """Troca o tubo 3D do eletroduto. Com a ``assinatura`` do traçado, o próximo igual fica como está."""
     nome = f"{obj.Name}_3D"
     if doc.getObject(nome):
         doc.removeObject(nome)
@@ -147,6 +151,8 @@ def _guardar_tubo(doc, obj, solidos):
     tubo.Label = f"Eletroduto 3D ({obj.Diametro})"
     tubo.ViewObject.ShapeColor = CORES.get(obj.Cor, COR_PADRAO)
     pavimentos.guardar_3d(doc, obj, tubo)  # ex.: Térreo > Eletrodutos > Eletrodutos 3D
+    if assinatura:
+        marcar(tubo, *assinatura)
 
 
 def _gerar_de_caixa_a_caixa(doc, desenhar, cortes):
@@ -193,19 +199,29 @@ def _gerar_de_caixa_a_caixa(doc, desenhar, cortes):
             if tramo["nome"] in pedidos:
                 por_objeto.setdefault(tramo["nome"], []).append(tramo)
         for nome, do_objeto in por_objeto.items():
+            obj = objetos[nome]
+            assinatura = ("tubo", do_objeto, obj.Diametro, obj.Cor, pav_nome)
+            anterior = doc.getObject(f"{nome}_3D")
+            if confere(anterior, *assinatura):
+                aproveitar(anterior)
+                criados += 1
+                continue
             try:
-                _guardar_tubo(doc, objetos[nome], [s for tramo in do_objeto for s in _solido_do_tramo(tramo)])
+                _guardar_tubo(doc, obj, [s for tramo in do_objeto for s in _solido_do_tramo(tramo)], assinatura)
                 criados += 1
             except Exception as e:
                 App.Console.PrintError(f"Erro ao gerar tubo 3D para {nome}: {e}\n")
     return criados, ligacoes
 
 
-def _gerar_ligacoes(doc, ligacoes):
+def _gerar_ligacoes(doc, anteriores, ligacoes):
     """3D dos tubos entre caixas uma em cima da outra (também ``descida_3d``, refeitos com as descidas)."""
     for pav_nome, ligacao in ligacoes:
         origem = doc.getObject(ligacao["nome"])
         cima, baixo = (getattr(doc.getObject(c), "Label", c) for c in ligacao["caixas"])
+        assinatura = ("ligacao", pav_nome, ligacao, cima, baixo, getattr(origem, "Cor", ""))
+        if anteriores.igual(*assinatura):
+            continue
         objeto = nova_peca_3d(doc, "Descida_3D")
         objeto.Shape = _solido_do_tramo(ligacao)[0]
         objeto.Label = f"Descida 3D de {cima} até {baixo}"
@@ -213,6 +229,7 @@ def _gerar_ligacoes(doc, ligacoes):
         objeto.descida_3d = f"{pav_nome}:{':'.join(ligacao['caixas'])}"
         objeto.ViewObject.ShapeColor = CORES.get(getattr(origem, "Cor", ""), COR_PADRAO)
         pavimentos.guardar_3d(doc, origem, objeto)
+        marcar(objeto, *assinatura)
 
 
 def _gerar_tubo(doc, obj, cortes=()):
@@ -280,10 +297,9 @@ def _gerar_tubos(doc, caminhos):
     retos = [obj for obj in caminhos if segue_as_caixas(obj)]
     criados, ligacoes = _gerar_de_caixa_a_caixa(doc, retos, cortes) if retos else (0, [])
     criados += sum(1 for obj in caminhos if not segue_as_caixas(obj) and _gerar_tubo(doc, obj, cortes.get(obj.Name, ())))
-    gerar_descidas(doc, descidas)
-    _gerar_ligacoes(doc, ligacoes)
+    gerar_descidas(doc, descidas, ligacoes)
     gerar_saidas_3d(doc, resultados)
-    doc.recompute()
+    recalcular(doc)
     return criados
 
 
@@ -346,15 +362,15 @@ def solidos_da_descida(descida, cota_piso):
     return solidos
 
 
-def gerar_descidas(doc, descidas=None):
-    """Recria o 3D das descidas (objetos com a propriedade ``descida_3d``).
+def gerar_descidas(doc, descidas=None, ligacoes=()):
+    """Refaz (só o que mudou) o 3D das descidas e das ``ligacoes`` entre caixas uma em cima da outra
+    (objetos com a propriedade ``descida_3d``).
 
     Returns:
         Quantidade de descidas desenhadas.
     """
     descidas = _descidas(_analise(doc)) if descidas is None else descidas
-    for obj in [o for o in doc.Objects if hasattr(o, "descida_3d")]:
-        doc.removeObject(obj.Name)
+    anteriores = Redesenho(doc, [o for o in doc.Objects if hasattr(o, "descida_3d")])
     feitas = 0
     for pav_nome, descida in descidas:
         if descida.get("caixa") and not any(doc.getObject(f"{b['nome']}_3D") for b in descida["bracos"]):
@@ -363,6 +379,11 @@ def gerar_descidas(doc, descidas=None):
             continue  # o próprio tubo já vai até a caixa (``core.tubos_eletroduto``)
         pav = pavimentos.por_nome(doc, pav_nome) if pav_nome else None
         cota = pavimentos.elevacao(pav) if pav is not None else 0.0
+        origem = doc.getObject(descida["bracos"][0]["nome"])
+        assinatura = ("descida", pav_nome, cota, descida, str(getattr(origem, "Cor", "")))
+        if anteriores.igual(*assinatura):
+            feitas += 1
+            continue
         try:
             forma = Part.makeCompound(solidos_da_descida(descida, cota))
         except Exception as e:
@@ -375,14 +396,16 @@ def gerar_descidas(doc, descidas=None):
         objeto.addProperty("App::PropertyString", "descida_3d", "Conduit",
                            "Descida entre eletrodutos de alturas diferentes ou do eletroduto até a caixa")
         objeto.descida_3d = f"{pav_nome}:{descida['x']:.0f};{descida['y']:.0f}" + (f":{descida['lado']}" if descida.get("caixa") else "")
-        origem = doc.getObject(descida["bracos"][0]["nome"])
         try:
             objeto.ViewObject.ShapeColor = CORES.get(getattr(origem, "Cor", ""), COR_PADRAO)
         except Exception:
             pass
         if origem is not None:
             pavimentos.guardar_3d(doc, origem, objeto)
+        marcar(objeto, *assinatura)
         feitas += 1
+    _gerar_ligacoes(doc, anteriores, ligacoes)
+    anteriores.apagar_o_resto()
     return feitas
 
 
@@ -425,7 +448,7 @@ def _solido(primitiva, cota):
 
 
 def gerar_saidas_3d(doc, resultados=None):
-    """Recria a peça 3D de cada saída de eletrocalha: flange, luva e anel (propriedade ``saida_3d``),
+    """Refaz (só o que mudou) a peça 3D de cada saída de eletrocalha: flange, luva e anel (propriedade ``saida_3d``),
     na subpasta 3D da eletrocalha.
 
     Returns:
@@ -433,18 +456,22 @@ def gerar_saidas_3d(doc, resultados=None):
     """
     from freecad.Circuits.services import eletrodutos_planta  # importa este módulo: só aqui, sem ciclo
 
-    for obj in [o for o in doc.Objects if hasattr(o, "saida_3d")]:
-        doc.removeObject(obj.Name)
+    anteriores = Redesenho(doc, [o for o in doc.Objects if hasattr(o, "saida_3d")])
     try:
         resultados = eletrodutos_planta.analisar(doc) if resultados is None else resultados
     except Exception as e:
         App.Console.PrintWarning(f"Não foi possível analisar as saídas das eletrocalhas: {e}\n")
+        anteriores.apagar_o_resto()
         return 0
     feitas = 0
     for pav_nome, resultado in resultados.items():
         pav = pavimentos.por_nome(doc, pav_nome) if pav_nome else None
         cota = pavimentos.elevacao(pav) if pav is not None else 0.0
         for saida in resultado.get("saidas", []):
+            assinatura = ("saida", pav_nome, cota, saida)
+            if anteriores.igual(*assinatura):
+                feitas += 1
+                continue
             try:
                 forma = Part.makeCompound([_solido(p, cota) for p in pecas_eletroduto.solidos_da_saida(saida)])
             except Exception as e:
@@ -462,5 +489,7 @@ def gerar_saidas_3d(doc, resultados=None):
             bandeja = doc.getObject(saida.get("bandeja") or "")
             if bandeja is not None:
                 pavimentos.guardar_3d(doc, bandeja, objeto)  # ex.: Térreo > Bandejas e leitos > Bandejas 3D
+            marcar(objeto, *assinatura)
             feitas += 1
+    anteriores.apagar_o_resto()
     return feitas

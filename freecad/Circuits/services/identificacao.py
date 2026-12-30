@@ -10,6 +10,7 @@ from freecad.Circuits.objects.ponto import DICA_DR
 from freecad.Circuits.objects.switch import centro_do_simbolo, lado_do_ambiente, secoes_do, textos_do_sinal
 from freecad.Circuits.services import parametros, pavimentos, planilhas
 from freecad.Circuits.services.alinhamento import listar_simbolos
+from freecad.Circuits.services.redesenho import sem_selecionar
 from freecad.Circuits.services.transacao import transacao
 
 NOME_GRUPO = "Identificacao_pontos"
@@ -473,6 +474,7 @@ def por_fundo_nos_antigos(doc):
     return len(antigos)
 
 
+@sem_selecionar()
 def anotar(doc):
     """Recria os textos de identificação ao lado de cada símbolo da planta: circuito, comando e potência.
 

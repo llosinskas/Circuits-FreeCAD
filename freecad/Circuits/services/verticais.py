@@ -19,6 +19,7 @@ import Part
 from freecad.Circuits.core import verticais as regras
 from freecad.Circuits.services import bandejas, eletrodutos_planta, legenda, parametros, pavimentos, rede
 from freecad.Circuits.services.estilo import nova_peca_3d
+from freecad.Circuits.services.redesenho import Redesenho, marcar, recalcular, sem_selecionar
 
 GRUPO_DETALHES = "Detalhes_verticais"
 TAMANHO_SIMBOLO = 300.0
@@ -164,14 +165,23 @@ def _marcar(obj, valor):
 
 
 def desenhar_simbolos(doc, tamanho=TAMANHO_SIMBOLO):
-    """Recria os símbolos de subida e descida na planta, no piso de cada pavimento.
+    """Refaz (só o que mudou) os símbolos de subida e descida na planta, no piso de cada pavimento.
 
     Returns:
         Quantidade de verticais com símbolo.
     """
-    _remover_marcados(doc, "simbolo_vertical")
     itens = coletar(doc)
-    arestas = {}
+    anteriores = Redesenho(doc, [o for o in doc.Objects if hasattr(o, "simbolo_vertical")])
+    with sem_selecionar():
+        _desenhar_itens(doc, anteriores, itens, tamanho)
+    anteriores.apagar_o_resto()
+    recalcular(doc)
+    return len(itens)
+
+
+def _desenhar_itens(doc, anteriores, itens, tamanho):
+    """Um texto por vertical e um objeto com os símbolos por pavimento e tipo."""
+    arestas, desenhos = {}, {}
     for item in itens:
         z = _piso(doc, item["pavimento"])
         x0, y0 = item["x"], item["y"]
@@ -180,20 +190,29 @@ def desenhar_simbolos(doc, tamanho=TAMANHO_SIMBOLO):
         grupo += [Part.makeLine(App.Vector(x0 + x1, y0 + y1, z), App.Vector(x0 + x2, y0 + y2, z))
                   for x1, y1, x2, y2 in desenho["linhas"]]
         grupo += [Part.makeCircle(r, App.Vector(x0 + cx, y0 + cy, z)) for cx, cy, r in desenho["circulos"]]
+        desenhos.setdefault((item["pavimento"], item["tipo"]), []).append(
+            (x0, y0, z, desenho["linhas"], desenho["circulos"]))
         tx, ty = desenho["texto"]
+        assinatura = ("texto", item["pavimento"], item["tipo"], item["local"], x0 + tx, y0 + ty, z, regras.texto(item),
+                      tamanho)
+        if anteriores.igual(*assinatura):
+            continue
         rotulo = Draft.make_text([regras.texto(item)], placement=App.Placement(App.Vector(x0 + tx, y0 + ty, z),
                                                                               App.Rotation()),
                                  height=tamanho * 0.3)
         _marcar(rotulo, item["local"])
         _guardar(doc, item["pavimento"], item["tipo"], rotulo)
+        marcar(rotulo, *assinatura)
     for indice, ((pav, tipo), lista) in enumerate(sorted(arestas.items())):
+        assinatura = ("simbolos", pav, tipo, desenhos[pav, tipo])
+        if anteriores.igual(*assinatura):
+            continue
         objeto = doc.addObject("Part::Feature", f"Simbolos_verticais_{indice}")
         objeto.Shape = Part.makeCompound(lista)
         objeto.Label = f"Subidas e descidas {pav or 'sem pavimento'} ({tipo})"
         _marcar(objeto, pav)
         _guardar(doc, pav, tipo, objeto)
-    doc.recompute()
-    return len(itens)
+        marcar(objeto, *assinatura)
 
 
 def _guardar(doc, pav_nome, tipo, objeto):

@@ -59,6 +59,23 @@ class TestObservador(unittest.TestCase):
         self.obs.slotChangedObject(self.eletroduto, "Altura3D")
         self.assertEqual(self.obs.temporizador.iniciado, 1)
 
+    def test_regravar_o_mesmo_valor_nao_e_mudanca(self):
+        """Ao abrir o arquivo, o Draft regrava o Placement de cada linha: o projeto inteiro era refeito."""
+        obj = self.eletroduto
+        obj.Name, obj.Placement, obj.Altura3D = "Wire", (1, 2, 3), 2800.0
+        self.obs.slotBeforeChangeObject(obj, "Placement")
+        self.obs.slotChangedObject(obj, "Placement")
+        self.assertEqual(self.obs.temporizador.iniciado, 0)
+        self.obs.slotBeforeChangeObject(obj, "Altura3D")
+        obj.Altura3D = 2700.0
+        self.obs.slotChangedObject(obj, "Altura3D")
+        self.assertEqual(self.obs.temporizador.iniciado, 1)
+
+    def test_ignora_o_arquivo_sendo_aberto(self):
+        self.eletroduto.Document.Restoring = True
+        self.obs.slotChangedObject(self.eletroduto, "Points")
+        self.assertEqual(self.obs.temporizador.iniciado, 0)
+
     def test_ignora_o_que_nao_interessa(self):
         self.obs.slotChangedObject(self.eletroduto, "Label")
         self.obs.slotChangedObject(types.SimpleNamespace(State=[], eletroduto=False), "Altura3D")

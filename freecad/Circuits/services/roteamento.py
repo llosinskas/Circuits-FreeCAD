@@ -15,6 +15,7 @@ from freecad.Circuits.core import ocupacao as regras
 from freecad.Circuits.objects.ponto import forma_das_primitivas
 from freecad.Circuits.services import bandejas, pavimentos, rede
 from freecad.Circuits.services.estilo import COR_SKETCH, pintar_linha
+from freecad.Circuits.services.redesenho import Redesenho, marcar, recalcular, sem_selecionar
 
 MARCA_PLANILHA = "ocupacao_eletrodutos"
 MARCA_FIOS = "fios_trecho"
@@ -256,9 +257,31 @@ def _posicao(x, y, z, angulo=0.0):
     return App.Placement(App.Vector(x, y, z), App.Rotation(App.Vector(0, 0, 1), angulo))
 
 
-def _desenhar_fiacao(doc, item, pav, z, altura):
+def _texto_da_fiacao(doc, anteriores, bloco, pav, z, altura, dono, rotulo, centrado=True):
+    """Um texto da fiação; o de antes fica, se é igual."""
+    lugar = getattr(pav, "Name", "")
+    assinatura = ("texto", bloco, lugar, z, altura, dono, rotulo, centrado)
+    if anteriores.igual(*assinatura):
+        return
+    texto = Draft.make_text(bloco["linhas"], placement=_posicao(bloco["x"], bloco["y"], z, bloco["angulo"]),
+                            height=altura)
+    if centrado:
+        try:
+            texto.ViewObject.Justification = "Center"
+        except Exception:
+            pass
+    _marcar_e_guardar(doc, texto, dono, rotulo, pav)
+    marcar(texto, *assinatura)
+
+
+def _desenhar_fiacao(doc, anteriores, item, pav, z, altura):
     """As marcas dos condutores num objeto só e um texto por circuito (número e seção) e por retorno (o comando)."""
     nome = _rotulo(doc, item["dono"])
+    for bloco in item["textos"]:
+        _texto_da_fiacao(doc, anteriores, bloco, pav, z, altura, item["dono"], f"{bloco['linhas'][0]} {nome}")
+    assinatura = ("marcas", item["segmentos"], item["condutores"], getattr(pav, "Name", ""), z, item["dono"], nome)
+    if anteriores.igual(*assinatura):
+        return
     desenho = doc.addObject("Part::Feature", "Fiacao_eletroduto")
     desenho.Shape = forma_das_primitivas([("linha", *s) for s in item["segmentos"]])
     desenho.Placement = _posicao(0, 0, z)
@@ -271,25 +294,18 @@ def _desenhar_fiacao(doc, item, pav, z, altura):
     except Exception:
         pass
     _marcar_e_guardar(doc, desenho, item["dono"], f"Fiação {nome}", pav)
-    for bloco in item["textos"]:
-        texto = Draft.make_text(bloco["linhas"], placement=_posicao(bloco["x"], bloco["y"], z, bloco["angulo"]),
-                                height=altura)
-        try:
-            texto.ViewObject.Justification = "Center"
-        except Exception:
-            pass
-        _marcar_e_guardar(doc, texto, item["dono"], f"{bloco['linhas'][0]} {nome}", pav)
+    marcar(desenho, *assinatura)
 
 
 def identificar_fios(doc, resultado=None, altura=ALTURA_TEXTO_FIOS):
-    """Recria na planta a fiação de cada trecho de eletroduto, com as marcas dos condutores separadas
-    por circuito e o número de cada um (``core.fiacao_eletroduto``), e os circuitos de cada eletrocalha
-    num texto, na pasta Fiação do pavimento e na cota do piso dele.
+    """Refaz na planta a fiação de cada trecho de eletroduto, trocando só o que mudou (``services.redesenho``):
+    as marcas dos condutores separadas por circuito e o número de cada um (``core.fiacao_eletroduto``), e os
+    circuitos de cada eletrocalha num texto, na pasta Fiação do pavimento e na cota do piso dele.
 
     Returns:
         Quantidade de trechos identificados.
     """
-    remover_fios(doc)
+    anteriores = Redesenho(doc, [o for o in doc.Objects if hasattr(o, MARCA_FIOS)])
     resultado = resultado or analisar(doc)
     trechos = [t for t in resultado["trechos"] if not t.get("vertical")]  # a subida não tem trecho em planta
 
@@ -303,14 +319,16 @@ def identificar_fios(doc, resultado=None, altura=ALTURA_TEXTO_FIOS):
         return achados[nome]
 
     desenhos = fiacao_eletroduto.desenhar(trechos, altura, _obstaculos(doc))
-    for item in desenhos:
-        _desenhar_fiacao(doc, item, *pavimento_e_cota(item), altura)
     bandejas_ = regras.identificacao_das_bandejas(trechos, afastamento=1.4 * altura)
-    for item in bandejas_:
-        pav, z = pavimento_e_cota(item)
-        texto = Draft.make_text([item["texto"]], placement=_posicao(item["x"], item["y"], z, item["angulo"]), height=altura)
-        _marcar_e_guardar(doc, texto, item["dono"], f"Fios {_rotulo(doc, item['dono'])}", pav)
-    doc.recompute()
+    with sem_selecionar():
+        for item in desenhos:
+            _desenhar_fiacao(doc, anteriores, item, *pavimento_e_cota(item), altura)
+        for item in bandejas_:
+            bloco = {"linhas": [item["texto"]], "x": item["x"], "y": item["y"], "angulo": item["angulo"]}
+            _texto_da_fiacao(doc, anteriores, bloco, *pavimento_e_cota(item), altura, item["dono"],
+                             f"Fios {_rotulo(doc, item['dono'])}", centrado=False)
+    anteriores.apagar_o_resto()
+    recalcular(doc)
     return len(desenhos) + len(bandejas_)
 
 
