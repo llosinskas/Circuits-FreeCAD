@@ -174,6 +174,69 @@ class TestCamera(unittest.TestCase):
         np.testing.assert_allclose(cam.centro, (3, 1, 2), atol=1e-9)
 
 
+class TestSoOQueEstaNaTela(unittest.TestCase):
+    """Os blocos fora da janela não vão para a placa."""
+
+    def setUp(self):
+        self.cena = c.montar([quadrado(i + 1, dx=100.0 * i) for i in range(50)])
+        self.blocos = c.blocos(self.cena, tamanho=2)
+        self.cam = c.Camera()
+        self.cam.vista("topo")
+        self.cam.enquadrar(self.cena["limites"], 1.0)
+
+    def ver(self, x, altura, **k):
+        self.cam.olhar_para(np.array([x, 5.0, 0.0]) - self.cena["centro"])
+        self.cam.altura = altura
+        return c.na_tela(self.blocos, self.cam.matriz(1.0), **k)
+
+    def test_tudo_na_tela_vai_numa_chamada_so(self):
+        vistos = self.ver(2455, 6000)
+        self.assertEqual(vistos["linhas"], [(0, 100)])
+        self.assertEqual(vistos["indices"], [(0, 300)])
+
+    def test_de_perto_so_o_objeto_mostrado(self):
+        vistos = self.ver(1005, 30)
+        self.assertEqual(vistos["linhas"], [(20, 22)])
+        self.assertEqual(vistos["indices"], [(60, 66)])
+
+    def test_fora_do_desenho_nada(self):
+        vistos = self.ver(-90000, 30)
+        self.assertEqual((vistos["linhas"], vistos["indices"], vistos["textos"]), ([], [], []))
+
+    def test_a_folga_guarda_a_linha_grossa_na_borda(self):
+        self.assertEqual(self.ver(1036, 50)["linhas"], [])
+        self.assertEqual(self.ver(1036, 50, folga=(0.1, 0.1))["linhas"], [(20, 22)])
+
+    def test_a_mira_do_cursor_ve_so_em_volta_dele(self):
+        mira = (0.0, 0.0, 100.0, 100.0)  # 1 % da janela
+        self.assertEqual(self.ver(1005, 1500, mira=mira)["indices"], [(60, 66)])
+
+    def test_objeto_maior_que_a_janela_aparece(self):
+        grande = c.montar([quadrado(1), quadrado(2, dx=5.0)])
+        self.cam.olhar_para(np.array([3.0, 5.0, 0.0]) - grande["centro"])
+        self.cam.altura = 0.5
+        self.assertTrue(c.na_tela(c.blocos(grande, tamanho=2), self.cam.matriz(1.0))["indices"])
+
+    def test_opacos_e_transparentes_nao_se_misturam(self):
+        cena = c.montar([quadrado(1), quadrado(2, dx=20, cores=[(1, 1, 1, 0.3)])])
+        self.cam.olhar_para(np.zeros(3))
+        self.cam.altura = 1000
+        vistos = c.na_tela(c.blocos(cena, tamanho=64), self.cam.matriz(1.0))
+        self.assertEqual((vistos["indices"], vistos["vidros"]), ([(0, 6)], [(6, 12)]))
+
+    def test_texto_pelo_retangulo_inteiro(self):
+        t = np.zeros(1, c.TEXTO)
+        t["pos"], t["lado"], t["alto"] = (0, 0, 0), (1000, 0, 0), (0, 10, 0)
+        blocos = c.blocos(c.montar([], t))
+        self.cam.olhar_para(np.array([400.0, 0.0, 0.0]))
+        self.cam.altura = 50
+        self.assertEqual(c.na_tela(blocos, self.cam.matriz(1.0))["textos"], [(0, 1)])
+
+    def test_cena_vazia(self):
+        self.assertEqual(c.na_tela(c.blocos(c.montar([])), np.eye(4)),
+                         {"indices": [], "vidros": [], "linhas": [], "textos": []})
+
+
 class TestAlvo(unittest.TestCase):
     def test_o_mais_perto_do_cursor(self):
         imagem = np.zeros((5, 5), "u4")

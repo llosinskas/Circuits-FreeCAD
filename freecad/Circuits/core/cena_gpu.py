@@ -17,6 +17,9 @@ TEXTO = np.dtype([("pos", "f4", 3), ("lado", "f4", 3), ("alto", "f4", 3), ("uv",
 VISTAS = {"topo": (0.0, 90.0), "frente": (0.0, 0.0), "direita": (90.0, 0.0),
           "iso": (45.0, math.degrees(math.atan(1 / math.sqrt(2))))}  # giro, inclinação [graus]
 MARGEM = 1.05
+TAMANHO_BLOCO = 256  # triângulos, linhas ou textos que são mostrados ou pulados juntos
+MAXIMO_BLOCOS = 4096
+MAXIMO_CHAMADAS = 48  # trechos por quadro: cada chamada à placa custa mais que desenhar um vão pequeno
 TRACOS = {"Dashed": 1, "Dotted": 2, "Dashdot": 3}  # DrawStyle do FreeCAD; o resto é linha cheia
 FOLGA_ATLAS = 8  # px entre os textos do atlas
 
@@ -163,6 +166,75 @@ def montar(pecas, textos=None):
     return {"vertices": vertices, "indices": np.concatenate(indices).astype("u4") if indices else np.zeros(0, "u4"),
             "opacos": opacos, "linhas": linhas, "textos": textos, "centro": tuple(float(v) for v in centro),
             "limites": (tuple(float(v) for v in minimo), tuple(float(v) for v in maximo))}
+
+
+# --- Só o que está na tela ------------------------------------------------------------------------
+def _caixas(pontas, inicio, tamanho):
+    """Blocos seguidos de ``tamanho`` elementos: (começos, fins, meios, metades). ``pontas``: (n, pontos, 3)."""
+    n = len(pontas)
+    if not n:
+        return None
+    comecos = np.arange(0, n, tamanho)
+    minimos = np.minimum.reduceat(pontas.min(axis=1), comecos).astype(float)
+    maximos = np.maximum.reduceat(pontas.max(axis=1), comecos).astype(float)
+    return (inicio + comecos, inicio + np.append(comecos[1:], n), (minimos + maximos) / 2.0, (maximos - minimos) / 2.0)
+
+
+def blocos(cena, tamanho=None):
+    """Divide a cena de ``montar`` em blocos de elementos seguidos, com a caixa de cada um, para ``na_tela``.
+
+    Args:
+        tamanho: elementos por bloco; sem ele, ``TAMANHO_BLOCO``, ou mais numa cena muito grande.
+    """
+    def por_bloco(quantos):
+        return tamanho or max(TAMANHO_BLOCO, quantos // MAXIMO_BLOCOS + 1)
+
+    triangulos_, opacos = cena["indices"].reshape(-1, 3), cena["opacos"] // 3
+    linhas, textos = cena["linhas"], cena["textos"]
+    saida = {}
+    for nome, inicio, fim in (("indices", 0, opacos), ("vidros", opacos, len(triangulos_))):
+        partes = triangulos_[inicio:fim]
+        saida[nome] = _caixas(cena["vertices"]["pos"][partes], inicio, por_bloco(len(partes)))
+    saida["linhas"] = _caixas(np.stack([linhas["p0"], linhas["p1"]], axis=1), 0, por_bloco(len(linhas)))
+    pos, lado, alto = textos["pos"], textos["lado"], textos["alto"]
+    saida["textos"] = _caixas(np.stack([pos, pos + lado, pos + alto, pos + lado + alto], axis=1), 0,
+                              por_bloco(len(textos)))
+    return saida
+
+
+def _juntar(comecos, fins):
+    """Trechos seguidos num só; com mais de ``MAXIMO_CHAMADAS``, fecha também os menores vãos entre eles."""
+    vaos = comecos[1:] - fins[:-1]
+    corte = 0
+    if np.count_nonzero(vaos) >= MAXIMO_CHAMADAS:
+        corte = np.partition(vaos, -MAXIMO_CHAMADAS)[-MAXIMO_CHAMADAS]
+    quebras = np.nonzero(vaos > corte)[0]
+    return list(zip(comecos[np.r_[0, quebras + 1]].tolist(), fins[np.r_[quebras, len(fins) - 1]].tolist()))
+
+
+def na_tela(divisao, matriz, mira=(0.0, 0.0, 1.0, 1.0), folga=(0.0, 0.0)):
+    """O que tocar a janela: {"indices", "vidros", "linhas", "textos"} com os trechos (começo, fim) a desenhar.
+
+    Args:
+        divisao: de ``blocos``.
+        matriz: de ``Camera.matriz``.
+        mira: (x, y, ampliação em x, em y) da parte da janela que será vista.
+        folga: quanto passar da borda em x e em y (de -1 a 1): a espessura das linhas.
+    """
+    eixos, resto = matriz[:2, :3], matriz[:2, 3]
+    limite = 1.0 / np.array(mira[2:]) + np.array(folga)
+    saida = {}
+    for nome, caixas in divisao.items():
+        saida[nome] = []
+        if caixas is None:
+            continue
+        comecos, fins, meios, metades = caixas
+        longe = np.abs(meios @ eixos.T + resto - np.array(mira[:2]))
+        vistos = (longe <= metades @ np.abs(eixos).T + limite).all(axis=1)
+        if vistos.any():
+            vezes = 3 if nome in ("indices", "vidros") else 1
+            saida[nome] = [(a * vezes, b * vezes) for a, b in _juntar(comecos[vistos], fins[vistos])]
+    return saida
 
 
 # --- Câmera ---------------------------------------------------------------------------------------

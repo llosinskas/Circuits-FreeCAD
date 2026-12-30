@@ -17,6 +17,8 @@ _INSUNITS = {1: "polegada", 2: "pé", 4: "mm", 5: "cm", 6: "m"}
 LONGE_MM = 1.0e6  # daqui em diante a vista 3D, em precisão simples, começa a tremer
 TAMANHO_PLAUSIVEL_M = (3.0, 2000.0)  # maior lado de uma planta, para conferir a unidade
 PASSO_CURVA = math.radians(5.0)
+TRECHOS_POR_REGIAO = 1500
+TRECHOS_DO_CIRCULO = 24  # em quantas linhas a vista desenha um círculo, mais ou menos
 _IDENTIDADE = (1.0, 0.0, 0.0, 1.0, 0.0, 0.0)
 _PROFUNDIDADE = 12  # blocos dentro de blocos
 _SEM_AVISO = {"ATTDEF", "VIEWPORT", "POINT", "SEQEND", "VERTEX", "ATTRIB", "XLINE", "RAY", "ENDBLK"}
@@ -457,6 +459,38 @@ def ajustar(desenho, fator, origem=(0.0, 0.0)):
         x, y = mudar((t["x"], t["y"]))
         textos.append({**t, "x": x, "y": y, "altura": t["altura"] * fator, "passo": t["passo"] * fator})
     return {**desenho, "formas": formas, "textos": textos}
+
+
+def regioes(formas, limite=TRECHOS_POR_REGIAO):
+    """Divide as formas de uma camada por lugar na planta, até ``limite`` trechos em cada região.
+
+    O FreeCAD pula o objeto que está fora da tela e o que está longe do cursor, mas não um pedaço dele: uma planta
+    inteira num objeto só é percorrida a cada movimento do mouse. Nenhuma forma é repartida.
+    """
+    if not formas:
+        return []
+    meios, pesos = [], []
+    for forma in formas:
+        xs, ys = zip(*_pontos(forma))
+        meios.append(((min(xs) + max(xs)) / 2.0, (min(ys) + max(ys)) / 2.0))
+        pesos.append(len(forma[1]) - 1 if forma[0] == "linha" else TRECHOS_DO_CIRCULO)
+
+    prontas, pendentes = [], [list(range(len(formas)))]
+    while pendentes:
+        grupo = pendentes.pop()
+        total = sum(pesos[k] for k in grupo)
+        if total <= limite or len(grupo) == 1:
+            prontas.append([formas[k] for k in sorted(grupo)])
+            continue
+        lados = [max(meios[k][e] for k in grupo) - min(meios[k][e] for k in grupo) for e in (0, 1)]
+        eixo = 0 if lados[0] >= lados[1] else 1  # corta o lado maior ao meio, pela quantidade de trechos
+        grupo.sort(key=lambda k: meios[k][eixo])
+        corte, soma = 1, pesos[grupo[0]]
+        while corte < len(grupo) - 1 and soma + pesos[grupo[corte]] <= total / 2.0:
+            soma += pesos[grupo[corte]]
+            corte += 1
+        pendentes += [grupo[corte:], grupo[:corte]]
+    return prontas
 
 
 def origem_sugerida(caixa, fator):

@@ -122,6 +122,8 @@ O desenho fica no piso do pavimento, em *Desenhos importados > nome do arquivo*:
 
 **Revisão da arquitetura.** Importe o arquivo novo, com o mesmo nome, no mesmo pavimento: ele substitui o anterior e mantém o lugar, as cores e as camadas escondidas.
 
+**Plantas grandes.** A camada com muitas linhas vira uma pasta com o nome dela e várias partes (*PAREDES - parte 1, 2...*), uma por região da planta. Assim o FreeCAD só percorre a parte que está na tela, e desenhar por cima fica bem mais leve. O olho da pasta esconde a camada inteira; para mudar a cor, selecione todas as partes. Nos projetos antigos, importe o mesmo arquivo de novo no mesmo pavimento: ele substitui o anterior já dividido, no mesmo lugar e com as mesmas cores.
+
 **DWG.** O FreeCAD não lê DWG sozinho: instale o ODA File Converter (gratuito) ou salve o desenho como DXF no CAD. Hachuras, imagens e sólidos 3D não são importados. Paredes do AutoCAD Architecture só saem depois do comando `EXPORTTOAUTOCAD`, no AutoCAD.
 
 ### Paredes por sketch

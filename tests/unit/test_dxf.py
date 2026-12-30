@@ -203,6 +203,26 @@ class TestCamadasEMedidas(Base):
         self.assertEqual(dxf.origem_sugerida(perto, 1000.0), "arquivo")
         self.assertEqual(dxf.origem_sugerida(longe, 1000.0), "canto")  # coordenadas de topografia: a vista treme
 
+    def test_camada_grande_dividida_em_regioes(self):
+        formas = [("linha", [(x * 10.0, y * 10.0), (x * 10.0 + 5, y * 10.0)]) for x in range(40) for y in range(10)]
+        regioes = dxf.regioes(formas, limite=100)
+        self.assertEqual(sorted(map(repr, sum(regioes, []))), sorted(map(repr, formas)))  # nada some nem se repete
+        self.assertEqual([len(r) for r in regioes], [100] * 4)
+        for r in regioes:  # cada uma ocupa só o pedaço dela, não o desenho inteiro
+            xs = [f[1][0][0] for f in r]
+            self.assertLess(max(xs) - min(xs), 100)
+
+    def test_camada_pequena_fica_inteira(self):
+        formas = [("linha", [(0, 0), (1, 0)]), ("circulo", (5, 5), 2.0)]
+        self.assertEqual(dxf.regioes(formas), [formas])
+        self.assertEqual(dxf.regioes([]), [])
+
+    def test_regioes_contam_os_trechos_e_nao_repartem_uma_polilinha(self):
+        comprida = ("linha", [(i, 0) for i in range(500)])
+        self.assertEqual(dxf.regioes([comprida], limite=100), [[comprida]])
+        iguais = [("circulo", (0, 0), 1.0)] * 9
+        self.assertLessEqual(max(len(r) for r in dxf.regioes(iguais, limite=dxf.TRECHOS_DO_CIRCULO * 2)), 2)
+
     def test_arquivos_que_nao_da_para_ler(self):
         with self.assertRaisesRegex(ValueError, "binário"):
             dxf.ler(b"AutoCAD Binary DXF\r\n\x1a\x00")

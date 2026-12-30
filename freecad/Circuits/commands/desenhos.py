@@ -75,7 +75,7 @@ class ImportarDesenho:
         if any(tipo.startswith(("AEC", "ACAD_PROXY")) for tipo in desenho["ignorados"]):
             aviso += ("\nOs objetos do AutoCAD Architecture (AEC) só saem depois do comando EXPORTTOAUTOCAD no "
                       "AutoCAD.")
-        camadas = sum(1 for obj in grupo.Group if hasattr(obj, "camada"))
+        camadas = desenhos.quantas_camadas(grupo)
         sem_hachura = f" As hachuras ({hachuras}) não são importadas." if hachuras else ""
         concluido(TITULO, f"{grupo.Label}: {camadas} camada(s) em {nome} > Desenhos importados.{sem_hachura}{aviso}",
                   janela=bool(aviso))

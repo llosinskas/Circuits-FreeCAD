@@ -1,4 +1,5 @@
-"""Desenhos DWG e DXF importados: uma pasta por arquivo dentro do pavimento, com um objeto por camada.
+"""Desenhos DWG e DXF importados: uma pasta por arquivo dentro do pavimento, com um objeto por camada (a grande,
+dividida em regiões).
 
 O DXF é lido pela bancada (``core.dxf``), porque o importador do FreeCAD muda de uma versão para outra. O DWG passa
 antes pelo conversor que o FreeCAD achar (ODA File Converter, LibreDWG ou QCAD).
@@ -182,7 +183,7 @@ def importar(doc, caminho, desenho, pavimento, unidade, origem, camadas, textos=
             grupo = doc.addObject("App::DocumentObjectGroup", "Desenho")
             pavimentos.pasta(doc, pavimento, "desenhos").addObject(grupo)
         else:
-            for obj in grupo.Group:
+            for obj in _filhos(grupo):
                 if hasattr(obj, "camada") and obj.ViewObject is not None:
                     antes[obj.camada] = (tuple(obj.ViewObject.LineColor)[:3], bool(obj.ViewObject.Visibility))
                     posicao = App.Placement(obj.Placement)
@@ -200,18 +201,27 @@ def importar(doc, caminho, desenho, pavimento, unidade, origem, camadas, textos=
 
         falhas = 0
         for nome in sorted(pronto["formas"], key=str.lower):
-            forma, perdidas = _forma(pronto["formas"][nome])
-            falhas += perdidas
-            if forma is None:
-                continue
-            obj = doc.addObject("Part::Feature", "Camada")
-            _rotular(obj, nome, grupo)
-            obj.addProperty("App::PropertyString", "camada", "Desenho importado", "Camada do arquivo")
-            obj.camada = nome
-            obj.Shape = forma
-            obj.Placement = posicao
-            _pintar(obj, *aparencia(nome))
-            grupo.addObject(obj)
+            regioes = dxf.regioes(pronto["formas"][nome])
+            pasta_camada = grupo
+            if len(regioes) > 1:  # planta grande: um objeto por região, para o FreeCAD pular o que está fora da tela
+                pasta_camada = doc.addObject("App::DocumentObjectGroup", "Camada_dividida")
+                _rotular(pasta_camada, nome, grupo)
+                grupo.addObject(pasta_camada)
+            for n, regiao in enumerate(regioes, 1):
+                forma, perdidas = _forma(regiao)
+                falhas += perdidas
+                if forma is None:
+                    continue
+                obj = doc.addObject("Part::Feature", "Camada")
+                _rotular(obj, nome if len(regioes) == 1 else f"{nome} - parte {n}", grupo)
+                obj.addProperty("App::PropertyString", "camada", "Desenho importado", "Camada do arquivo")
+                obj.camada = nome
+                obj.Shape = forma
+                obj.Placement = posicao
+                _pintar(obj, *aparencia(nome))
+                pasta_camada.addObject(obj)
+            if pasta_camada is not grupo and pasta_camada.ViewObject is not None:
+                pasta_camada.ViewObject.Visibility = aparencia(nome)[1]
         if pronto["textos"]:
             pasta_textos = doc.addObject("App::DocumentObjectGroup", "Textos_desenho")
             _rotular(pasta_textos, "Textos", grupo)
@@ -220,6 +230,11 @@ def importar(doc, caminho, desenho, pavimento, unidade, origem, camadas, textos=
                 pasta_textos.addObject(_texto(dados, posicao, *aparencia(dados["camada"])))
         doc.recompute()
     return grupo, falhas
+
+
+def quantas_camadas(grupo):
+    """Camadas do arquivo que entraram (a dividida em regiões conta uma vez)."""
+    return len({obj.camada for obj in _filhos(grupo) if hasattr(obj, "camada")})
 
 
 def camadas_da_pasta(grupo):

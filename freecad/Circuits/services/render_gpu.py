@@ -214,6 +214,8 @@ class Desenhista:
     def carregar(self, cena, objetos):
         """Troca a cena. ``objetos``: maior número de objeto."""
         self.cena, uso = cena, wgpu.BufferUsage
+        self._divisao = regras.blocos(cena)
+        self._espessura = float(cena["linhas"]["largura"].max()) if len(cena["linhas"]) else 0.0
         self.blocos = {
             nome: self.dispositivo.create_buffer_with_data(data=dados, usage=papel) if len(dados) else None
             for nome, dados, papel in (("vertices", cena["vertices"], uso.VERTEX), ("indices", cena["indices"], uso.INDEX),
@@ -266,27 +268,32 @@ class Desenhista:
         dados[20:24] = (*tamanho, escala, 1.0 if plano else escala)
         dados[24:28] = mira
         self.dispositivo.queue.write_buffer(self.uniforme, 0, dados)
+        folga = 2.0 * (max(self._espessura * escala, dados[23]) + 2.0)  # a linha grossa passa da ponta e dos lados
+        self.vistos = regras.na_tela(self._divisao, camera.matriz(tamanho[0] / tamanho[1]), mira,
+                                     (folga / tamanho[0], folga / tamanho[1]))
 
     def _chamadas(self, passe, tubos):
+        """Só os trechos de ``vistos``: o que está fora da janela não vai para a placa."""
         passe.set_bind_group(0, self.grupo)
         passe.set_bind_group(1, self.grupo_atlas)
-        cena, blocos = self.cena, self.blocos
-        total = len(cena["indices"])
+        blocos, vistos = self.blocos, self.vistos
 
-        def malha(tubo, inicio, fim):
-            if fim > inicio:
+        def malha(tubo, trechos):
+            if trechos:
                 passe.set_pipeline(tubos[tubo])
                 passe.set_vertex_buffer(0, blocos["vertices"])
                 passe.set_index_buffer(blocos["indices"], "uint32")
-                passe.draw_indexed(fim - inicio, 1, inicio)
+                for inicio, fim in trechos:
+                    passe.draw_indexed(fim - inicio, 1, inicio)
 
-        malha("malha", 0, cena["opacos"])
+        malha("malha", vistos["indices"])
         for tubo, nome in (("linha", "linhas"), ("letra", "textos")):
-            if blocos[nome] is not None:
+            if vistos[nome]:
                 passe.set_pipeline(tubos[tubo])
                 passe.set_vertex_buffer(0, blocos[nome])
-                passe.draw(6, len(cena[nome]))
-        malha("vidro", cena["opacos"], total)
+                for inicio, fim in vistos[nome]:
+                    passe.draw(6, fim - inicio, 0, inicio)
+        malha("vidro", vistos["vidros"])
 
     def desenhar(self, camera, destino, tamanho, escala=1.0, fundo=(1.0, 1.0, 1.0, 1.0), plano=False):
         """Desenha num ``GPUTextureView`` do formato dado na criação; tamanho em pixels físicos.
